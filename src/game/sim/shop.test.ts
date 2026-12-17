@@ -80,6 +80,27 @@ describe("butik", () => {
     expect(tour.wallet.owned).toContain("bag-tour");
   });
 
+  test("full väska blockerar disc men inte mössa", () => {
+    const full = normalizeWallet({
+      klirr: 500,
+      bagSlots: 5,
+      owned: ["approach", "turn-mid"],
+    });
+    expect(buyShopItem(full, "driver").ok).toBe(false);
+    expect(buyShopItem(full, "driver").message).toBe("FULL");
+    const hat = buyShopItem(full, "hat-gold");
+    expect(hat.ok).toBe(true);
+    if (!hat.ok) return;
+    expect(hat.wallet.owned).toContain("hat-gold");
+  });
+
+  test("slut i lager nekar köp", () => {
+    const wallet = defaultWallet();
+    expect(buyShopItem(wallet, "approach", 0).ok).toBe(false);
+    expect(buyShopItem(wallet, "approach", 0).message).toBe("SLUT");
+    expect(buyShopItem(wallet, "approach", 2).ok).toBe(true);
+  });
+
   test("rader visar status per vara", () => {
     const wallet = normalizeWallet({ klirr: 40, owned: ["approach"] });
     const rows = shopRows(wallet, openShop());
