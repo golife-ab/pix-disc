@@ -26,19 +26,20 @@ test("seat lines keep DU and LEDIG on separate rows", () => {
   expect(seatLineY(1) - seatLineY(0)).toBeGreaterThanOrEqual(12);
 });
 
-test("rum NAMN visar display name och BUTIK ligger under sätena", () => {
+test("rum NAMN visar display name och KLUBB ligger under sätena", () => {
   const name = lobbyRoomNameButton("Anton");
-  const shop = lobbyRoomShopButton();
+  const club = lobbyRoomShopButton();
   expect(name.label).toBe("ANTON");
   expect(name.y).toBe(210);
-  expect(shop.y).toBe(210);
-  expect(shop.y).toBeGreaterThan(seatLineY(1) + 8);
-  expect(name.x + name.w).toBeLessThanOrEqual(shop.x);
-  expect(hitHudButton([name, shop], 140, 214)).toBe("name");
-  expect(hitHudButton([name, shop], 300, 214)).toBe("shop");
-  // Seats sit above the bottom chrome, not under BUTIK.
-  expect(ROOM_SEAT_CHROME.x).toBeLessThan(shop.x + shop.w);
-  expect(seatLineY(1) + 7).toBeLessThan(shop.y);
+  expect(club.y).toBe(210);
+  expect(club.label).toBe("KLUBB");
+  expect(club.y).toBeGreaterThan(seatLineY(1) + 8);
+  expect(name.x + name.w).toBeLessThanOrEqual(club.x);
+  expect(hitHudButton([name, club], 140, 214)).toBe("name");
+  expect(hitHudButton([name, club], 300, 214)).toBe("clubhouse");
+  // Seats sit above the bottom chrome, not under KLUBB.
+  expect(ROOM_SEAT_CHROME.x).toBeLessThan(club.x + club.w);
+  expect(seatLineY(1) + 7).toBeLessThan(club.y);
 });
 
 test("truncateHudName kortar långa namn", () => {

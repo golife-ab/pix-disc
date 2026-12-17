@@ -16,7 +16,7 @@ import {
   lobbyShopButton,
   wrapAccountCursor,
 } from "@/game/phaser/accountHud";
-import type { ShopLaunch } from "@/game/phaser/shopHud";
+import type { ClubhouseLaunch } from "@/game/phaser/clubhouseHud";
 import { paintText, paintTextOutlined, textWidth } from "@/game/phaser/font";
 import {
   drawButtons,
@@ -251,7 +251,7 @@ export class LobbyScene extends Phaser.Scene {
       (this.state.screen === "home" || this.state.screen === "room") &&
       Phaser.Input.Keyboard.JustDown(this.keys.k)
     ) {
-      this.openShop();
+      this.openClubhouse();
       return;
     }
     if (Phaser.Input.Keyboard.JustDown(this.keys.up)) this.move(-1);
@@ -528,18 +528,21 @@ export class LobbyScene extends Phaser.Scene {
     this.click(id);
   }
 
-  private openShop() {
-    const launch: ShopLaunch = {
+  private openClubhouse() {
+    const launch: ClubhouseLaunch = {
       roomCode: this.state.room?.network === "rtdb" ? this.state.room.code : null,
       returnTo: "lobby",
     };
-    this.registry.set("shopLaunch", launch);
-    // Sleep (not start) so room watch + seat UI survive butik round-trip.
+    this.registry.set("clubhouseLaunch", launch);
+    // Sleep (not start) so room watch + seat UI survive klubbhus round-trip.
+    if (this.scene.isActive("clubhouse") || this.scene.isSleeping("clubhouse")) {
+      this.scene.stop("clubhouse");
+    }
     if (this.scene.isActive("shop") || this.scene.isSleeping("shop")) {
       this.scene.stop("shop");
     }
     this.scene.sleep();
-    this.scene.launch("shop");
+    this.scene.launch("clubhouse");
   }
 
   private click(id: string) {
@@ -547,8 +550,8 @@ export class LobbyScene extends Phaser.Scene {
       void this.runRename();
       return;
     }
-    if (id === "shop") {
-      this.openShop();
+    if (id === "clubhouse" || id === "shop") {
+      this.openClubhouse();
       return;
     }
     if (id === "account") {

@@ -15,15 +15,15 @@ export function lobbyAccountButton(): HudButton {
   };
 }
 
-/** Home bottom row third slot after NAMN + KONTO. */
+/** Home bottom row third slot after NAMN + KONTO — opens klubbhus (Fas 6). */
 export function lobbyShopButton(): HudButton {
   return {
-    id: "shop",
+    id: "clubhouse",
     x: 304,
     y: 178,
     w: 80,
     h: 18,
-    label: "BUTIK",
+    label: "KLUBB",
     shortcut: "K",
     enabled: true,
   };

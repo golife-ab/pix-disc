@@ -1,6 +1,6 @@
 import { type HudButton } from "@/game/phaser/hudButtons";
 
-/** Home bottom row: NAMN | KONTO | BUTIK (see accountHud.lobbyShopButton). */
+/** Home bottom row: NAMN | KONTO | KLUBB (see accountHud.lobbyShopButton). */
 export function lobbyNameButton(): HudButton {
   return {
     id: "name",

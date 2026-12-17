@@ -345,7 +345,23 @@ export class ShopScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.closeInspect();
-    const target = this.launch.returnTo === "practice" ? "practice" : "lobby";
+    let target: "practice" | "clubhouse" | "lobby";
+    switch (this.launch.returnTo) {
+      case "practice":
+        target = "practice";
+        break;
+      case "clubhouse":
+        target = "clubhouse";
+        break;
+      case "lobby":
+        target = "lobby";
+        break;
+      default: {
+        const _exhaustive: never = this.launch.returnTo;
+        target = _exhaustive;
+        break;
+      }
+    }
     // Wake the slept caller first, then stop. Stopping mid-update used to throw
     // on setFlipX and leave practice/lobby asleep (soft-lock).
     this.scene.wake(target);

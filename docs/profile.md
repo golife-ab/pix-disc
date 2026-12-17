@@ -42,7 +42,7 @@ type Profile = {
 
 Regler (Fas 4): ägaren får läsa. Klienten får skapa/uppdatera **kläder, namn, discSlot, bests** — inte ändra `klirr` / `owned` / `bagSlots` (måste vara oförändrade vid update; create får sätta startpaketet 60/[]/5 eller utelämna dem). `walletLedger/{uid}/rounds/{roundId}` är stängd för klienten (Admin only). Deploy: `npx firebase-tools@latest deploy --only firestore:rules --project pixdisc-golife`.
 
-Butik: scen `"shop"`, öppnas med **K** / BUTIK från lobby eller övning. Launch: `shopLaunch = { roomCode, returnTo }`. Öppning **sover** lobby/övning (inte `scene.start`) så rum-watch och hål/scorecard överlever; lämna väcker anroparen. Online-rum delar `shopPresence` (onDisconnect + leave clear). Klirr (Fas 4): klienten skriver clothes-only (`merge: true`); plånbok via Admin:
+Klubbhus (Fas 6): scen `"clubhouse"`, öppnas med **K** / KLUBB från lobby. Golv med anslagstavla (Space → topplista från lokal profil), butiksdörr och redo-yta (placeholder). Launch: `clubhouseLaunch = { roomCode, returnTo }`. Butik: scen `"shop"`, dörr från klubbhuset (`returnTo: "clubhouse"`) eller **K** från övning. Launch: `shopLaunch = { roomCode, returnTo }`. Öppning **sover** anroparen (inte `scene.start`) så rum-watch och hål/scorecard överlever; lämna väcker anroparen. Online-rum delar `shopPresence` (onDisconnect + leave clear); klubbhusnärvaro kommer i senare Fas 6-batch. Klirr (Fas 4): klienten skriver clothes-only (`merge: true`); plånbok via Admin:
 
 | Route | Roll |
 | --- | --- |
