@@ -1,40 +1,44 @@
 # CI and Vercel
 
-Strict mirror of `golife-ab/plan` / `golife-ab/zendy` **test** web projects:
+PixDisc mirrors **`plan-web-test` / `zendy-web-test`** (not plan/zendy prod):
 
-- **Keep** Vercel ↔ GitHub linked (do **not** `vercel git disconnect`).
-- **No preview deployments at all** — Vercel must not build PR/feature branches.
-- **Production only on `main`.**
-- **PR confidence** = GitHub Actions (`pix-disc-pr`), not Vercel.
+| Layer | Behavior |
+| --- | --- |
+| **Vercel ↔ GitHub** | Stay linked. Do **not** `vercel git disconnect`. |
+| **PR / non-`main`** | No Vercel builds (no previews). |
+| **`main` push** | Vercel **Git integration** builds **production**. |
+| **Actions on `main`** | [`deploy-vercel.yml`](../.github/workflows/deploy-vercel.yml) waits on that Vercel commit status (same as plan/zendy test). |
+| **PR confidence** | [`pix-disc-pr.yml`](../.github/workflows/pix-disc-pr.yml) only — merge on **CI passed**, ignore Vercel on PRs. |
 
-## Do we disconnect Vercel from GitHub?
+Prod projects (`plan-web`, `zendy-web`) use manual Actions `vercel deploy` / Ignored Build Step `exit 0` — **not** the PixDisc model.
 
-**No.** Disconnect is the Plan/Zendy **prod** exception (`plan-web` / formerly manual-only prods), not the test-web model PixDisc follows.
+## Deploy path (like plan/zendy test)
 
-| Project | Git linked? | Previews | Auto build |
-| --- | --- | --- | --- |
-| **pix-disc (this)** | Yes | **Off** | Production on `main` only |
-| `zendy-web-test` / `plan-web-test` | Yes | Off (`previewDeploymentsDisabled`) | `main` only via Ignored Build Step |
-| `zendy-web` / `plan-web` (prod) | Often unlinked + `exit 0` ignore | Off | Manual Actions deploy |
+```
+push to main
+    → Vercel Git integration builds production (pix-disc)
+    → Actions "Deploy (Vercel)" polls commit status until success
 
-## Vercel project settings (source of truth for “no previews”)
+workflow_dispatch (Actions → Deploy (Vercel))
+    → POST deploy hook (GitHub environment `vercel`, secret `VERCEL_DEPLOY_HOOK`)
+    → same wait job
+```
 
-Applied on Vercel project `pix-disc` (same as plan/zendy test):
+Optional one-time setup for manual redeploy: create a Vercel Deploy Hook for production on project `pix-disc`, add GitHub Environment `vercel` with secret `VERCEL_DEPLOY_HOOK`.
 
-1. **`previewDeploymentsDisabled: true`** — no Preview environment builds.
-2. **Ignored Build Step** (exact plan/zendy-test string):
+## Vercel project settings (already applied)
 
-   ```bash
-   [ "$VERCEL_GIT_COMMIT_REF" != "main" ]
-   ```
+Exact strings as `plan-web-test` / `zendy-web-test`:
 
-   Bash `[` exit codes: non-`main` → `0` → **skip**; `main` → `1` → **build production**.
+1. **`previewDeploymentsDisabled: true`**
+2. **Ignored Build Step:** `[ "$VERCEL_GIT_COMMIT_REF" != "main" ]`  
+   (non-`main` → exit 0 skip; `main` → exit 1 build)
 
-Do **not** put this in `vercel.json` as `ignoreCommand` — that overrides the project setting (Zendy AGENTS.md caveat).
+Do **not** put this in `vercel.json` as `ignoreCommand` (overrides project setting — Zendy AGENTS.md).
 
-## Repo config
+## Repo `vercel.json`
 
-Root [`vercel.json`](../vercel.json) (Zendy test shape; defense in depth with the project settings above):
+Zendy test shape:
 
 ```json
 "git": {
@@ -47,15 +51,11 @@ Root [`vercel.json`](../vercel.json) (Zendy test shape; defense in depth with th
 
 ## Pull requests
 
-Workflow: [`.github/workflows/pix-disc-pr.yml`](../.github/workflows/pix-disc-pr.yml)
-
 | Job | What |
 | --- | --- |
-| Typecheck | `npm run typecheck` (`tsc --noEmit`) |
-| Unit tests | `npm test` (Vitest) |
-| E2E | `npm run test:e2e` (Playwright + Chromium; `.env.example` → `.env.local`) |
+| Typecheck | `npm run typecheck` |
+| Unit tests | `npm test` |
+| E2E | `npm run test:e2e` |
 | **CI passed** | Aggregate gate |
 
-Manual re-run: Actions → **pix-disc-pr** → Run workflow.
-
-PRs should show **no** Vercel build/status. Merge on **CI passed**, not Vercel.
+Manual: Actions → **pix-disc-pr** → Run workflow.
