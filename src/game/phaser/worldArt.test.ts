@@ -266,6 +266,7 @@ describe("fält-tiles", () => {
     expect(colors.has(WORLD.door)).toBe(true);
     expect(colors.has(WORLD.fence) || colors.has(WORLD.hedgeMid)).toBe(true);
     expect(colors.has("#6b4428")).toBe(false);
+    expect(colors.has("#6ed45c") || colors.has("#3fa84a")).toBe(true); // flank trees
     expect(countColor(pixels, WORLD.grassTuft) + countColor(pixels, WORLD.grassTuftMid)).toBeGreaterThan(
       20,
     );

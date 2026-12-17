@@ -1,4 +1,5 @@
 import { COURSE_LABELS, HOME_ITEMS, HOME_LABELS, ROOM_ITEMS, joinCodeSlots, type LobbyState } from "@/game/sim/lobby";
+import { hudButtonPaint } from "@/game/phaser/hudContrast";
 import { UI, VIEW_H, VIEW_W, type PixelGfx } from "@/game/phaser/pixelUi";
 import { paintText, textWidth } from "@/game/phaser/font";
 
@@ -15,18 +16,24 @@ export type HudButton = {
 };
 
 export function drawHudButton(g: PixelGfx, btn: HudButton) {
-  const ink = btn.enabled ? (btn.selected ? UI.rust : UI.ink) : UI.muted;
+  const paint = hudButtonPaint(btn.enabled, Boolean(btn.selected));
   g.fillStyle(UI.ink, 1);
   g.fillRect(btn.x, btn.y, btn.w, btn.h);
-  g.fillStyle(btn.enabled ? UI.cream : UI.muted, 1);
+  g.fillStyle(paint.fill, 1);
   g.fillRect(btn.x + 1, btn.y + 1, btn.w - 2, btn.h - 2);
-  paintText(g, btn.label, btn.x + 4, btn.y + 4, ink, 1);
+  // FireRed lip (same language as paintPixelButton) — crisp, not flat ink+cream.
+  const lip = !btn.enabled ? UI.muted : btn.selected ? UI.gold : UI.sky;
+  g.fillStyle(lip, 1);
+  g.fillRect(btn.x + 1, btn.y + 1, btn.w - 2, 1);
+  g.fillStyle(btn.enabled ? UI.navy : UI.muted, 1);
+  g.fillRect(btn.x + 1, btn.y + btn.h - 2, btn.w - 2, 1);
+  paintText(g, btn.label, btn.x + 4, btn.y + 4, paint.ink, 1);
   paintText(
     g,
     btn.shortcut,
     btn.x + btn.w - 4 - textWidth(btn.shortcut),
     btn.y + 4,
-    btn.selected ? UI.rust : UI.navy,
+    paint.shortcut,
     1,
   );
 }

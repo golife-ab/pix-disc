@@ -1,5 +1,6 @@
 import { type HudButton } from "@/game/phaser/hudButtons";
 import { type RoomSeat } from "@/game/sim/lobby";
+import { compactDisplayName } from "@/profile/display-name";
 
 /** Right-column seat list inside the room window — clear of menu + bottom chrome. */
 export const ROOM_SEAT_CHROME = {
@@ -19,7 +20,7 @@ export type SeatChromeLine = {
 
 /** Shorten for HUD buttons / plates without clipping mid-glyph. */
 export function truncateHudName(name: string, maxChars: number): string {
-  const upper = name.toUpperCase();
+  const upper = compactDisplayName(name);
   if (maxChars < 1) return "";
   if (upper.length <= maxChars) return upper;
   if (maxChars === 1) return upper.slice(0, 1);

@@ -1,6 +1,12 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import path from "node:path";
 import { isFirebaseConfigured, publicFirebaseEnv } from "../src/cloud/config";
+import {
+  assertFriendsFirebaseRum,
+  assertFriendsRoomNetwork,
+  friendsFirebaseMissingMessage,
+  isFriendsCiGate,
+} from "../src/cloud/friends-gate";
 import { isBenignConsole, isBenignErrorText } from "./benignErrors";
 import { screenshotDir } from "./screenshotDir";
 
@@ -26,14 +32,20 @@ type OnlineE2e = {
   online: boolean;
   courseId: string;
   mode: string;
+  bagOpen: boolean;
+  bagHolding: boolean;
+  bagSlot: number;
   youUid: string | null;
   roomCode: string | null;
   rosterIds: string[] | null;
   activePlayerId: string | null;
+  turnPlayerId: string | null;
   remoteSeatUids: string[];
   remoteFlightCount: number;
   seenThrowCount: number;
   strokesByUid: Record<string, number>;
+  sleeping: boolean;
+  sceneActive: boolean;
 };
 
 type GameWindow = Window & {
@@ -48,6 +60,7 @@ type GameWindow = Window & {
 };
 
 const firebaseReady = isFirebaseConfigured(publicFirebaseEnv());
+const missingFirebaseMsg = friendsFirebaseMissingMessage(firebaseReady);
 
 async function waitForLobby(page: Page): Promise<void> {
   await page.waitForFunction(() => {
@@ -138,12 +151,14 @@ async function throwOnce(page: Page): Promise<void> {
 }
 
 test.describe("Friends Firebase smoke (two browsers)", () => {
-  test.skip(
-    !firebaseReady,
-    "NEXT_PUBLIC_FIREBASE_* missing — copy .env.example → .env.local (or set Vercel/CI env) for FIREBASE RUM",
-  );
+  // Local without keys: skip with a clear hint. CI must never skip — hard-fail instead.
+  test.skip(!firebaseReady && !isFriendsCiGate(), missingFirebaseMsg ?? "Firebase missing");
 
   test("host sees joiner, shared hole, avatars, synced throw", async ({ browser }) => {
+    if (!firebaseReady) {
+      throw new Error(missingFirebaseMsg ?? "Friends CI gate FAILED: Firebase missing");
+    }
+
     const errors: string[] = [];
     const host = await openFreshPage(browser);
     const guest = await openFreshPage(browser);
@@ -163,7 +178,7 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     await focusGame(host);
 
     const hostLobby0 = await readLobby(host);
-    expect(hostLobby0.networkLabel).toBe("FIREBASE RUM");
+    assertFriendsFirebaseRum(hostLobby0.networkLabel, "host");
     expect(hostLobby0.backend).toBe("rtdb");
     await shot(host, "01-host-firebase-rum.png");
 
@@ -174,14 +189,14 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
       .poll(async () => (await readLobby(host)).roomCode, { timeout: 20_000 })
       .toMatch(/^[A-HJ-NP-Z]{4}$/);
     const code = (await readLobby(host)).roomCode!;
-    expect((await readLobby(host)).roomNetwork).toBe("rtdb");
+    assertFriendsRoomNetwork((await readLobby(host)).roomNetwork, "host-room");
     await shot(host, "02-host-room.png");
 
     await guest.goto("/");
     await guest.waitForSelector("canvas", { state: "visible" });
     await waitForLobby(guest);
     await focusGame(guest);
-    expect((await readLobby(guest)).networkLabel).toBe("FIREBASE RUM");
+    assertFriendsFirebaseRum((await readLobby(guest)).networkLabel, "guest");
 
     // 4 = GÅ MED → type code → Enter
     await tapKey(guest, "4");
@@ -193,6 +208,7 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
       .poll(async () => (await readLobby(guest)).screen, { timeout: 20_000 })
       .toBe("room");
     expect((await readLobby(guest)).roomCode).toBe(code);
+    assertFriendsRoomNetwork((await readLobby(guest)).roomNetwork, "guest-room");
     await shot(guest, "03-guest-joined.png");
 
     // Host must see joiner seat (not empty).
@@ -240,11 +256,42 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     expect(guestRemotes).toContain(hostOnline.youUid);
     await shot(host, "07-host-sees-avatar.png");
 
+    // Bag V on host while online (prefs: bag anytime except fly).
+    await focusGame(host);
+    expect((await readOnline(host)).bagOpen).toBe(false);
+    await tapKey(host, "v");
+    await expect.poll(async () => (await readOnline(host)).mode).toBe("bag");
+    expect((await readOnline(host)).bagOpen).toBe(true);
+    await shot(host, "08-host-bag-v.png");
+    await tapKey(host, "v");
+    await expect.poll(async () => (await readOnline(host)).mode).toBe("walk");
+    expect((await readOnline(host)).bagOpen).toBe(false);
+
+    // Shop K round-trip from online hole (sleep practice → Escape wakes).
+    await focusGame(host);
+    await tapKey(host, "k");
+    await expect
+      .poll(async () => (await readOnline(host)).sleeping, { timeout: 10_000 })
+      .toBe(true);
+    await shot(host, "09-host-shop.png");
+    await tapKey(host, "Escape");
+    await expect
+      .poll(async () => {
+        const snap = await readOnline(host);
+        return snap.mode === "walk" && snap.sleeping === false && snap.sceneActive === true;
+      }, { timeout: 10_000 })
+      .toBe(true);
+    await shot(host, "10-host-shop-return.png");
+
     // Synced throw: active player throws; other sees throw / stroke update.
-    const throwerIsHost = hostOnline.activePlayerId === hostOnline.youUid;
+    const freshHost = await readOnline(host);
+    const freshGuest = await readOnline(guest);
+    const throwerIsHost = freshHost.activePlayerId === freshHost.youUid;
     const thrower = throwerIsHost ? host : guest;
     const watcher = throwerIsHost ? guest : host;
-    const throwerUid = throwerIsHost ? hostOnline.youUid! : guestOnline.youUid!;
+    const throwerUid = throwerIsHost ? freshHost.youUid! : freshGuest.youUid!;
+    const otherUid = throwerIsHost ? freshGuest.youUid! : freshHost.youUid!;
+    const turnBefore = (await readOnline(thrower)).turnPlayerId;
 
     const watcherBefore = await readOnline(watcher);
     await throwOnce(thrower);
@@ -267,8 +314,19 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
       })
       .toBeGreaterThan(watcherBefore.strokesByUid[throwerUid] ?? 0);
 
-    await shot(watcher, "08-watcher-after-synced-throw.png");
-    await shot(thrower, "09-thrower-after-throw.png");
+    // Away/tee-order turn: after thrower lands, the other (still on tee) should be TUR.
+    await expect
+      .poll(async () => (await readOnline(thrower)).turnPlayerId, { timeout: 15_000 })
+      .toBe(otherUid);
+    const turnAfter = (await readOnline(thrower)).turnPlayerId;
+    expect(turnAfter).toBe(otherUid);
+    expect(turnAfter).not.toBe(throwerUid);
+    if (turnBefore === throwerUid) {
+      expect(turnAfter).not.toBe(turnBefore);
+    }
+
+    await shot(watcher, "11-watcher-after-synced-throw.png");
+    await shot(thrower, "12-thrower-after-throw.png");
 
     expect(errors, `console/page errors: ${errors.join(" | ")}`).toEqual([]);
 
