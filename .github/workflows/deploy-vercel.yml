@@ -1,0 +1,187 @@
+# PixDisc web (Vercel project pix-disc, https://pix-disc.vercel.app).
+# Same model as plan-web-test / zendy-web-test:
+#   Push to main → Vercel Git integration builds production; this workflow waits on that status.
+#   workflow_dispatch → POST deploy hook (environment vercel, secret VERCEL_DEPLOY_HOOK), then wait.
+# PRs never deploy (project previewDeploymentsDisabled + Ignored Build Step + vercel.json).
+
+name: Deploy (Vercel)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "public/**"
+      - "assets/**"
+      - "vercel.json"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - "tsconfig.json"
+      - ".github/workflows/deploy-vercel.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: vercel-pix-disc-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  statuses: read
+  checks: read
+  deployments: read
+
+jobs:
+  trigger-deploy-hook:
+    if: github.event_name == "workflow_dispatch"
+    name: Trigger Vercel deploy hook
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: vercel
+    outputs:
+      trigger_epoch: ${{ steps.hook.outputs.trigger_epoch }}
+    steps:
+      - name: POST deploy hook
+        id: hook
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HOOK:-}" ]; then
+            echo "::error::Set secrets.VERCEL_DEPLOY_HOOK on GitHub environment \`vercel\` (Vercel project → Settings → Git → Deploy Hooks)."
+            exit 1
+          fi
+          trigger_epoch=$(date +%s)
+          curl -fsS -X POST "$HOOK"
+          echo "trigger_epoch=${trigger_epoch}" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Deploy hook"
+            echo ""
+            echo "Deploy hook called (epoch ${trigger_epoch}, UTC $(date -u +%Y-%m-%dT%H:%M:%SZ))."
+            echo ""
+            echo "Next step waits for a production build of **pix-disc**."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  wait-for-vercel:
+    name: Wait for Vercel (pix-disc)
+    needs: trigger-deploy-hook
+    if: always() && (needs.trigger-deploy-hook.result == 'success' || needs.trigger-deploy-hook.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      PROJECT: pix-disc
+      SITE_URL: https://pix-disc.vercel.app
+      TIMEOUT_SECONDS: 900
+      POLL_SECONDS: 15
+      IS_DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
+      TRIGGER_EPOCH: ${{ needs.trigger-deploy-hook.outputs.trigger_epoch || '0' }}
+    steps:
+      - name: Poll Vercel deploy
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          state=""
+          context=""
+          target_url=""
+          description=""
+          other=""
+          limitation=""
+
+          poll_commit_status() {
+            statuses=$(gh api "repos/${REPO}/commits/${SHA}/status" --jq '.statuses')
+
+            match=$(jq -c --arg p "$PROJECT" '
+              [ .[] | select(.context | startswith("Vercel")) ] as $v
+              | ([ $v[] | select((.target_url // "") | contains($p)) ] + $v) | first // empty
+            ' <<<"$statuses")
+            other=$(jq -r --arg p "$PROJECT" '
+              [ .[] | select(.context | startswith("Vercel"))
+                    | select((.target_url // "") | contains($p) | not)
+                    | "\(.context): \(.state) \(.target_url // "")" ] | join("\n")
+            ' <<<"$statuses")
+
+            if [ -n "$match" ]; then
+              state=$(jq -r '.state' <<<"$match")
+              context=$(jq -r '.context' <<<"$match")
+              target_url=$(jq -r '.target_url // ""' <<<"$match")
+              description=$(jq -r '.description // ""' <<<"$match")
+            fi
+          }
+
+          while :; do
+            poll_commit_status
+
+            elapsed=$(( $(date +%s) - start ))
+            echo "[${elapsed}s] context='${context:-none}' state='${state:-none}' ${description}"
+
+            case "$state" in
+              success|failure|error) break ;;
+            esac
+            if [ "$IS_DISPATCH" = "true" ] && [ -z "$state" ] && [ "$elapsed" -ge 120 ]; then
+              echo "No commit status after ${elapsed}s (common with hooks); continuing."
+              state="pending_fallback"
+              break
+            fi
+            if [ "$elapsed" -ge "$TIMEOUT_SECONDS" ]; then
+              state="timeout"
+              break
+            fi
+            sleep "$POLL_SECONDS"
+          done
+
+          if [ "$IS_DISPATCH" = "true" ] && { [ "$state" = "timeout" ] || [ "$state" = "pending_fallback" ] || [ -z "$state" ]; }; then
+            state="hook_only"
+            limitation="Hook-based redeploy often posts no commit status on an existing SHA. Follow the build in Vercel. This run ends after the hook."
+            target_url=""
+          fi
+
+          elapsed=$(( $(date +%s) - start ))
+          {
+            echo "## Vercel deploy (pix-disc)"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`${SHA}\` |"
+            echo "| Trigger | ${IS_DISPATCH} |"
+            if [ "$IS_DISPATCH" = "true" ] && [ "$TRIGGER_EPOCH" != "0" ]; then
+              echo "| Hook epoch (UTC) | $(date -u -d "@${TRIGGER_EPOCH}" +%Y-%m-%dT%H:%M:%SZ) |"
+            fi
+            echo "| Context | ${context:-none found} |"
+            echo "| Status | **${state:-none}** ${description} |"
+            echo "| Waited | ${elapsed}s |"
+            echo "| Finished (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |"
+            echo "| Build | ${target_url:-n/a} |"
+            echo "| Site | ${SITE_URL} |"
+            if [ -n "$limitation" ]; then
+              echo ""
+              echo "**Note:** ${limitation}"
+            fi
+            if [ -n "$other" ]; then
+              echo ""
+              echo "Other Vercel statuses on this commit:"
+              echo ""
+              echo '```'
+              echo "$other"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          case "$state" in
+            success) echo "Vercel deploy succeeded: ${target_url:-$SITE_URL}" ;;
+            hook_only)
+              echo "Deploy hook triggered. Follow the build in Vercel and test: ${SITE_URL}"
+              ;;
+            timeout) echo "::error::No final Vercel status within ${TIMEOUT_SECONDS}s"; exit 1 ;;
+            failure|error) echo "::error::Vercel deploy ${state}: ${target_url}"; exit 1 ;;
+            *)
+              if [ "$IS_DISPATCH" = "true" ] && [ -n "$limitation" ]; then
+                echo "Deploy hook triggered. ${SITE_URL}"
+              else
+                echo "::error::Vercel deploy ${state:-unknown}: ${target_url}"; exit 1
+              fi
+              ;;
+          esac

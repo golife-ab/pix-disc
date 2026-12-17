@@ -1,10 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { clothesLayout } from "../src/profile/clothes";
+import { screenshotDir } from "./screenshotDir";
 
-const SCREENSHOT_DIR =
-  "/Users/anton/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-cd6a0407-b373-4644-b00c-4b0f0b1e57ca/files/media/clothes";
+const SCREENSHOT_DIR = screenshotDir("clothes");
 
 type PixWindow = Window & { __pix?: { mode: string; profile: { hair: number; shirt: number } } };
 
@@ -56,7 +55,6 @@ async function clickHud(page: Page, x: number, y: number): Promise<void> {
 }
 
 async function shot(page: Page, name: string): Promise<string> {
-  mkdirSync(SCREENSHOT_DIR, { recursive: true });
   const file = path.join(SCREENSHOT_DIR, name);
   await page.screenshot({ path: file, fullPage: true });
   return file;

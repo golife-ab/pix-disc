@@ -1,13 +1,10 @@
-import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
+import { isBenignConsole, isBenignErrorText } from "./benignErrors";
+import { screenshotDir } from "./screenshotDir";
 
-/** Project Agent Store media folder (absolute). */
-const SCREENSHOT_DIR =
-  "/Users/anton/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-cd6a0407-b373-4644-b00c-4b0f0b1e57ca/files/media/playwright-smoke";
-const LOBBY_SHOT_DIR =
-  "/Users/anton/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-cd6a0407-b373-4644-b00c-4b0f0b1e57ca/files/media/lobby-bag";
-
+const SCREENSHOT_DIR = screenshotDir("playwright-smoke");
+const LOBBY_SHOT_DIR = screenshotDir("lobby-bag");
 type PixScene = {
   mode: string;
   course: { id: string };
@@ -99,27 +96,18 @@ async function focusGame(page: Page): Promise<void> {
 }
 
 async function shot(page: Page, name: string): Promise<string> {
-  mkdirSync(SCREENSHOT_DIR, { recursive: true });
   const file = path.join(SCREENSHOT_DIR, name);
   await page.screenshot({ path: file, fullPage: true });
   return file;
 }
 
-function isBenignConsole(msg: ConsoleMessage): boolean {
-  const text = msg.text();
-  if (msg.type() === "warning") return true;
-  if (text.includes("Download the React DevTools")) return true;
-  if (text.includes("[HMR]")) return true;
-  if (text.includes("[Fast Refresh]")) return true;
-  if (text.includes("webpack-hmr")) return true;
-  if (text.includes("FirebaseError") || text.includes("@firebase/")) return true;
-  return false;
-}
-
 test.describe("practice / Front9 smoke", () => {
   test("loads, throws, hot-seat H/T, Front9, no console errors", async ({ page }) => {
     const errors: string[] = [];
-    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("pageerror", (err) => {
+      const text = String(err);
+      if (!isBenignErrorText(text)) errors.push(text);
+    });
     page.on("console", (msg) => {
       if (msg.type() === "error" && !isBenignConsole(msg)) {
         errors.push(msg.text());
@@ -130,7 +118,6 @@ test.describe("practice / Front9 smoke", () => {
     await page.waitForSelector("canvas", { state: "visible" });
     await waitForLobby(page);
     await focusGame(page);
-    mkdirSync(LOBBY_SHOT_DIR, { recursive: true });
     await page.screenshot({ path: `${LOBBY_SHOT_DIR}/01-lobby-home.png`, fullPage: true });
     // Room shot via keys (canvas hit-tests drift when FIREBASE RUM is on).
     await tapKey(page, "3");

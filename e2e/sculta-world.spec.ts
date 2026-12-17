@@ -1,9 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { screenshotDir } from "./screenshotDir";
 
-const SCREENSHOT_DIR =
-  "/Users/anton/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-cd6a0407-b373-4644-b00c-4b0f0b1e57ca/files/media/sculta-world";
+const SCREENSHOT_DIR = screenshotDir("sculta-world");
 
 type PixWindow = Window & { __pix?: { mode: string; course: { id: string } } };
 
@@ -43,7 +42,6 @@ async function focusGame(page: Page): Promise<void> {
 }
 
 async function shot(page: Page, name: string): Promise<string> {
-  mkdirSync(SCREENSHOT_DIR, { recursive: true });
   const file = path.join(SCREENSHOT_DIR, name);
   await page.locator("canvas").screenshot({ path: file });
   return file;
