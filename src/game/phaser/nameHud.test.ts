@@ -4,8 +4,8 @@ import { hitHudButton } from "@/game/phaser/hudButtons";
 import {
   lobbyAccountButtonBesideName,
   lobbyNameButton,
-  lobbyRoomNameButton,
 } from "@/game/phaser/nameHud";
+import { lobbyRoomNameButton, lobbyRoomShopButton } from "@/game/phaser/seatChrome";
 
 test("NAMN KONTO BUTIK delar bottenraden utan overlap", () => {
   const name = lobbyNameButton();
@@ -20,8 +20,11 @@ test("NAMN KONTO BUTIK delar bottenraden utan overlap", () => {
   expect(account.x + account.w).toBeLessThanOrEqual(shop.x);
 });
 
-test("rum-NAMN sitter bredvid menyknapparna", () => {
-  const btn = lobbyRoomNameButton();
+test("rum-NAMN visar namn och delar botten med BUTIK", () => {
+  const btn = lobbyRoomNameButton("Kim");
+  const shop = lobbyRoomShopButton();
   expect(btn.id).toBe("name");
-  expect(btn.x).toBeGreaterThan(200);
+  expect(btn.label).toBe("KIM");
+  expect(btn.y).toBe(shop.y);
+  expect(btn.x + btn.w).toBeLessThanOrEqual(shop.x);
 });

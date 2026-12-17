@@ -26,9 +26,17 @@ import {
   lobbyJoinSlots,
   lobbyRoomButtons,
 } from "@/game/phaser/hudButtons";
-import { lobbyAccountButtonBesideName, lobbyNameButton, lobbyRoomNameButton } from "@/game/phaser/nameHud";
+import { lobbyAccountButtonBesideName, lobbyNameButton } from "@/game/phaser/nameHud";
 import { UI, VIEW_H, VIEW_W, drawWindow } from "@/game/phaser/pixelUi";
 import { pointerInView } from "@/game/phaser/pointer";
+import {
+  ROOM_SEAT_CHROME,
+  formatSeatLabel,
+  lobbyRoomNameButton,
+  lobbyRoomShopButton,
+  seatChromeLines,
+  seatLineY,
+} from "@/game/phaser/seatChrome";
 import {
   HOME_ITEMS,
   ROOM_ITEMS,
@@ -566,8 +574,8 @@ export class LobbyScene extends Phaser.Scene {
       case "room":
         return [
           ...lobbyRoomButtons(this.state),
-          lobbyRoomNameButton(),
-          lobbyShopButton(),
+          lobbyRoomNameButton(this.state.playerName),
+          lobbyRoomShopButton(),
         ];
       default: {
         const _exhaustive: never = this.state.screen;
@@ -615,19 +623,17 @@ export class LobbyScene extends Phaser.Scene {
           if (this.state.room) {
             paintText(this.gfx, `RUM  ${this.state.room.code}`, 112, 72, UI.rust, 1);
             paintText(this.gfx, "BARA VÄNNER", 112, 86, UI.navy, 1);
-            let seatY = 192;
-            for (const seat of this.state.room.seats) {
-              const tag = seat.you ? "DU" : "  ";
+            paintText(this.gfx, "SPELARE", ROOM_SEAT_CHROME.x, ROOM_SEAT_CHROME.headerY, UI.navy, 1);
+            seatChromeLines(this.state.room.seats).forEach((line, index) => {
               paintText(
                 this.gfx,
-                `${tag} ${seat.name.toUpperCase()}`,
-                280,
-                seatY,
-                seat.you ? UI.rust : seat.empty ? UI.muted : UI.ink,
+                formatSeatLabel(line),
+                ROOM_SEAT_CHROME.x,
+                seatLineY(index),
+                line.you ? UI.rust : line.empty ? UI.muted : UI.ink,
                 1,
               );
-              seatY += 12;
-            }
+            });
           }
           break;
         default: {

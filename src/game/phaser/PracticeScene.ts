@@ -98,6 +98,7 @@ import {
   drawKlirrChip,
   drawLieMarker,
   drawMessageBar,
+  drawNameplate,
   drawScorePlate,
   drawThrowPanel,
   drawToast,
@@ -1792,6 +1793,20 @@ export class PracticeScene extends Phaser.Scene {
     }
   }
 
+  private drawNameplates() {
+    const localName = this.rosterNameFor(this.youUid ?? this.group.activePlayerId);
+    drawNameplate(this.worldGfx, localName, this.playerX, this.playerY);
+    for (const visual of this.remoteSeats.values()) {
+      const name = this.rosterNameFor(visual.uid);
+      drawNameplate(
+        this.worldGfx,
+        name,
+        this.cmToPx(visual.presence.x),
+        this.cmToPx(visual.presence.y),
+      );
+    }
+  }
+
   private drawAim() {
     this.worldGfx.clear();
     this.drawMandoMarkers();
@@ -1830,6 +1845,7 @@ export class PracticeScene extends Phaser.Scene {
       this.worldGfx.setDepth(my);
       drawLieMarker(this.worldGfx, mx, my, { atLie });
     }
+    this.drawNameplates();
     if (this.mode !== "aim" && this.mode !== "power") return;
     const origin = throwOrigin(this.discCm, this.obMark);
     const x = this.cmToPx(origin.x);
@@ -1845,6 +1861,16 @@ export class PracticeScene extends Phaser.Scene {
     this.disc.setPosition(x2, y2 + 8 - lift).setVisible(true).setDepth(y2 + 1);
     this.discHeading = this.aim;
     this.applyDiscView(discFlightPose({ headingDeg: this.aim, hyzer: this.hyzer, tick: 0 }));
+  }
+
+  private rosterNameFor(uid: string | null | undefined): string {
+    if (!uid) return this.profile.name || "Spelare";
+    if (this.rosterIds) {
+      const idx = this.rosterIds.indexOf(uid);
+      if (idx >= 0) return this.rosterNames[idx] ?? "Spelare";
+    }
+    const player = this.group.players.find((entry) => entry.id === uid);
+    return player?.name ?? this.profile.name ?? "Spelare";
   }
 
   private drawHud(time: number) {
@@ -1935,6 +1961,7 @@ export class PracticeScene extends Phaser.Scene {
     const turnId = turnPlayerId(this.group);
     const turn = turnId ? this.group.players.find((player) => player.id === turnId) : undefined;
     const throwing = this.mode === "aim" || this.mode === "power";
+    const multi = this.group.players.length > 1;
     return {
       hole: holeInfoLine({
         number: this.layout.number,
@@ -1943,7 +1970,7 @@ export class PracticeScene extends Phaser.Scene {
       }),
       strokes: `SLAG ${this.hole.strokes}`,
       active: this.activePlayer().name.toUpperCase(),
-      turn: turn ? `TUR ${turn.name.toUpperCase()}` : null,
+      turn: multi && turn ? `TUR ${turn.name.toUpperCase()}` : null,
       round:
         this.scorecard.holes.length > 0
           ? `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`

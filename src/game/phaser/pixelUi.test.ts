@@ -9,6 +9,7 @@ import {
   drawBagPanel,
   drawKlirrChip,
   drawLieMarker,
+  drawNameplate,
   drawThrowFill,
   drawToast,
   drawWindow,
@@ -16,6 +17,7 @@ import {
   holeInfoLine,
   klirrChipLabel,
   klirrChipY,
+  scorePlateRows,
   scorePlateSize,
   windowNineSlicePixels,
 } from "@/game/phaser/pixelUi";
@@ -55,16 +57,35 @@ describe("pixel-UI", () => {
 
   test("scorePlate rymmer svenska namn och hålinfo", () => {
     expect(holeInfoLine({ number: 1, par: 3, lengthM: 107 })).toBe("H1  PAR3  107M");
-    const size = scorePlateSize({
+    const multi = {
       hole: holeInfoLine({ number: 1, par: 3, lengthM: 107 }),
       strokes: "SLAG 0",
       active: "SPELARE",
       turn: "TUR GÄST",
       round: "12 (+3)",
       disc: "FAIRWAY",
+    };
+    const rows = scorePlateRows(multi);
+    expect(rows.map((row) => row.text)).toEqual([
+      "H1  PAR3  107M",
+      "SLAG 0  FAIRWAY",
+      "TUR GÄST",
+      "12 (+3)",
+    ]);
+    expect(scorePlateSize(multi).h).toBe(10 + 4 * 11);
+  });
+
+  test("scorePlate döljer TUR-eko i solo", () => {
+    const rows = scorePlateRows({
+      hole: "H1  PAR3  70M",
+      strokes: "SLAG 0",
+      active: "SPELARE",
+      turn: "TUR SPELARE",
+      round: null,
+      disc: null,
     });
-    expect(size.w).toBeGreaterThanOrEqual(108);
-    expect(size.h).toBe(10 + 6 * 11);
+    expect(rows.map((row) => row.text)).toEqual(["H1  PAR3  70M", "SLAG 0", "SPELARE"]);
+    expect(rows.some((row) => row.text.startsWith("TUR "))).toBe(false);
   });
 
   test("Klirr-chip syns under scoreplåt utan att kursknappar klipper", () => {
@@ -72,7 +93,7 @@ describe("pixel-UI", () => {
       hole: "H1  PAR3  70M",
       strokes: "SLAG 0",
       active: "SPELARE",
-      turn: "TUR SPELARE",
+      turn: null,
       round: null,
       disc: "FAIRWAY",
     };
@@ -90,6 +111,13 @@ describe("pixel-UI", () => {
     drawKlirrChip(gfx, 60, score);
     expect(rects.some((rect) => rect.color === UI.gold && rect.y === chipY + 5)).toBe(true);
     expect(rects.some((rect) => rect.color === UI.cream && rect.y === chipY + 3)).toBe(true);
+  });
+
+  test("nameplate ritar ink-platta ovanför sprite", () => {
+    const { gfx, rects } = mockGfx();
+    drawNameplate(gfx, "Anton", 40, 80);
+    expect(rects.some((rect) => rect.color === UI.ink && rect.h === 11)).toBe(true);
+    expect(rects.some((rect) => rect.color === UI.cream)).toBe(true);
   });
 
   test("hårdhetsmätare fyller innermått", () => {
