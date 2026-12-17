@@ -1,15 +1,17 @@
-# Profil, kläder och vänrum
+# Profil, kläder, konto och vänrum
 
-Kläder (mössa, hår, tröja, byxor, skor), namn och senast valda disc ligger i **Firebase**, inte bara i webbläsaren. Vänrum använder samma inloggning.
+Kläder (mössa, hår, tröja, byxor, skor), namn, senast valda disc och personbästa ligger i **Firebase**, inte bara i webbläsaren. Vänrum använder samma inloggning.
+
+Gäst (anonym Auth) räcker på **en** enhet. För att behålla datan: **KONTO** i lobbyn (A) → Google eller e-post. Se [account.md](account.md).
 
 ## Var
 
 | Lager | Plats | Roll |
 | --- | --- | --- |
-| Databas | Firestore `profiles/{uid}` i projektet **pixdisc-golife** | Källa till sanning för kläder |
+| Databas | Firestore `profiles/{uid}` i projektet **pixdisc-golife** | Källa till sanning för kläder och personbästa |
 | Rum | Realtime Database `pixdisc/rooms/{kod}` | Vänner-bara lobby |
-| Auth | Firebase Auth, **anonym** | `uid` är dokument-id och sits-id |
-| Cache | `localStorage` nyckel `pixdisc.profile` | Startar spelet offline, fylls i från Firestore |
+| Auth | Firebase Auth: **anonym** + **Google** + **e-post/lösen** | `uid` är dokument-id och sits-id. Länka gäst → Google/e-post så uid består. |
+| Cache | `localStorage` `pixdisc.profile` och `pixdisc.best.{bana}` | Startar spelet offline, fylls i från Firestore |
 
 Projektet är Spark (gratis) och dedikerat till PixDisc. Återanvänd inte capfor, staff, LokkedIn eller zendy.
 
@@ -28,10 +30,14 @@ type Profile = {
   shoes: number     // 0–7
   discSlot: number  // 0 putter, 1 mid, 2 fairway
   updatedAt: string // ISO-8601
+  bests?: {         // personbästa; saknas på gamla dokument
+    practice?: { total: number; toPar: number; finishedAt: string }
+    "jarva-front9"?: { total: number; toPar: number; finishedAt: string }
+  }
 }
 ```
 
-Regler: bara ägaren får läsa och skriva sitt dokument. Ingen delete. Prototype-regler — granska innan spelet delas brett.
+Regler: bara ägaren får läsa och skriva sitt dokument. Ingen delete. `bests` är valfritt så gamla klienter fortfarande kan spara. Prototype-regler — granska innan spelet delas brett.
 
 Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pixdisc/rooms/{kod}`. En gäst skriver bara sin egen sits. Ingen öppen matchning.
 
@@ -39,9 +45,10 @@ Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pix
 
 1. Spelet läser cachen och ritar gubben direkt.
 2. Anonym inloggning om `NEXT_PUBLIC_FIREBASE_*` är satt (apiKey, authDomain, projectId, appId).
-3. Firestore-dokumentet jämförs med cachen via `updatedAt`. Nyare vinner. Finns bara cache skrivs den upp. Finns bara moln fylls cachen.
-4. Sparning från kläder (`Enter` / Esc) eller discval skriver cache **och** Firestore. Utan nät ligger cachen kvar; nästa lyckade synk pushar.
-5. Lobby hydrerar samma uid innan SKAPA RUM / GÅ MED. Utan env: `LOKALT RUM` i fliken.
+3. Firestore-dokumentet jämförs med cachen via `updatedAt` för kläder. Personbästa slås ihop (lägre total vinner per bana) så inget score tappas.
+4. Sparning från kläder (`Enter` / Esc), discval eller avslutad runda skriver cache **och** Firestore.
+5. **KONTO**: länk om Google/e-post är ledigt (samma uid). Finns kontot redan: byt uid, slå ihop båda profilerna, skriv till det varaktiga uid. Default-kläder skriver inte över en custom look.
+6. Lobby hydrerar samma uid innan SKAPA RUM / GÅ MED. Utan env: `LOKALT RUM` i fliken.
 
 Env:
 
@@ -54,4 +61,4 @@ NEXT_PUBLIC_FIREBASE_DATABASE_URL=https://pixdisc-golife-default-rtdb.firebaseio
 ```
 
 CLI: `npx firebase-tools@latest login` som **anton@golife.se**, sedan `npx firebase-tools@latest use pixdisc-golife`.
-Deploy: `npx firebase-tools@latest deploy --only firestore,database --project pixdisc-golife`.
+Deploy: `npx firebase-tools@latest deploy --only firestore,database,auth --project pixdisc-golife`.

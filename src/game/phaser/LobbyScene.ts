@@ -1,6 +1,19 @@
 import Phaser from "phaser";
-import { hydrateCloudProfile } from "@/cloud/firebase-client";
+import { type AccountSnapshot } from "@/cloud/account";
+import { promptEmailPassword } from "@/cloud/email-form";
+import {
+  connectEmail,
+  connectGoogle,
+  hydrateCloudProfile,
+  peekAccount,
+} from "@/cloud/firebase-client";
 import { getLobbyBackend, lobbyNetworkLabel } from "@/cloud/lobby";
+import {
+  accountPanelButtons,
+  accountStatusLine,
+  lobbyAccountButton,
+  wrapAccountCursor,
+} from "@/game/phaser/accountHud";
 import { paintText, textWidth } from "@/game/phaser/font";
 import {
   drawButtons,
@@ -34,6 +47,11 @@ export class LobbyScene extends Phaser.Scene {
   private backend!: LobbyBackend;
   private state!: LobbyState;
   private gfx!: Phaser.GameObjects.Graphics;
+  private account: AccountSnapshot = peekAccount();
+  accountOpen = false;
+  private accountCursor = 0;
+  private accountBusy = false;
+  private accountMsg = "";
   private keys!: {
     up: Phaser.Input.Keyboard.Key;
     down: Phaser.Input.Keyboard.Key;
@@ -47,6 +65,8 @@ export class LobbyScene extends Phaser.Scene {
     two: Phaser.Input.Keyboard.Key;
     three: Phaser.Input.Keyboard.Key;
     four: Phaser.Input.Keyboard.Key;
+    a: Phaser.Input.Keyboard.Key;
+    e: Phaser.Input.Keyboard.Key;
     b: Phaser.Input.Keyboard.Key;
     g: Phaser.Input.Keyboard.Key;
   };
@@ -80,6 +100,8 @@ export class LobbyScene extends Phaser.Scene {
       two: Phaser.Input.Keyboard.KeyCodes.TWO,
       three: Phaser.Input.Keyboard.KeyCodes.THREE,
       four: Phaser.Input.Keyboard.KeyCodes.FOUR,
+      a: Phaser.Input.Keyboard.KeyCodes.A,
+      e: Phaser.Input.Keyboard.KeyCodes.E,
       b: Phaser.Input.Keyboard.KeyCodes.B,
       g: Phaser.Input.Keyboard.KeyCodes.G,
     }) as LobbyScene["keys"];
@@ -96,6 +118,9 @@ export class LobbyScene extends Phaser.Scene {
       "TWO",
       "THREE",
       "FOUR",
+      "A",
+      "E",
+      "G",
     ]);
     keyboard.on("keydown", this.onKey, this);
     this.input.on("pointerdown", this.onPointer, this);
@@ -116,6 +141,7 @@ export class LobbyScene extends Phaser.Scene {
       playerName: profile.name || "Spelare",
       playerUid: profile.profileId,
     };
+    this.account = peekAccount();
     this.draw();
   }
 
@@ -130,11 +156,27 @@ export class LobbyScene extends Phaser.Scene {
       this.applyCloudProfile(synced);
     } finally {
       this.hydrating = false;
+      this.draw();
     }
   }
 
   update() {
-    if (this.hydrating || this.confirming) return;
+    if (this.hydrating || this.confirming || this.accountBusy) return;
+    if (this.accountOpen) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.up)) this.moveAccount(-1);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.down)) this.moveAccount(1);
+      if (Phaser.Input.Keyboard.JustDown(this.keys.g)) void this.runGoogle();
+      if (Phaser.Input.Keyboard.JustDown(this.keys.e)) void this.runEmail();
+      if (Phaser.Input.Keyboard.JustDown(this.keys.enter) || Phaser.Input.Keyboard.JustDown(this.keys.space)) {
+        this.confirmAccount();
+      }
+      if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.closeAccount();
+      return;
+    }
+    if (this.state.screen === "home" && Phaser.Input.Keyboard.JustDown(this.keys.a)) {
+      this.openAccount();
+      return;
+    }
     if (Phaser.Input.Keyboard.JustDown(this.keys.up)) this.move(-1);
     if (Phaser.Input.Keyboard.JustDown(this.keys.down)) this.move(1);
     if (this.state.screen === "home") {
@@ -192,6 +234,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private onKey(event: KeyboardEvent) {
+    if (this.accountOpen || this.accountBusy) return;
     if (this.state.screen !== "join") return;
     if (event.key === "Backspace" || event.key === "Enter" || event.key === " ") return;
     if (event.key.length !== 1) return;
@@ -209,14 +252,94 @@ export class LobbyScene extends Phaser.Scene {
     this.draw();
   }
 
+  private moveAccount(delta: number) {
+    this.accountCursor = wrapAccountCursor(this.accountCursor, delta);
+    this.draw();
+  }
+
+  private openAccount() {
+    this.accountOpen = true;
+    this.accountCursor = 0;
+    this.accountMsg = "";
+    this.account = peekAccount();
+    this.draw();
+  }
+
+  private closeAccount() {
+    this.accountOpen = false;
+    this.accountBusy = false;
+    this.draw();
+  }
+
+  private confirmAccount() {
+    if (this.accountCursor === 0) void this.runGoogle();
+    else if (this.accountCursor === 1) void this.runEmail();
+    else this.closeAccount();
+  }
+
+  private async runGoogle() {
+    if (this.accountBusy) return;
+    this.accountBusy = true;
+    this.accountMsg = "VÄNTAR";
+    this.draw();
+    try {
+      const result = await connectGoogle(window.localStorage, new Date().toISOString());
+      this.applyAccountResult(result.profile, result.account, result.message);
+    } catch {
+      this.accountMsg = "KONTO FEL";
+    } finally {
+      this.accountBusy = false;
+      this.draw();
+    }
+  }
+
+  private async runEmail() {
+    if (this.accountBusy) return;
+    this.accountBusy = true;
+    this.accountMsg = "E-POST";
+    this.draw();
+    const keyboard = this.input.keyboard;
+    if (keyboard) keyboard.enabled = false;
+    try {
+      const creds = await promptEmailPassword();
+      if (!creds) {
+        this.accountMsg = "AVBRUTEN";
+        return;
+      }
+      const result = await connectEmail(
+        window.localStorage,
+        new Date().toISOString(),
+        creds.email,
+        creds.password,
+      );
+      this.applyAccountResult(result.profile, result.account, result.message);
+    } catch {
+      this.accountMsg = "KONTO FEL";
+    } finally {
+      if (keyboard) keyboard.enabled = true;
+      this.accountBusy = false;
+      this.draw();
+    }
+  }
+
+  private applyAccountResult(profile: Profile, account: AccountSnapshot, message: string) {
+    this.account = account;
+    this.accountMsg = message;
+    this.applyCloudProfile(profile);
+  }
+
   private back() {
+    if (this.accountOpen) {
+      this.closeAccount();
+      return;
+    }
     if (this.state.screen === "home") return;
     this.state = { ...this.state, screen: "home", cursor: 0, joinError: null, room: null };
     this.draw();
   }
 
   private async confirm() {
-    if (this.hydrating || this.confirming) return;
+    if (this.hydrating || this.confirming || this.accountOpen) return;
     this.confirming = true;
     try {
       const result = await confirmLobby(this.state, Math.random, this.backend);
@@ -249,6 +372,25 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private click(id: string) {
+    if (id === "account") {
+      this.openAccount();
+      return;
+    }
+    if (id === "account:google") {
+      this.accountCursor = 0;
+      void this.runGoogle();
+      return;
+    }
+    if (id === "account:email") {
+      this.accountCursor = 1;
+      void this.runEmail();
+      return;
+    }
+    if (id === "account:back") {
+      this.closeAccount();
+      return;
+    }
+    if (this.accountOpen) return;
     if (id.startsWith("home:")) {
       const item = id.slice(5);
       const index = HOME_ITEMS.findIndex((entry) => entry === item);
@@ -286,9 +428,10 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private buttons() {
+    if (this.accountOpen) return accountPanelButtons(this.accountCursor, this.accountBusy);
     switch (this.state.screen) {
       case "home":
-        return lobbyHomeButtons(this.state);
+        return [...lobbyHomeButtons(this.state), lobbyAccountButton()];
       case "join":
         return [...lobbyJoinSlots(this.state), ...lobbyJoinButtons()];
       case "room":
@@ -305,52 +448,77 @@ export class LobbyScene extends Phaser.Scene {
     this.gfx.fillStyle(UI.ink, 1);
     this.gfx.fillRect(0, 0, VIEW_W, VIEW_H);
     this.paintGround();
-    if (this.state.screen === "home") this.paintClubhouse();
+    if (this.state.screen === "home" && !this.accountOpen) this.paintClubhouse();
     paintText(this.gfx, "PIXDISC", Math.round((VIEW_W - textWidth("PIXDISC", 2)) / 2), 10, UI.gold, 2);
     paintText(this.gfx, "BARA VÄNNER", Math.round((VIEW_W - textWidth("BARA VÄNNER")) / 2), 30, UI.cream, 1);
     const name = this.state.playerName.toUpperCase();
     paintText(this.gfx, name, Math.round((VIEW_W - textWidth(name)) / 2), 44, UI.paper, 1);
+    const status = accountStatusLine(this.account);
+    paintText(
+      this.gfx,
+      status,
+      Math.round((VIEW_W - textWidth(status)) / 2),
+      54,
+      this.account.durable ? UI.gold : UI.rust,
+      1,
+    );
 
-    switch (this.state.screen) {
-      case "home":
-        drawWindow(this.gfx, 120, 64, 272, 108);
-        break;
-      case "join":
-        drawWindow(this.gfx, 120, 72, 272, 108);
-        paintText(this.gfx, "RUMSKOD  KLICKA ELLER SKRIV", 136, 84, UI.ink, 1);
-        if (this.state.joinError) {
-          paintText(this.gfx, this.state.joinError, 136, 186, UI.rust, 1);
-        }
-        break;
-      case "room":
-        drawWindow(this.gfx, 96, 62, 320, 176);
-        if (this.state.room) {
-          paintText(this.gfx, `RUM  ${this.state.room.code}`, 112, 72, UI.rust, 1);
-          paintText(this.gfx, "BARA VÄNNER", 112, 86, UI.navy, 1);
-          let seatY = 192;
-          for (const seat of this.state.room.seats) {
-            const tag = seat.you ? "DU" : "  ";
-            paintText(
-              this.gfx,
-              `${tag} ${seat.name.toUpperCase()}`,
-              280,
-              seatY,
-              seat.you ? UI.rust : seat.empty ? UI.muted : UI.ink,
-              1,
-            );
-            seatY += 12;
+    if (this.accountOpen) {
+      this.paintAccount();
+    } else {
+      switch (this.state.screen) {
+        case "home":
+          drawWindow(this.gfx, 120, 64, 272, 108);
+          break;
+        case "join":
+          drawWindow(this.gfx, 120, 72, 272, 108);
+          paintText(this.gfx, "RUMSKOD  KLICKA ELLER SKRIV", 136, 84, UI.ink, 1);
+          if (this.state.joinError) {
+            paintText(this.gfx, this.state.joinError, 136, 186, UI.rust, 1);
           }
+          break;
+        case "room":
+          drawWindow(this.gfx, 96, 62, 320, 176);
+          if (this.state.room) {
+            paintText(this.gfx, `RUM  ${this.state.room.code}`, 112, 72, UI.rust, 1);
+            paintText(this.gfx, "BARA VÄNNER", 112, 86, UI.navy, 1);
+            let seatY = 192;
+            for (const seat of this.state.room.seats) {
+              const tag = seat.you ? "DU" : "  ";
+              paintText(
+                this.gfx,
+                `${tag} ${seat.name.toUpperCase()}`,
+                280,
+                seatY,
+                seat.you ? UI.rust : seat.empty ? UI.muted : UI.ink,
+                1,
+              );
+              seatY += 12;
+            }
+          }
+          break;
+        default: {
+          const _exhaustive: never = this.state.screen;
+          throw new Error(`Okänd lobby: ${_exhaustive}`);
         }
-        break;
-      default: {
-        const _exhaustive: never = this.state.screen;
-        throw new Error(`Okänd lobby: ${_exhaustive}`);
       }
     }
 
     drawButtons(this.gfx, this.buttons());
     const net = lobbyNetworkLabel();
     paintText(this.gfx, net, Math.round((VIEW_W - textWidth(net)) / 2), VIEW_H - 18, UI.cream, 1);
+  }
+
+  private paintAccount() {
+    drawWindow(this.gfx, 112, 64, 288, 156);
+    paintText(this.gfx, "KONTO", 128, 74, UI.rust, 1);
+    paintText(this.gfx, this.account.headline, 128, 88, UI.ink, 1);
+    paintText(this.gfx, this.account.hint, 128, 102, UI.navy, 1);
+    paintText(this.gfx, "GOOGLE ELLER E-POST", 128, 116, UI.ink, 1);
+    paintText(this.gfx, "HÄMTAR KLÄDER PÅ NY ENHET", 128, 128, UI.navy, 1);
+    if (this.accountMsg) {
+      paintText(this.gfx, this.accountMsg, 128, 140, UI.rust, 1);
+    }
   }
 
   private paintGround() {

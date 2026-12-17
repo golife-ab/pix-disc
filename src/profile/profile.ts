@@ -1,6 +1,17 @@
 import { lookFromProfile, type ClothesLook } from "@/profile/clothes";
 
 export const PROFILE_KEY = "pixdisc.profile";
+export const DEFAULT_PROFILE_NAME = "Spelare";
+export const BEST_COURSE_IDS = ["practice", "jarva-front9"] as const;
+export type BestCourseId = (typeof BEST_COURSE_IDS)[number];
+
+export type ProfileBest = {
+  total: number;
+  toPar: number;
+  finishedAt: string;
+};
+
+export type ProfileBests = Partial<Record<BestCourseId, ProfileBest>>;
 
 export type Profile = {
   profileId: string;
@@ -13,6 +24,8 @@ export type Profile = {
   /** Senast valda disc i startväskan (0 putter, 1 mid, 2 fairway). */
   discSlot: number;
   updatedAt: string;
+  /** Personbästa per bana. Saknas på gamla dokument. */
+  bests?: ProfileBests;
 };
 
 export type ProfileStore = {
@@ -82,7 +95,7 @@ export function loadProfile(store: ProfileStore, now: string, createId: () => st
   const look = lookFromProfile({ shirt: 0, hat: 1 });
   const profile: Profile = {
     profileId: createId(),
-    name: "Spelare",
+    name: DEFAULT_PROFILE_NAME,
     ...look,
     discSlot: 2,
     updatedAt: now,

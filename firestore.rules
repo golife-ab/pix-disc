@@ -6,7 +6,7 @@ service cloud.firestore {
     // ===============================================================
     //
     // Collection: profiles
-    // Document ID: Firebase Auth uid (anonymous guest for friends play)
+    // Document ID: Firebase Auth uid (anonymous guest, or linked Google/email)
     // Fields:
     //   - profileId: string (required, immutable, must equal uid)
     //   - name: string (required, 1–24 chars)
@@ -17,6 +17,7 @@ service cloud.firestore {
     //   - shoes: int (required, 0–7)
     //   - discSlot: int (required, 0–2)
     //   - updatedAt: string (required, ISO-8601, 20–40 chars)
+    //   - bests: optional map of courseId → { total, toPar, finishedAt }
     //
     // ===============================================================
 
@@ -32,9 +33,36 @@ service cloud.firestore {
       return value is int && value >= lo && value <= hi;
     }
 
+    function isValidBest(item) {
+      return item is map
+        && item.keys().hasOnly(['total', 'toPar', 'finishedAt'])
+        && isIntIn(item.total, 1, 200)
+        && item.toPar is int
+        && item.toPar >= -50
+        && item.toPar <= 100
+        && item.finishedAt is string
+        && item.finishedAt.size() >= 20
+        && item.finishedAt.size() <= 40;
+    }
+
+    function isValidBests() {
+      let bests = request.resource.data.bests;
+      return bests is map
+        && (
+          bests.size() == 0
+          || (bests.size() == 1 && 'practice' in bests && isValidBest(bests.practice))
+          || (bests.size() == 1 && 'jarva-front9' in bests && isValidBest(bests['jarva-front9']))
+          || (bests.size() == 2 && 'practice' in bests && 'jarva-front9' in bests
+            && isValidBest(bests.practice) && isValidBest(bests['jarva-front9']))
+        );
+    }
+
     function isValidProfile() {
       let data = request.resource.data;
-      return data.keys().hasOnly(['profileId', 'name', 'hat', 'hair', 'shirt', 'pants', 'shoes', 'discSlot', 'updatedAt'])
+      return (
+          data.keys().hasOnly(['profileId', 'name', 'hat', 'hair', 'shirt', 'pants', 'shoes', 'discSlot', 'updatedAt'])
+          || data.keys().hasOnly(['profileId', 'name', 'hat', 'hair', 'shirt', 'pants', 'shoes', 'discSlot', 'updatedAt', 'bests'])
+        )
         && data.profileId is string
         && data.profileId == request.auth.uid
         && data.name is string
@@ -48,7 +76,8 @@ service cloud.firestore {
         && isIntIn(data.discSlot, 0, 2)
         && data.updatedAt is string
         && data.updatedAt.size() >= 20
-        && data.updatedAt.size() <= 40;
+        && data.updatedAt.size() <= 40
+        && (!('bests' in data) || isValidBests());
     }
 
     match /profiles/{uid} {

@@ -3,7 +3,7 @@ import { hasGlyph, paintText, textWidth } from "@/game/phaser/font";
 
 describe("pixeltypsnitt", () => {
   test("svenska tecken och score-tecken finns", () => {
-    for (const char of [..."ÅÄÖ()+-:/"]) {
+    for (const char of [..."ÅÄÖ()+-:/@_"]) {
       expect(hasGlyph(char), char).toBe(true);
     }
   });

@@ -1,0 +1,64 @@
+import { type HudButton } from "@/game/phaser/hudButtons";
+import { type AccountSnapshot } from "@/cloud/account";
+
+export function lobbyAccountButton(): HudButton {
+  return {
+    id: "account",
+    x: 128,
+    y: 178,
+    w: 256,
+    h: 18,
+    label: "KONTO",
+    shortcut: "A",
+    enabled: true,
+  };
+}
+
+export function accountPanelButtons(cursor: number, busy: boolean): HudButton[] {
+  return [
+    {
+      id: "account:google",
+      x: 128,
+      y: 148,
+      w: 256,
+      h: 18,
+      label: "GOOGLE",
+      shortcut: "G",
+      enabled: !busy,
+      selected: cursor === 0,
+    },
+    {
+      id: "account:email",
+      x: 128,
+      y: 168,
+      w: 256,
+      h: 18,
+      label: "E-POST",
+      shortcut: "E",
+      enabled: !busy,
+      selected: cursor === 1,
+    },
+    {
+      id: "account:back",
+      x: 128,
+      y: 188,
+      w: 256,
+      h: 18,
+      label: "TILLBAKA",
+      shortcut: "ESC",
+      enabled: true,
+      selected: cursor === 2,
+    },
+  ];
+}
+
+export function accountStatusLine(account: AccountSnapshot): string {
+  if (account.kind === "offline") return "LOKALT";
+  if (account.durable) return `KONTO  ${account.headline}`;
+  return "GÄST  A KONTO";
+}
+
+export function wrapAccountCursor(cursor: number, delta: number): number {
+  const next = (cursor + delta) % 3;
+  return next < 0 ? next + 3 : next;
+}

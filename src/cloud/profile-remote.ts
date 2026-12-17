@@ -1,4 +1,12 @@
-import { parseRemoteProfile, profileRecord, resolveCloudProfile } from "@/cloud/profile-sync";
+import { mergeProfiles } from "@/cloud/profile-merge";
+import {
+  absorbBests,
+  parseRemoteProfile,
+  profileRecord,
+  readBestsFromStore,
+  resolveCloudProfile,
+  writeBestsToStore,
+} from "@/cloud/profile-sync";
 import {
   loadProfile,
   readStoredProfile,
@@ -13,6 +21,11 @@ export type ProfileRemote = {
   set(uid: string, value: Profile): Promise<void>;
 };
 
+function persistLocal(store: ProfileStore, profile: Profile): void {
+  saveProfile(store, profile);
+  writeBestsToStore(store, profile.bests ?? {});
+}
+
 export async function hydrateProfile(input: {
   store: ProfileStore;
   remote: ProfileRemote | null;
@@ -21,7 +34,10 @@ export async function hydrateProfile(input: {
   createId: () => string;
 }): Promise<Profile> {
   if (!input.remote || !input.uid) {
-    return loadProfile(input.store, input.now, input.createId);
+    const local = loadProfile(input.store, input.now, input.createId);
+    const profile = absorbBests(local, readBestsFromStore(input.store));
+    persistLocal(input.store, profile);
+    return profile;
   }
 
   const stored = readStoredProfile(input.store);
@@ -29,15 +45,23 @@ export async function hydrateProfile(input: {
   try {
     remoteDoc = parseRemoteProfile(await input.remote.get(input.uid));
   } catch {
-    return stored ?? loadProfile(input.store, input.now, input.createId);
+    const fallback = absorbBests(
+      stored ?? loadProfile(input.store, input.now, input.createId),
+      readBestsFromStore(input.store),
+    );
+    persistLocal(input.store, fallback);
+    return fallback;
   }
 
   const resolved = resolveCloudProfile(stored, remoteDoc, input.uid);
-  const profile =
+  let profile =
     resolved?.profile ??
     profileRecord(loadProfile(input.store, input.now, () => input.uid!), input.uid);
-  saveProfile(input.store, profile);
-  if (resolved?.push !== false) {
+  const beforeBests = JSON.stringify(profile.bests ?? {});
+  profile = absorbBests(profile, readBestsFromStore(input.store));
+  persistLocal(input.store, profile);
+  const bestsChanged = JSON.stringify(profile.bests ?? {}) !== beforeBests;
+  if (resolved?.push !== false || bestsChanged) {
     try {
       await input.remote.set(input.uid, profile);
     } catch {
@@ -54,4 +78,41 @@ export async function pushProfileRemote(
 ): Promise<void> {
   if (!remote || !uid) return;
   await remote.set(uid, profileRecord(profile, uid));
+}
+
+export async function switchHydrateProfile(input: {
+  store: ProfileStore;
+  remote: ProfileRemote;
+  toUid: string;
+  source: Profile;
+  now: string;
+}): Promise<Profile> {
+  let dest: Profile | null = null;
+  try {
+    dest = parseRemoteProfile(await input.remote.get(input.toUid));
+  } catch {
+    dest = null;
+  }
+  const merged = absorbBests(
+    mergeProfiles(input.source, dest, input.toUid),
+    readBestsFromStore(input.store),
+  );
+  const changed =
+    !dest ||
+    dest.shirt !== merged.shirt ||
+    dest.hat !== merged.hat ||
+    dest.hair !== merged.hair ||
+    dest.pants !== merged.pants ||
+    dest.shoes !== merged.shoes ||
+    dest.discSlot !== merged.discSlot ||
+    dest.name !== merged.name ||
+    JSON.stringify(dest.bests ?? {}) !== JSON.stringify(merged.bests ?? {});
+  const profile = {
+    ...merged,
+    profileId: input.toUid,
+    updatedAt: changed ? input.now : merged.updatedAt,
+  };
+  persistLocal(input.store, profile);
+  await input.remote.set(input.toUid, profile);
+  return profile;
 }
