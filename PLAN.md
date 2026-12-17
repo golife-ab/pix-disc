@@ -52,6 +52,8 @@ Positiv hyzer böjer åt vänster om kastriktningen, mot slutet. Negativ hyzer �
 
 Spelaren går. Efter ett kast går man fram till discen. Mellan hål går man den stig banan har. Man skickas inte till liggläget eller nästa tee.
 
+Space kastar bara när spelaren står vid discen. Vid betyder högst 1,5 meter från den. Står man längre bort händer inget. Första kastet på ett hål sker från teen, där spelaren börjar med discen.
+
 Första banan är Järva DiscgolfPark, hål 1–9, i den ordning och form som klubbens bankarta visar. Tee, fairway, korg och gångstig kommer från den kartan och från OpenStreetMap. Banan ritas inte som en påhittad park. Källa anges i spelet. Hål 10–27 är en senare slinga.
 
 Flera spelare kan kasta samtidigt. Kastet är inte låst till den som har turen. Ett kast från någon annan är giltigt. I hot-seat styr man en spelare i taget och kan byta utan att vänta. Online får flera discar vara i luften.
@@ -75,7 +77,7 @@ Indata:
 
 Simulering i fast steg, 60 steg per sekund, max några sekunder flygtid. Position, höjd och hastighet i heltal med fast skala så att webbläsare inte glider isär.
 
-Höjd börjar över noll, faller mot slutet. Skuggan ligger på marken. Spriten ritas ovanför skuggan i proportion till höjden. Landning är när höjden når noll. Trä som discen träffar i plan stoppar den. Vatten och OB kommer i fas 2.
+Höjd börjar över noll, faller mot slutet. Skuggan ligger på marken. Spriten ritas ovanför skuggan i proportion till höjden. Landning är när höjden når noll. Trä som discen träffar i plan stoppar den. Samma flykt gäller mot trädet: stabilitet (turn och fade) och vinkel (hyzer, anhyzer, platt) avgör linjen. Vatten och OB kommer i fas 2 som straff på banan. På övningsytan i fas 0 finns redan ett träd och en OB-linje, så stopp, markering och hämtning går att prova.
 
 Första discarna, flykttal i samma anda som riktiga discar men förenklade:
 
@@ -181,8 +183,9 @@ Hot-seat, samma tangentbord, två namn, inget nät: fas 3.
 ## Scoring på banan
 
 - Slag räknas per kast.
-- Vatten och OB: slag + 1, nästa kast från förra liggläget, eller från dropzone om hålet har en.
-- Korg när discen överlappar korgen och höjden är låg.
+- Vatten: slag + 1, nästa kast från förra liggläget, eller från dropzone om hålet har en.
+- OB: slag + 1. Nästa kast sker där discen gick ut, inte från liggläget i OB och inte från förra kastet. En markering visar den platsen. Discen ligger kvar där den landade. Spelaren måste gå dit och hämta den innan det går att kasta. Sedan kastas det från markeringen.
+- Korg när discen överlappar korgen och höjden är låg. Då tar flykten slut. Discen fastnar i korgen och ritas där. Den flyger inte igenom och lägger sig inte på marken bredvid.
 - Max per hål: par + 4.
 - Ess: hål i ett kast.
 
@@ -192,28 +195,33 @@ Varje fas slutar med att `npm run dev` och `npm test` går, och att det som list
 
 ### Fas 0 — Gubbe, kläder, kastkänsla
 
-Det här byggs först, och inget annat.
+Det här byggs först, och inget annat. Nästa agent tar vid här och gör listan spelbar. Inget från senare faser.
 
 - Next.js, TypeScript, Phaser, Vitest, Serwist, PWA-manifest och ikoner.
-- En gräsyta, pixelgubbe, skugga.
+- En gräsyta, pixelgubbe, skugga. Ytan har en tee, en korg, minst ett träd och en OB-linje.
 - Pilar går.
 - `C` byter tröja och mössa. Färgen finns kvar efter omladdning.
 - Kastloopen: Space, vinkel, hyzer och anhyzer, hårdhetsmätare, kast. Discen flyger och landar. Skuggan stannar på marken.
-- En tee och en korg så kastet har ett mål. Träff i korgen får räcka som en enkel överlappning. Inget scorekort än.
-- Sim-tester: platt kast landar längs siktet, hyzer och anhyzer böjer åt varsitt håll, hårdhet 100 går längre än hårdhet 20, samma indata ger samma landning två gånger.
+- Space kastar bara när spelaren står vid discen, högst 1,5 meter ifrån. Efter landning går man hela vägen dit. Man skickas inte. Står man längre bort händer inget.
+- Träff i korgen, med låg höjd, stoppar flykten. Discen fastnar i korgen och blir kvar där. Den flyger inte igenom.
+- Träd stoppar discen i plan. Samma kastmodell avgör om den träffar: turn, fade och vinkel. Efter träffen ligger discen vid trädet, och nästa Space kräver att man gått dit.
+- OB: en markering visar var discen gick ut. Det är där nästa kast ska ske. Discen ligger kvar i OB. Spelaren måste gå och hämta den först. Först därefter går det att kasta, från markeringen. Straffslaget räknas inte i den här fasen.
+- Inget scorekort än.
+- Sim-tester: platt kast landar längs siktet, hyzer och anhyzer böjer åt varsitt håll, hårdhet 100 går längre än hårdhet 20, samma indata ger samma landning två gånger. Korgträff med låg höjd avslutar flykten i korgen. Träff i träd stoppar discen. OB ger kastpunkt där discen gick ut, och kastet är stängt tills discen är hämtad.
 
 ### Fas 1 — Hålet tar slut
 
-- Gå till liggläget efter landning. Hela vägen, till fots. Inte en förflyttning som hoppar dit.
-- Nytt kast därifrån.
+Gång till discen, kast bara därifrån och korgträff är redan fas 0.
+
 - Hålet är klart när discen ligger i korgen.
 - Slagräknare på skärmen.
 
 ### Fas 2 — Hinder
 
-- Träd stoppar.
-- Vatten och OB straffar och flyttar tillbaka.
-- Tester på straff och max-slag.
+Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
+
+- Samma regler på hålen. Vatten straffar som i scoringavsnittet.
+- OB-kastet ger slag + 1. Tester på straff och max-slag.
 
 ### Fas 3 — Nio hål
 
