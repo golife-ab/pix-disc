@@ -213,8 +213,9 @@ Det här byggs först, och inget annat. Nästa agent tar vid här och gör lista
 
 Gång till discen, kast bara därifrån och korgträff är redan fas 0.
 
-- Hålet är klart när discen ligger i korgen.
-- Slagräknare på skärmen.
+- [x] Hålet är klart när discen ligger i korgen.
+- [x] Slagräknare på skärmen.
+- [x] Space efter klart startar om övningshålet (tee + noll slag).
 
 ### Fas 2 — Hinder
 

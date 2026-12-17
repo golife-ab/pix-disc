@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { AT_DISC_CM, canThrowFrom, throwOrigin } from "@/game/sim/throwgate";
+import {
+  AT_DISC_CM,
+  canRetrieve,
+  canThrowFrom,
+  mustRetrieve,
+  throwOrigin,
+} from "@/game/sim/throwgate";
 
 describe("kastgrind", () => {
   test("spelaren får kasta när hen står vid discen", () => {
@@ -21,5 +27,23 @@ describe("kastgrind", () => {
     const disc = { x: 9000, y: 120 };
     const marker = { x: 5000, y: 118 };
     expect(throwOrigin(disc, marker)).toBe(marker);
+  });
+
+  test("OB stänger kastet tills discen är hämtad", () => {
+    const player = { x: 5000, y: 118 };
+    const disc = { x: 9000, y: 120 };
+    const marker = { x: 5000, y: 118 };
+    expect(mustRetrieve(marker, false)).toBe(true);
+    expect(canThrowFrom(player, disc, marker, false)).toBe(false);
+    expect(canRetrieve(player, disc, marker, false)).toBe(false);
+    expect(canRetrieve(disc, disc, marker, false)).toBe(true);
+  });
+
+  test("efter hämtning kastas det från markeringen", () => {
+    const marker = { x: 5000, y: 118 };
+    const disc = { x: 9000, y: 120 };
+    expect(canThrowFrom(marker, disc, marker, true)).toBe(true);
+    expect(canThrowFrom({ x: 0, y: 0 }, disc, marker, true)).toBe(false);
+    expect(canRetrieve(disc, disc, marker, true)).toBe(false);
   });
 });

@@ -2,7 +2,8 @@ import Phaser from "phaser";
 import { FAIRWAY } from "@/content/discs";
 import { simulateThrow, type Flight } from "@/game/sim/flight";
 import { cos1024, sin1024 } from "@/game/sim/trig";
-import { canThrowFrom, throwOrigin, type Point } from "@/game/sim/throwgate";
+import { recordBasket, recordThrow, startHole, type HoleState } from "@/game/sim/hole";
+import { canRetrieve, canThrowFrom, throwOrigin, type Point } from "@/game/sim/throwgate";
 import { paintText, textWidth } from "@/game/phaser/font";
 import { paintBasket, paintDisc, paintGrass, paintPlayer, paintShadow, paintTree, type Pose } from "@/game/phaser/sprites";
 import { saveProfile, type Profile } from "@/profile/profile";
@@ -55,6 +56,8 @@ export class PracticeScene extends Phaser.Scene {
   private discCm: Point = { x: pxToCm(TEE.x), y: pxToCm(TEE.y) };
   private discInBasket = false;
   private obMark: Point | null = null;
+  private obRetrieved = true;
+  private hole: HoleState = startHole();
   private hintFlashUntil = 0;
   private korgUntil = 0;
   private playerCanvas!: HTMLCanvasElement;
@@ -273,7 +276,16 @@ export class PracticeScene extends Phaser.Scene {
 
   private onSpace(time: number) {
     if (this.mode === "walk") {
-      if (!canThrowFrom({ x: this.playerX, y: this.playerY }, this.discCm)) {
+      const player = { x: this.playerX, y: this.playerY };
+      if (this.hole.complete) {
+        this.resetHole();
+        return;
+      }
+      if (canRetrieve(player, this.discCm, this.obMark, this.obRetrieved)) {
+        this.retrieveDisc();
+        return;
+      }
+      if (!canThrowFrom(player, this.discCm, this.obMark, this.obRetrieved)) {
         this.hintFlashUntil = time + 1400;
         return;
       }
@@ -289,6 +301,26 @@ export class PracticeScene extends Phaser.Scene {
       return;
     }
     if (this.mode === "power") this.throwDisc(time);
+  }
+
+  private retrieveDisc() {
+    if (!this.obMark) return;
+    this.obRetrieved = true;
+    this.discCm = { ...this.obMark };
+    this.syncDiscRest();
+  }
+
+  private resetHole() {
+    this.hole = startHole();
+    this.discInBasket = false;
+    this.obMark = null;
+    this.obRetrieved = true;
+    this.discCm = { x: pxToCm(TEE.x), y: pxToCm(TEE.y) };
+    this.playerX = this.discCm.x;
+    this.playerY = this.discCm.y;
+    this.hyzer = 0;
+    this.mode = "walk";
+    this.syncDiscRest();
   }
 
   private onEsc() {
@@ -330,7 +362,9 @@ export class PracticeScene extends Phaser.Scene {
   private throwDisc(time: number) {
     const origin = throwOrigin(this.discCm, this.obMark);
     this.obMark = null;
+    this.obRetrieved = true;
     this.discInBasket = false;
+    this.hole = recordThrow(this.hole);
     this.flight = simulateThrow({
       x: Math.round(origin.x),
       y: Math.round(origin.y),
@@ -370,15 +404,22 @@ export class PracticeScene extends Phaser.Scene {
       case "basket":
         this.discInBasket = true;
         this.discCm = { x: pxToCm(BASKET.x), y: pxToCm(BASKET.y) };
+        this.hole = recordBasket(this.hole);
         this.korgUntil = time + 1600;
         break;
       case "ob":
         this.obMark = flight.obCrossing ?? null;
+        this.obRetrieved = false;
         this.discCm = flight.landing;
         break;
-      default:
+      case "tree":
+      case "ground":
         this.discCm = flight.landing;
         break;
+      default: {
+        const _exhaustive: never = flight.outcome;
+        throw new Error(`Okänt utfall: ${_exhaustive}`);
+      }
     }
     this.syncDiscRest();
     this.mode = "walk";
@@ -438,8 +479,11 @@ export class PracticeScene extends Phaser.Scene {
     const line = this.hint();
     paintText(this.hud, line, Math.round((VIEW_W - textWidth(line)) / 2), VIEW_H - 12, 0xe7f0c4, 1);
 
+    const strokes = `SLAG ${this.hole.strokes}`;
+    paintText(this.hud, strokes, 8, 8, 0xe7f0c4, 1);
+
     if (time < this.hintFlashUntil) {
-      const flash = "GÅ TILL DISCEN";
+      const flash = this.obMark && !this.obRetrieved ? "HÄMTA DISCEN" : "GÅ TILL DISCEN";
       paintText(
         this.hud,
         flash,
@@ -452,7 +496,12 @@ export class PracticeScene extends Phaser.Scene {
 
     if (this.mode === "aim" || this.mode === "power") {
       const label = this.hyzer > 0.12 ? "HYZER" : this.hyzer < -0.12 ? "ANHYZER" : "PLATT";
-      paintText(this.hud, label, 8, 8, 0xf4f1e4, 1);
+      paintText(this.hud, label, 8, 20, 0xf4f1e4, 1);
+    }
+
+    if (this.hole.complete) {
+      const done = `HÅLET KLART  ${this.hole.strokes} SLAG`;
+      paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 100, 0xf0c93a, 2);
     }
 
     if (this.mode === "power") {
@@ -485,8 +534,10 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "power") return "SPACE LÅSER  ESC AVBRYTER";
     if (this.mode === "fly") return "FAIRWAY";
     if (this.mode === "clothes") return "ESC STÄNGER";
-    if (this.obMark) return "HÄMTA DISCEN  KAST FRÅN MARKERINGEN";
-    if (this.discInBasket) return "I KORGEN  PILAR GÅR  SPACE KASTAR";
+    if (this.hole.complete) return "SPACE NYTT HÅL";
+    if (this.obMark && !this.obRetrieved) return "GÅ TILL DISCEN  SPACE HÄMTAR";
+    if (this.obMark) return "GÅ TILL MARKERINGEN  SPACE KASTAR";
+    if (this.discInBasket) return "I KORGEN";
     return "PILAR GÅR  SPACE SIKTAR  C KLÄDER";
   }
 }
