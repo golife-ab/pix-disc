@@ -97,4 +97,31 @@ describe("presence-sync", () => {
     await sync.publishPresence({ ...draft, x: 11 });
     expect(writes).toBe(2);
   });
+
+  test("clearPresence removes uid so remotes drop the ghost", async () => {
+    const client = createMemoryRtdb();
+    const sync = createPresenceSync(client, "GONE", { now: () => "t" });
+    const seen: number[] = [];
+    const stop = sync.watchPresence((seats) => {
+      seen.push(seats.length);
+    });
+    await sync.publishPresence({
+      uid: "u1",
+      x: 10,
+      y: 20,
+      pose: "front",
+      facingLeft: false,
+      frame: "idle",
+      clothes: { hat: 0, hair: 0, shirt: 0, pants: 0, shoes: 0 },
+      holding: true,
+      lieX: null,
+      lieY: null,
+      discInBasket: false,
+    });
+    expect(seen.at(-1)).toBe(1);
+    await sync.clearPresence("u1");
+    expect(await client.get(roomPresencePath("GONE", "u1"))).toBeNull();
+    expect(seen.at(-1)).toBe(0);
+    stop();
+  });
 });
