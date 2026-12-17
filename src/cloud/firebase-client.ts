@@ -1,8 +1,14 @@
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import { getAuth, signInAnonymously, type Auth } from "firebase/auth";
+import { getDatabase, ref, get, set, type Database } from "firebase/database";
 import { doc, getDoc, getFirestore, setDoc, type Firestore } from "firebase/firestore";
-import { isFirebaseProfileConfigured, readFirebaseProfileConfig } from "@/cloud/config";
+import {
+  isFirebaseConfigured,
+  isFirebaseProfileConfigured,
+  readFirebaseProfileConfig,
+} from "@/cloud/config";
 import { PROFILE_COLLECTION } from "@/cloud/firestore-paths";
+import type { RtdbClient } from "@/cloud/lobby-rtdb";
 import { hydrateProfile, pushProfileRemote, type ProfileRemote } from "@/cloud/profile-remote";
 import { profileRecord } from "@/cloud/profile-sync";
 import { saveProfile, type Profile, type ProfileStore } from "@/profile/profile";
@@ -11,6 +17,7 @@ type FirebaseHandles = {
   app: FirebaseApp;
   auth: Auth;
   firestore: Firestore;
+  database: Database | null;
 };
 
 let handles: FirebaseHandles | null = null;
@@ -33,6 +40,7 @@ function firebaseHandles(): FirebaseHandles | null {
     app,
     auth: getAuth(app),
     firestore: getFirestore(app),
+    database: config.databaseURL ? getDatabase(app) : null,
   };
   return handles;
 }
@@ -45,6 +53,22 @@ function firestoreRemote(firestore: Firestore): ProfileRemote {
     },
     async set(uid, value) {
       await setDoc(doc(firestore, PROFILE_COLLECTION, uid), profileRecord(value, uid));
+    },
+  };
+}
+
+export function rtdbClient(): RtdbClient | null {
+  if (!isFirebaseConfigured()) return null;
+  const sdk = firebaseHandles();
+  if (!sdk?.database) return null;
+  const database = sdk.database;
+  return {
+    async get(path) {
+      const snap = await get(ref(database, path));
+      return snap.exists() ? snap.val() : null;
+    },
+    async set(path, value) {
+      await set(ref(database, path), value);
     },
   };
 }
