@@ -1,0 +1,116 @@
+import {
+  canStartNextHole,
+  createGroup,
+  type GroupHoleState,
+} from "@/game/sim/group";
+import type { HoleState } from "@/game/sim/hole";
+import type { Point } from "@/game/sim/throwgate";
+
+/** Per-player Phaser runtime that is swapped on hot-seat switch. */
+export type PlayerRuntime = {
+  discCm: Point;
+  discInBasket: boolean;
+  obMark: Point | null;
+  obRetrieved: boolean;
+  previousLie: Point;
+  playerX: number;
+  playerY: number;
+};
+
+export function createPlayerRuntime(teeCm: Point): PlayerRuntime {
+  return {
+    discCm: { ...teeCm },
+    discInBasket: false,
+    obMark: null,
+    obRetrieved: true,
+    previousLie: { ...teeCm },
+    playerX: teeCm.x,
+    playerY: teeCm.y,
+  };
+}
+
+export function cloneRuntime(runtime: PlayerRuntime): PlayerRuntime {
+  return {
+    discCm: { ...runtime.discCm },
+    discInBasket: runtime.discInBasket,
+    obMark: runtime.obMark ? { ...runtime.obMark } : null,
+    obRetrieved: runtime.obRetrieved,
+    previousLie: { ...runtime.previousLie },
+    playerX: runtime.playerX,
+    playerY: runtime.playerY,
+  };
+}
+
+/** Lie used for turmarkering: disc position (basket coords when holed out). */
+export function lieFromRuntime(runtime: PlayerRuntime): Point {
+  return { ...runtime.discCm };
+}
+
+export function holeStateFromPlayer(
+  strokes: number,
+  complete: boolean,
+  par: number,
+): HoleState {
+  return { strokes, complete, par };
+}
+
+export function shouldAllowAdvance(group: GroupHoleState): boolean {
+  return canStartNextHole(group);
+}
+
+/**
+ * H toggles a second player named "Gäst".
+ * Already 2+ without a lone Gäst guest → no-op.
+ */
+export function toggleGuestNames(names: string[]): string[] {
+  if (names.length === 0) return names;
+  if (names.length === 1) return [names[0]!, "Gäst"];
+  if (names.length === 2 && names[1] === "Gäst") return [names[0]!];
+  return names;
+}
+
+/** Group size may change only before the round has progress. */
+export function canChangeGroupSize(
+  holeIndex: number,
+  group: GroupHoleState,
+  holesRecorded: number,
+): boolean {
+  return (
+    holeIndex === 0 &&
+    holesRecorded === 0 &&
+    group.players.every((player) => player.strokes === 0 && !player.complete)
+  );
+}
+
+export function namesFromGroup(group: GroupHoleState): string[] {
+  return group.players.map((player) => player.name);
+}
+
+/** Fresh hole state for the same roster; keeps active seat by index when possible. */
+export function recreateGroupAtTee(
+  names: string[],
+  tee: Point,
+  basket: Point,
+  par: number,
+  previousActiveId?: string,
+): GroupHoleState {
+  const group = createGroup(names, tee, basket, par);
+  if (!previousActiveId) return group;
+  const match = /^p(\d+)$/.exec(previousActiveId);
+  if (!match) return group;
+  const index = Number(match[1]);
+  const seated = group.players[index];
+  if (!seated) return group;
+  return { ...group, activePlayerId: seated.id };
+}
+
+export function freshRuntimesForGroup(
+  group: GroupHoleState,
+  teeCm: Point,
+): Map<string, PlayerRuntime> {
+  const runtimes = new Map<string, PlayerRuntime>();
+  for (const player of group.players) {
+    runtimes.set(player.id, createPlayerRuntime(teeCm));
+  }
+  return runtimes;
+}

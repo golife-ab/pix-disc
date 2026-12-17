@@ -6,7 +6,7 @@ import type { CourseDef, HoleDef } from "@/content/courses/types";
 import { discBySlot, type BagDisc } from "@/content/discs";
 import { simulateThrow, type Flight } from "@/game/sim/flight";
 import { cos1024, sin1024 } from "@/game/sim/trig";
-import { recordBasket, recordPenalty, recordThrow, startHole, type HoleState } from "@/game/sim/hole";
+import { type HoleState } from "@/game/sim/hole";
 import {
   emptyScorecard,
   finishRound,
@@ -18,6 +18,27 @@ import {
   type PersonalBest,
   type RoundScorecard,
 } from "@/game/sim/scorecard";
+import {
+  canStartNextHole,
+  cycleActivePlayer,
+  recordPlayerBasket,
+  recordPlayerPenalty,
+  recordPlayerThrow,
+  turnPlayerId,
+  updateLie,
+  type GroupHoleState,
+} from "@/game/sim/group";
+import {
+  canChangeGroupSize,
+  freshRuntimesForGroup,
+  holeStateFromPlayer,
+  lieFromRuntime,
+  namesFromGroup,
+  recreateGroupAtTee,
+  shouldAllowAdvance,
+  toggleGuestNames,
+  type PlayerRuntime,
+} from "@/game/sim/hotseat";
 import {
   beginThrowFromOb,
   canRetrieve,
@@ -73,13 +94,17 @@ export class PracticeScene extends Phaser.Scene {
   private obMark: Point | null = null;
   private obRetrieved = true;
   private previousLie: Point = { x: 0, y: 0 };
-  private hole: HoleState = startHole(3);
+  private hole: HoleState = holeStateFromPlayer(0, false, 3);
+  private rosterNames: string[] = ["Spelare"];
+  private group!: GroupHoleState;
+  private runtimes = new Map<string, PlayerRuntime>();
   private scorecard: RoundScorecard = emptyScorecard("practice");
   private personalBest: PersonalBest | null = null;
   private roundDone = false;
   private bagSlot = 2;
   private selectedDisc: BagDisc = discBySlot(2);
   private hintFlashUntil = 0;
+  private gateFlashUntil = 0;
   private korgUntil = 0;
   private waterFlashUntil = 0;
   private playerCanvas!: HTMLCanvasElement;
@@ -106,6 +131,8 @@ export class PracticeScene extends Phaser.Scene {
     three: Phaser.Input.Keyboard.Key;
     b: Phaser.Input.Keyboard.Key;
     o: Phaser.Input.Keyboard.Key;
+    h: Phaser.Input.Keyboard.Key;
+    t: Phaser.Input.Keyboard.Key;
   };
 
   constructor() {
@@ -170,6 +197,7 @@ export class PracticeScene extends Phaser.Scene {
 
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error("Tangentbordet saknas.");
+    this.rosterNames = [this.profile.name || "Spelare"];
     this.keys = keyboard.addKeys({
       up: Phaser.Input.Keyboard.KeyCodes.UP,
       down: Phaser.Input.Keyboard.KeyCodes.DOWN,
@@ -184,6 +212,8 @@ export class PracticeScene extends Phaser.Scene {
       three: Phaser.Input.Keyboard.KeyCodes.THREE,
       b: Phaser.Input.Keyboard.KeyCodes.B,
       o: Phaser.Input.Keyboard.KeyCodes.O,
+      h: Phaser.Input.Keyboard.KeyCodes.H,
+      t: Phaser.Input.Keyboard.KeyCodes.T,
     }) as PracticeScene["keys"];
     keyboard.addCapture([
       "UP",
@@ -199,6 +229,8 @@ export class PracticeScene extends Phaser.Scene {
       "THREE",
       "B",
       "O",
+      "H",
+      "T",
     ]);
     this.beginHole(0, true);
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
@@ -254,6 +286,8 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "walk") {
       this.pickDisc();
       this.switchCourse();
+      if (Phaser.Input.Keyboard.JustDown(this.keys.t)) this.switchHotSeat();
+      if (Phaser.Input.Keyboard.JustDown(this.keys.h)) this.toggleGuest();
     }
     if (Phaser.Input.Keyboard.JustDown(this.keys.space)) this.onSpace(time);
 
@@ -390,6 +424,65 @@ export class PracticeScene extends Phaser.Scene {
     this.power = Math.round(triangle * 100);
   }
 
+  private activePlayer() {
+    return this.group.players.find((player) => player.id === this.group.activePlayerId)!;
+  }
+
+  private syncHoleFromGroup() {
+    const player = this.activePlayer();
+    this.hole = holeStateFromPlayer(player.strokes, player.complete, this.group.par);
+  }
+
+  private persistActiveRuntime() {
+    this.runtimes.set(this.group.activePlayerId, {
+      discCm: { ...this.discCm },
+      discInBasket: this.discInBasket,
+      obMark: this.obMark ? { ...this.obMark } : null,
+      obRetrieved: this.obRetrieved,
+      previousLie: { ...this.previousLie },
+      playerX: this.playerX,
+      playerY: this.playerY,
+    });
+  }
+
+  private applyActiveRuntime() {
+    const runtime = this.runtimes.get(this.group.activePlayerId)!;
+    this.discCm = { ...runtime.discCm };
+    this.discInBasket = runtime.discInBasket;
+    this.obMark = runtime.obMark ? { ...runtime.obMark } : null;
+    this.obRetrieved = runtime.obRetrieved;
+    this.previousLie = { ...runtime.previousLie };
+    this.playerX = runtime.playerX;
+    this.playerY = runtime.playerY;
+    this.syncHoleFromGroup();
+    this.syncDiscRest();
+  }
+
+  private syncActiveLie() {
+    const runtime = this.runtimes.get(this.group.activePlayerId)!;
+    this.group = updateLie(this.group, this.group.activePlayerId, lieFromRuntime(runtime));
+  }
+
+  private switchHotSeat() {
+    if (this.group.players.length < 2) return;
+    this.persistActiveRuntime();
+    this.group = cycleActivePlayer(this.group);
+    this.applyActiveRuntime();
+  }
+
+  private toggleGuest() {
+    if (!canChangeGroupSize(this.holeIndex, this.group, this.scorecard.holes.length)) {
+      this.gateFlashUntil = this.time.now + 1400;
+      return;
+    }
+    const nextNames = toggleGuestNames(namesFromGroup(this.group));
+    if (nextNames.length === this.rosterNames.length && nextNames.every((n, i) => n === this.rosterNames[i])) {
+      return;
+    }
+    this.rosterNames = nextNames;
+    this.beginHole(this.holeIndex, true);
+  }
+
   private onSpace(time: number) {
     ensureAudio();
     if (this.mode === "walk") {
@@ -398,8 +491,12 @@ export class PracticeScene extends Phaser.Scene {
         this.beginHole(0, true);
         return;
       }
-      if (this.hole.complete) {
+      if (shouldAllowAdvance(this.group)) {
         this.tryAdvanceHole(player);
+        return;
+      }
+      if (this.activePlayer().complete) {
+        this.gateFlashUntil = time + 1600;
         return;
       }
       if (canRetrieve(player, this.discCm, this.obMark, this.obRetrieved)) {
@@ -425,6 +522,10 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private tryAdvanceHole(player: Point) {
+    if (!canStartNextHole(this.group)) {
+      this.gateFlashUntil = this.time.now + 1600;
+      return;
+    }
     const next = this.course.holes[this.holeIndex + 1];
     if (!next) {
       this.beginHole(0, true);
@@ -443,39 +544,56 @@ export class PracticeScene extends Phaser.Scene {
     this.obRetrieved = true;
     this.discCm = { ...this.obMark };
     this.syncDiscRest();
+    this.persistActiveRuntime();
   }
 
   private beginHole(index: number, teleport: boolean) {
     this.holeIndex = index;
     this.layout = this.course.holes[index]!;
-    this.hole = startHole(this.layout.par);
+    const teeCm = { x: this.pxToCm(this.layout.tee.x), y: this.pxToCm(this.layout.tee.y) };
+    const basketCm = {
+      x: this.pxToCm(this.layout.basket.x),
+      y: this.pxToCm(this.layout.basket.y),
+    };
+    const keepWalk =
+      !teleport && this.group
+        ? { x: this.playerX, y: this.playerY }
+        : null;
+    const previousActive = this.group?.activePlayerId;
+    this.group = recreateGroupAtTee(
+      this.rosterNames,
+      teeCm,
+      basketCm,
+      this.layout.par,
+      previousActive,
+    );
+    this.runtimes = freshRuntimesForGroup(this.group, teeCm);
+    if (keepWalk) {
+      for (const runtime of this.runtimes.values()) {
+        runtime.playerX = keepWalk.x;
+        runtime.playerY = keepWalk.y;
+      }
+    }
     this.roundDone = false;
     if (index === 0) this.scorecard = emptyScorecard(this.course.id);
-    this.discInBasket = false;
-    this.obMark = null;
-    this.obRetrieved = true;
-    this.discCm = { x: this.pxToCm(this.layout.tee.x), y: this.pxToCm(this.layout.tee.y) };
-    this.previousLie = { ...this.discCm };
-    if (teleport) {
-      this.playerX = this.discCm.x;
-      this.playerY = this.discCm.y;
-    }
     this.hyzer = 0;
     this.mode = "walk";
     this.basketSprite.setPosition(this.layout.basket.x, this.layout.basket.y).setDepth(this.layout.basket.y);
     this.spawnTrees();
-    this.syncDiscRest();
+    this.applyActiveRuntime();
   }
 
-  private finishCurrentHole() {
-    this.scorecard = recordHole(
-      this.scorecard,
-      this.layout.number,
-      this.layout.par,
-      this.hole.strokes,
-    );
-    const next = this.course.holes[this.holeIndex + 1];
-    if (!next) {
+  private finishActivePlayerHole() {
+    const player = this.activePlayer();
+    if (player.id === "p0") {
+      this.scorecard = recordHole(
+        this.scorecard,
+        this.layout.number,
+        this.layout.par,
+        player.strokes,
+      );
+    }
+    if (canStartNextHole(this.group) && !this.course.holes[this.holeIndex + 1]) {
       const finishedAt = new Date().toISOString();
       this.scorecard = finishRound(this.scorecard, finishedAt);
       this.personalBest = saveBestIfBetter(window.localStorage, this.scorecard, finishedAt);
@@ -528,13 +646,15 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private throwDisc(time: number) {
+    const playerId = this.group.activePlayerId;
     const started = beginThrowFromOb(this.discCm, this.obMark);
     const origin = started.origin;
     this.previousLie = { ...origin };
     this.obMark = started.obCrossing;
     this.obRetrieved = started.retrieved;
     this.discInBasket = false;
-    this.hole = recordThrow(this.hole);
+    this.group = recordPlayerThrow(this.group, playerId);
+    this.syncHoleFromGroup();
     this.flight = simulateThrow({
       x: Math.round(origin.x),
       y: Math.round(origin.y),
@@ -561,6 +681,7 @@ export class PracticeScene extends Phaser.Scene {
     this.showSample(this.flight, index);
     if (index < this.flight.samples.length - 1) return;
 
+    const playerId = this.group.activePlayerId;
     const flight = this.flight;
     switch (flight.outcome) {
       case "basket":
@@ -568,23 +689,32 @@ export class PracticeScene extends Phaser.Scene {
         this.discCm = { x: this.pxToCm(this.layout.basket.x), y: this.pxToCm(this.layout.basket.y) };
         this.obMark = null;
         this.obRetrieved = true;
-        this.hole = recordBasket(this.hole);
+        this.persistActiveRuntime();
+        this.syncActiveLie();
+        this.group = recordPlayerBasket(this.group, playerId);
+        this.syncHoleFromGroup();
         playBasket();
         if (this.hole.strokes < this.hole.par) playBirdie();
-        this.finishCurrentHole();
+        this.finishActivePlayerHole();
         this.korgUntil = time + 1600;
         break;
       case "ob":
         this.obMark = flight.obCrossing ?? null;
         this.obRetrieved = false;
         this.discCm = flight.landing;
-        this.hole = recordPenalty(this.hole);
+        this.group = recordPlayerPenalty(this.group, playerId);
+        this.persistActiveRuntime();
+        this.syncActiveLie();
+        this.syncHoleFromGroup();
         break;
       case "water":
         this.discCm = { ...this.previousLie };
         this.obMark = null;
         this.obRetrieved = true;
-        this.hole = recordPenalty(this.hole);
+        this.group = recordPlayerPenalty(this.group, playerId);
+        this.persistActiveRuntime();
+        this.syncActiveLie();
+        this.syncHoleFromGroup();
         this.waterFlashUntil = time + 1600;
         break;
       case "tree":
@@ -592,6 +722,9 @@ export class PracticeScene extends Phaser.Scene {
         this.discCm = flight.landing;
         this.obMark = null;
         this.obRetrieved = true;
+        this.persistActiveRuntime();
+        this.syncActiveLie();
+        this.syncHoleFromGroup();
         break;
       default: {
         const _exhaustive: never = flight.outcome;
@@ -660,15 +793,24 @@ export class PracticeScene extends Phaser.Scene {
     paintText(this.hud, holeLabel, 8, 8, 0xe7f0c4, 1);
     const strokes = `SLAG ${this.hole.strokes}`;
     paintText(this.hud, strokes, 8, 20, 0xe7f0c4, 1);
+    const active = this.activePlayer();
+    const aktiv = `AKTIV ${active.name.toUpperCase()}`;
+    paintText(this.hud, aktiv, 8, 32, 0xf4f1e4, 1);
+    const turnId = turnPlayerId(this.group);
+    if (turnId) {
+      const turn = this.group.players.find((player) => player.id === turnId)!;
+      const tur = `TUR ${turn.name.toUpperCase()}`;
+      paintText(this.hud, tur, 8, 44, 0xf0c93a, 1);
+    }
     if (this.scorecard.holes.length > 0) {
       const round = `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`;
-      paintText(this.hud, round, 8, 32, 0xf4f1e4, 1);
+      paintText(this.hud, round, 8, 56, 0xf4f1e4, 1);
     }
     paintText(this.hud, this.selectedDisc.name, VIEW_W - 8 - textWidth(this.selectedDisc.name), 8, 0xe7f0c4, 1);
 
     if (time < this.hintFlashUntil) {
       const flash =
-        this.hole.complete && this.course.holes[this.holeIndex + 1]
+        shouldAllowAdvance(this.group) && this.course.holes[this.holeIndex + 1]
           ? "GÅ TILL NÄSTA TEE"
           : this.obMark && !this.obRetrieved
             ? "HÄMTA DISCEN"
@@ -683,9 +825,14 @@ export class PracticeScene extends Phaser.Scene {
       );
     }
 
+    if (time < this.gateFlashUntil) {
+      const gate = this.group.players.length > 1 ? "VÄNTA PÅ ALLA" : "VÄNTA";
+      paintText(this.hud, gate, Math.round((VIEW_W - textWidth(gate)) / 2), VIEW_H - 28, 0xf0c93a, 1);
+    }
+
     if (this.mode === "aim" || this.mode === "power") {
       const label = this.hyzer > 0.12 ? "HYZER" : this.hyzer < -0.12 ? "ANHYZER" : "PLATT";
-      paintText(this.hud, label, 8, 44, 0xf4f1e4, 1);
+      paintText(this.hud, label, 8, 68, 0xf4f1e4, 1);
     }
 
     if (this.roundDone) {
@@ -705,8 +852,14 @@ export class PracticeScene extends Phaser.Scene {
           1,
         );
       }
-    } else if (this.hole.complete) {
-      const done = `HÅLET KLART  ${this.hole.strokes} SLAG`;
+    } else if (shouldAllowAdvance(this.group)) {
+      const done =
+        this.group.players.length === 1
+          ? `HÅLET KLART  ${this.activePlayer().strokes} SLAG`
+          : "ALLA KLARA";
+      paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 100, 0xf0c93a, 2);
+    } else if (this.activePlayer().complete) {
+      const done = `${this.activePlayer().name.toUpperCase()} KLAR`;
       paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 100, 0xf0c93a, 2);
     }
 
@@ -746,14 +899,18 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "fly") return this.selectedDisc.name;
     if (this.mode === "clothes") return "ESC STÄNGER";
     if (this.roundDone) return "SPACE NY RUNDA";
-    if (this.hole.complete && this.course.holes[this.holeIndex + 1]) {
+    if (shouldAllowAdvance(this.group) && this.course.holes[this.holeIndex + 1]) {
       return "GÅ TILL NÄSTA TEE  SPACE";
     }
-    if (this.hole.complete) return "SPACE NYTT HÅL";
+    if (shouldAllowAdvance(this.group)) return "SPACE NYTT HÅL";
+    if (this.activePlayer().complete) return "T BYTER  VÄNTA PÅ ALLA";
     if (this.obMark && !this.obRetrieved) return "GÅ TILL DISCEN  SPACE HÄMTAR";
     if (this.obMark) return "GÅ TILL MARKERINGEN  SPACE KASTAR";
     if (this.discInBasket) return "I KORGEN";
-    return "PILAR  SPACE  1-3 DISC  B JÄRVA  O ÖVNING";
+    if (this.group.players.length === 1) {
+      return "PILAR  SPACE  H GÄST  1-3 DISC  B JÄRVA  O ÖVNING";
+    }
+    return "PILAR  SPACE  T BYTER  H GÄST AV  1-3 DISC";
   }
 }
 

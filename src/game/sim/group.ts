@@ -108,6 +108,14 @@ export function recordPlayerThrow(state: GroupHoleState, playerId: string): Grou
   });
 }
 
+/** OB or water: one extra penalty stroke for that player. */
+export function recordPlayerPenalty(state: GroupHoleState, playerId: string): GroupHoleState {
+  return mapPlayer(state, playerId, (player) => {
+    if (player.complete) return player;
+    return finishIfCapped({ ...player, strokes: player.strokes + 1 }, state.par);
+  });
+}
+
 /** Disc in basket locks that player’s hole. */
 export function recordPlayerBasket(state: GroupHoleState, playerId: string): GroupHoleState {
   return markComplete(state, playerId);
