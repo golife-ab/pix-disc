@@ -14,7 +14,7 @@ import {
 const POSES: Pose[] = ["front", "back", "side"];
 const WALK_FRAMES = ["idle", "stepA", "stepB"] as const;
 const ALL_FRAMES: PlayerFrame[] = ["idle", "stepA", "stepB", "hold", "windup", "release"];
-const PLAYER_CHARS = new Set([".", "h", "o", "s", "e", "t", "n", "b", "d"]);
+const PLAYER_CHARS = new Set([".", "h", "a", "o", "s", "e", "t", "n", "b", "d"]);
 
 function bCells(rows: string[]): string {
   const cells: string[] = [];
@@ -44,10 +44,10 @@ function maxBootRow(rows: string[], side: "left" | "right"): number {
 
 function paintSample(
   pose: Pose,
-  shirt: string,
-  hat: string,
+  shirtOrPaint: string | { shirt: string; hat: string; hair?: string; pants?: string; shoes?: string },
+  hat: string | undefined,
   frame: PlayerFrame,
-): { hat: string | undefined; shirt: string | undefined } {
+): Record<"hat" | "hair" | "shirt" | "pants" | "shoes", string | undefined> {
   const pixels = new Map<string, string>();
   let fillStyle = "";
   const ctx = {
@@ -63,13 +63,22 @@ function paintSample(
       pixels.set(`${String(x)},${String(y)}`, fillStyle);
     },
   };
-  paintPlayer(ctx as unknown as CanvasRenderingContext2D, pose, shirt, hat, frame);
+  if (typeof shirtOrPaint === "string") {
+    paintPlayer(ctx as unknown as CanvasRenderingContext2D, pose, shirtOrPaint, hat ?? "#000", frame);
+  } else {
+    paintPlayer(ctx as unknown as CanvasRenderingContext2D, pose, shirtOrPaint, frame);
+  }
   const rows = playerRows(pose, frame);
-  const hatAt = findChar(rows, "h");
-  const shirtAt = findChar(rows, "t");
+  const at = (ch: string) => {
+    const found = findChar(rows, ch);
+    return pixels.get(`${String(found.x)},${String(found.y)}`);
+  };
   return {
-    hat: pixels.get(`${String(hatAt.x)},${String(hatAt.y)}`),
-    shirt: pixels.get(`${String(shirtAt.x)},${String(shirtAt.y)}`),
+    hat: at("h"),
+    hair: at("a"),
+    shirt: at("t"),
+    pants: at("n"),
+    shoes: at("b"),
   };
 }
 
@@ -97,14 +106,14 @@ describe("spelarsprites", () => {
     }
   });
 
-  test("idle front/back/side är samma stillbilder som förut", () => {
+  test("idle front har lugg och sidoslingor under mössan", () => {
     expect(playerRows("front", "idle").join("\n")).toBe(
       [
         "................",
         "....hhhhhhhh....",
         "...hhhhhhhhhh...",
-        "...hhhoooohhh...",
-        "..ooossssssooo..",
+        "...hhhaaaahhh...",
+        "..aoossssssooa..",
         "..ooseseesssoo..",
         "..oossssssssoo..",
         "...oottttttoo...",
@@ -118,16 +127,19 @@ describe("spelarsprites", () => {
         "................",
       ].join("\n"),
     );
-    expect(playerRows("back", "idle")[5]).toBe("..oossssssssoo..");
-    expect(playerRows("side", "idle")[13]).toBe("....obb.bb......");
+    expect(playerRows("back", "idle")[3]).toBe("...ahhhhhhhha...");
+    expect(playerRows("side", "idle")[3]).toBe("...ahhhaooo.....");
   });
 
-  test("varje pose har h och t för palettbyte, även i steg", () => {
+  test("varje pose har h a t n b för palettbyte, även i steg", () => {
     for (const pose of POSES) {
-      for (const frame of WALK_FRAMES) {
+      for (const frame of ALL_FRAMES) {
         const rows = playerRows(pose, frame);
         expect(hasChar(rows, "h")).toBe(true);
+        expect(hasChar(rows, "a")).toBe(true);
         expect(hasChar(rows, "t")).toBe(true);
+        expect(hasChar(rows, "n")).toBe(true);
+        expect(hasChar(rows, "b")).toBe(true);
       }
     }
   });
@@ -157,6 +169,29 @@ describe("spelarsprites", () => {
     const fourArg = paintSample("side", "#e07a32", "#4e8a3a", "idle");
     expect(fourArg.hat).toBe("#4e8a3a");
     expect(fourArg.shirt).toBe("#e07a32");
+    expect(fourArg.hair).toBe("#3a271c");
+    expect(fourArg.pants).toBe("#24345f");
+    expect(fourArg.shoes).toBe("#3a271c");
+  });
+
+  test("paintPlayer byter hår byxor skor via palettnycklar a n b", () => {
+    const painted = paintSample(
+      "front",
+      {
+        shirt: "#d64545",
+        hat: "#2c4fa8",
+        hair: "#c49a6c",
+        pants: "#4e8a3a",
+        shoes: "#ececec",
+      },
+      undefined,
+      "idle",
+    );
+    expect(painted.hat).toBe("#2c4fa8");
+    expect(painted.hair).toBe("#c49a6c");
+    expect(painted.shirt).toBe("#d64545");
+    expect(painted.pants).toBe("#4e8a3a");
+    expect(painted.shoes).toBe("#ececec");
   });
 
   test("hold ritar disc-blob, release på SIDE har ingen disc kvar", () => {

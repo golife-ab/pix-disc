@@ -1,5 +1,6 @@
 // PixDisc overworld sprites — Gen-3 GBA / FireRed-readable silhouettes.
-// Original character (not Nintendo IP). Keys `t` (shirt) and `h` (hat) stay palette-swappable.
+// Original character (not Nintendo IP).
+// Palette keys: `h` hat, `a` hair, `t` shirt, `n` pants, `b` shoes.
 // `d` is a baked disc blob on hold / windup frames only.
 
 function sheet(rows: string[]): string[] {
@@ -18,8 +19,8 @@ const FRONT_IDLE = sheet([
   "................",
   "....hhhhhhhh....",
   "...hhhhhhhhhh...",
-  "...hhhoooohhh...",
-  "..ooossssssooo..",
+  "...hhhaaaahhh...",
+  "..aoossssssooa..",
   "..ooseseesssoo..",
   "..oossssssssoo..",
   "...oottttttoo...",
@@ -37,8 +38,8 @@ const FRONT_STEP_A = sheet([
   "................",
   "....hhhhhhhh....",
   "...hhhhhhhhhh...",
-  "...hhhoooohhh...",
-  "..ooossssssooo..",
+  "...hhhaaaahhh...",
+  "..aoossssssooa..",
   "..ooseseesssoo..",
   "..oossssssssoo..",
   "...oottttttoo...",
@@ -56,8 +57,8 @@ const FRONT_STEP_B = sheet([
   "................",
   "....hhhhhhhh....",
   "...hhhhhhhhhh...",
-  "...hhhoooohhh...",
-  "..ooossssssooo..",
+  "...hhhaaaahhh...",
+  "..aoossssssooa..",
   "..ooseseesssoo..",
   "..oossssssssoo..",
   "...oottttttoo...",
@@ -75,8 +76,8 @@ const FRONT_HOLD = sheet([
   "................",
   "....hhhhhhhh....",
   "...hhhhhhhhhh...",
-  "...hhhoooohhh...",
-  "..ooossssssooo..",
+  "...hhhaaaahhh...",
+  "..aoossssssooa..",
   "..ooseseesssoo..",
   "..oossssssssoo..",
   "...oottttttoo...",
@@ -94,8 +95,8 @@ const BACK_IDLE = sheet([
   "................",
   "....hhhhhhhh....",
   "...hhhhhhhhhh...",
-  "...hhhhhhhhhh...",
-  "..ooossssssooo..",
+  "...ahhhhhhhha...",
+  "..aoossssssooa..",
   "..oossssssssoo..",
   "..oossssssssoo..",
   "...oottttttoo...",
@@ -113,8 +114,8 @@ const BACK_STEP_A = sheet([
   "................",
   "....hhhhhhhh....",
   "...hhhhhhhhhh...",
-  "...hhhhhhhhhh...",
-  "..ooossssssooo..",
+  "...ahhhhhhhha...",
+  "..aoossssssooa..",
   "..oossssssssoo..",
   "..oossssssssoo..",
   "...oottttttoo...",
@@ -132,8 +133,8 @@ const BACK_STEP_B = sheet([
   "................",
   "....hhhhhhhh....",
   "...hhhhhhhhhh...",
-  "...hhhhhhhhhh...",
-  "..ooossssssooo..",
+  "...ahhhhhhhha...",
+  "..aoossssssooa..",
   "..oossssssssoo..",
   "..oossssssssoo..",
   "...oottttttoo...",
@@ -151,8 +152,8 @@ const BACK_HOLD = sheet([
   "................",
   "....hhhhhhhh....",
   "...hhhhhhhhhh...",
-  "...hhhhhhhhhh...",
-  "..ooossssssooo..",
+  "...ahhhhhhhha...",
+  "..aoossssssooa..",
   "..oossssssssoo..",
   "..oossssssssoo..",
   "...oottttttoo...",
@@ -168,10 +169,10 @@ const BACK_HOLD = sheet([
 
 const SIDE_IDLE = sheet([
   "................",
-  ".....hhhhhhh....",
-  "....hhhhhhhh....",
-  "....hhhoooo.....",
-  "...oossssso.....",
+  "....ahhhhhhh....",
+  "...ahhhhhhhh....",
+  "...ahhhaooo.....",
+  "...aossssso.....",
   "...osesssoo.....",
   "...ossssso......",
   "....ottttto.....",
@@ -187,10 +188,10 @@ const SIDE_IDLE = sheet([
 
 const SIDE_STEP_A = sheet([
   "................",
-  ".....hhhhhhh....",
-  "....hhhhhhhh....",
-  "....hhhoooo.....",
-  "...oossssso.....",
+  "....ahhhhhhh....",
+  "...ahhhhhhhh....",
+  "...ahhhaooo.....",
+  "...aossssso.....",
   "...osesssoo.....",
   "...ossssso......",
   "....ottttto.....",
@@ -206,10 +207,10 @@ const SIDE_STEP_A = sheet([
 
 const SIDE_STEP_B = sheet([
   "................",
-  ".....hhhhhhh....",
-  "....hhhhhhhh....",
-  "....hhhoooo.....",
-  "...oossssso.....",
+  "....ahhhhhhh....",
+  "...ahhhhhhhh....",
+  "...ahhhaooo.....",
+  "...aossssso.....",
   "...osesssoo.....",
   "...ossssso......",
   "....ottttto.....",
@@ -225,10 +226,10 @@ const SIDE_STEP_B = sheet([
 
 const SIDE_HOLD = sheet([
   "................",
-  ".....hhhhhhh....",
-  "....hhhhhhhh....",
-  "....hhhoooo.....",
-  "...oossssso.....",
+  "....ahhhhhhh....",
+  "...ahhhhhhhh....",
+  "...ahhhaooo.....",
+  "...aossssso.....",
   "...osesssoo.....",
   "...ossssso......",
   "....ottttto.....",
@@ -244,10 +245,10 @@ const SIDE_HOLD = sheet([
 
 const SIDE_WINDUP = sheet([
   "................",
-  "....hhhhhhh.....",
-  "...hhhhhhhh.....",
-  "...hhhoooo......",
-  "..oossssso......",
+  "...ahhhhhhh.....",
+  "..ahhhhhhhh.....",
+  "..ahhhaooo......",
+  "..aossssso......",
   "..osesssoo......",
   "..ossssso.......",
   ".ddottttto......",
@@ -263,10 +264,10 @@ const SIDE_WINDUP = sheet([
 
 const SIDE_RELEASE = sheet([
   "................",
-  "......hhhhhhh...",
-  ".....hhhhhhhh...",
-  ".....hhhoooo....",
-  "....oossssso....",
+  ".....ahhhhhhh...",
+  "....ahhhhhhhh...",
+  "....ahhhaooo....",
+  "....aossssso....",
   "....osesssoo....",
   "....ossssso.....",
   "....ottttto.....",
@@ -314,6 +315,9 @@ const PLAYER_COLORS = {
   b: "#3a271c",
   d: "#d64545",
 } as const;
+
+const DEFAULT_HAIR = "#3a271c";
+const DEFAULT_HAT = "#8a5a32";
 
 /** 4-beat GBA walk: contact / stepA / contact / stepB. */
 export const WALK_FPS = 8;
@@ -388,17 +392,62 @@ export function paintSprite(
   });
 }
 
+export type PlayerPaint = {
+  shirt: string;
+  hat: string;
+  hair?: string;
+  pants?: string;
+  shoes?: string;
+};
+
+const PLAYER_FRAMES: readonly PlayerFrame[] = ["idle", "stepA", "stepB", "hold", "windup", "release"];
+
+function isPlayerFrame(value: unknown): value is PlayerFrame {
+  return typeof value === "string" && (PLAYER_FRAMES as readonly string[]).includes(value);
+}
+
 export function paintPlayer(
   ctx: CanvasRenderingContext2D,
   pose: Pose,
-  shirt: string,
-  hat: string,
+  shirtOrPaint: string | PlayerPaint,
+  hatOrFrame: string | PlayerFrame = "idle",
   frame: PlayerFrame = "idle",
 ) {
-  paintSprite(ctx, playerRows(pose, frame), {
-    h: hat,
-    t: shirt,
-    ...PLAYER_COLORS,
+  const paint: Required<PlayerPaint> =
+    typeof shirtOrPaint === "object"
+      ? {
+          shirt: shirtOrPaint.shirt,
+          hat: shirtOrPaint.hat,
+          hair: shirtOrPaint.hair ?? DEFAULT_HAIR,
+          pants: shirtOrPaint.pants ?? PLAYER_COLORS.n,
+          shoes: shirtOrPaint.shoes ?? PLAYER_COLORS.b,
+        }
+      : {
+          shirt: shirtOrPaint,
+          hat: isPlayerFrame(hatOrFrame) ? DEFAULT_HAT : hatOrFrame,
+          hair: DEFAULT_HAIR,
+          pants: PLAYER_COLORS.n,
+          shoes: PLAYER_COLORS.b,
+        };
+  const resolvedFrame: PlayerFrame =
+    typeof shirtOrPaint === "object"
+      ? isPlayerFrame(hatOrFrame)
+        ? hatOrFrame
+        : "idle"
+      : isPlayerFrame(hatOrFrame)
+        ? hatOrFrame
+        : frame;
+
+  paintSprite(ctx, playerRows(pose, resolvedFrame), {
+    h: paint.hat,
+    a: paint.hair,
+    t: paint.shirt,
+    n: paint.pants,
+    b: paint.shoes,
+    o: PLAYER_COLORS.o,
+    s: PLAYER_COLORS.s,
+    e: PLAYER_COLORS.e,
+    d: PLAYER_COLORS.d,
   });
 }
 

@@ -33,7 +33,7 @@ En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: sikt
 Gång, när kastläget är av:
 
 - Pilar: gå upp, ner, vänster, höger. Åtta riktningar om två pilar hålls inne.
-- `C`: kläder. Vänster och höger byter tröjfärg. Upp och ner byter mössfärg. Enter stänger och sparar.
+- `C` eller knappen **C KLÄDER**: öppnar kläder. Upp och ner (eller klick på rad) väljer mössa, hår, tröja, byxor eller skor. Vänster och höger, knapparna `<` `>` eller färg­rutorna byter färg. Mössa har också **INGEN**. Enter eller **ENTER SPARA** sparar. Esc, `C` igen eller **ESC STÄNG** stänger och sparar. Bindningarna står i panelen och i HUD-listen.
 - `V`: väska. Öppnar en meny över discarna. Upp och ner bläddrar. Enter eller Space byter till den markerade discen, även om man redan håller en. Esc eller `V` igen stänger utan byte. `1`–`3` byter direkt under gång.
 - `Esc`: stäng meny, eller avbryt kast.
 
@@ -100,7 +100,9 @@ Distance drivers och fler formar finns bara i butiken senare. Startväskan har d
 
 ## Kläder
 
-Åtta tröjfärger och åtta mössfärger ur en låst palett. Byt färg genom palettbyte på spriten, inte genom nya bilder per färg. Spara i `localStorage` under nyckeln `pixdisc.profile`.
+Åtta färger vardera för mössa, hår, tröja, byxor och skor, ur en låst palett. Mössa har nio val: åtta färger plus **INGEN** (mösspixelna tar hårfärgen). Byt färg genom palettbyte på spriten, inte genom nya bilder per färg. Palettnycklar: `h` mössa, `a` hår, `t` tröja, `n` byxor, `b` skor. Spara i `localStorage` under nyckeln `pixdisc.profile`.
+
+Klädmenyn har både knappar på skärmen och tangentbindningar. Samma handlingar: öppna, välja rad, byta färg, spara, stänga.
 
 ```ts
 type Profile = {
@@ -108,11 +110,14 @@ type Profile = {
   name: string
   shirt: number
   hat: number
+  hair: number
+  pants: number
+  shoes: number
   updatedAt: string
 }
 ```
 
-Saknas profil vid start: skapa ett id, namn "Spelare", tröja 0, mössa 1.
+Saknas profil vid start: skapa ett id, namn "Spelare", tröja 0, mössa 1, hår 0, byxor 0, skor 0. Gamla profiler utan hår/byxor/skor får 0.
 
 ## PWA
 
@@ -211,7 +216,7 @@ Det här byggs först, och inget annat. Nästa agent tar vid här och gör lista
 - Next.js, TypeScript, Phaser, Vitest, Serwist, PWA-manifest och ikoner.
 - En gräsyta, pixelgubbe, skugga. Ytan har en tee, en korg, minst ett träd och en OB-linje.
 - Pilar går.
-- `C` byter tröja och mössa. Färgen finns kvar efter omladdning.
+- `C` eller knappen C KLÄDER byter mössa, hår, tröja, byxor och skor. Färgen finns kvar efter omladdning.
 - Kastloopen: Space, vinkel, hyzer och anhyzer, nosvinkel, hårdhetsmätare, kast. HUD visar mätare och svenska genvägar. Discen flyger och landar. Skuggan stannar på marken.
 - Space kastar bara när spelaren står vid discen, högst 1,5 meter ifrån. Efter landning går man hela vägen dit. Man skickas inte. Står man längre bort händer inget.
 - Träff i korgen, med låg höjd, stoppar flykten. Discen fastnar i korgen och blir kvar där. Den flyger inte igenom.
