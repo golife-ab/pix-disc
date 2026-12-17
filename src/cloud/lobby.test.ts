@@ -1,23 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { isFirebaseConfigured, readFirebaseWebConfig } from "@/cloud/config";
 import { lobbyNetworkLabel } from "@/cloud/lobby";
+import { createLocalLobbyBackend } from "@/cloud/lobby-local";
+import { createMemoryRtdb } from "@/cloud/memory-rtdb";
 import { hostRecord, lobbyRoomToRecord, recordToLobbyRoom } from "@/cloud/room-record";
 import { roomPath, roomThrowsPath } from "@/cloud/rtdb-paths";
 import { PIXDISC_RTDB_RULES } from "@/cloud/rtdb-rules";
-import { createRtdbLobbyBackend, joinRtdbRoom, type RtdbClient } from "@/cloud/lobby-rtdb";
-
-function memoryRtdb(): RtdbClient & { store: Map<string, unknown> } {
-  const store = new Map<string, unknown>();
-  return {
-    store,
-    async get(path) {
-      return store.get(path) ?? null;
-    },
-    async set(path, value) {
-      store.set(path, value);
-    },
-  };
-}
+import { createRtdbLobbyBackend, joinRtdbRoom, roomFromSnapshot } from "@/cloud/lobby-rtdb";
 
 describe("firebase-lobby", () => {
   test("utan env är Firebase av och backend lokal", () => {
@@ -53,7 +42,7 @@ describe("firebase-lobby", () => {
   });
 
   test("RTDB-adapter skapar och släpper in vän", async () => {
-    const client = memoryRtdb();
+    const client = createMemoryRtdb();
     const backend = createRtdbLobbyBackend(client, () => "t");
     const created = await backend.create({
       hostUid: "u1",
@@ -80,5 +69,57 @@ describe("firebase-lobby", () => {
       now: "t",
     });
     expect("error" in missing && missing.error).toBe("INGET RUM");
+  });
+
+  test("värd ser gäst via watch när säte skrivs", async () => {
+    const client = createMemoryRtdb();
+    const backend = createRtdbLobbyBackend(client, () => "t");
+    await backend.create({
+      hostUid: "u1",
+      hostName: "Anton",
+      courseId: "practice",
+      code: "XXBV",
+    });
+
+    const seats: string[] = [];
+    const stop = backend.watch("XXBV", "u1", (room) => {
+      seats.push(room.seats.map((seat) => (seat.empty ? "LEDIG" : seat.name)).join("+"));
+    });
+
+    expect(seats.at(-1)).toBe("Anton+LEDIG");
+
+    const joined = await backend.join({ code: "XXBV", uid: "u2", playerName: "Kim" });
+    expect("room" in joined).toBe(true);
+    expect(seats.at(-1)).toBe("Anton+Kim");
+
+    const raw = await client.get(roomPath("XXBV"));
+    const snap = roomFromSnapshot("XXBV", raw, "u1");
+    expect(snap?.seats[1]?.uid).toBe("u2");
+    expect(snap?.code).toBe("XXBV");
+
+    stop();
+  });
+
+  test("lokal watch uppdaterar värd när vän går med", async () => {
+    const backend = createLocalLobbyBackend();
+    const hostRoom = await backend.create({
+      hostUid: "u1",
+      hostName: "Anton",
+      courseId: "practice",
+      code: "ABCD",
+    });
+    expect(hostRoom.seats[1]?.empty).toBe(true);
+
+    const seen: string[] = [];
+    const stop = backend.watch("ABCD", "u1", (room) => {
+      seen.push(room.seats[1]?.empty ? "LEDIG" : (room.seats[1]?.name ?? "?"));
+    });
+    expect(seen.at(-1)).toBe("LEDIG");
+
+    const joined = await backend.join({ code: "ABCD", uid: "u2", playerName: "Kim" });
+    expect("error" in joined).toBe(false);
+    expect(seen.at(-1)).toBe("Kim");
+
+    stop();
   });
 });

@@ -77,6 +77,7 @@ export class LobbyScene extends Phaser.Scene {
 
   private hydrating = false;
   private confirming = false;
+  private roomUnsub: (() => void) | null = null;
 
   create() {
     this.hydrating = true;
@@ -125,6 +126,7 @@ export class LobbyScene extends Phaser.Scene {
     keyboard.on("keydown", this.onKey, this);
     this.input.on("pointerdown", this.onPointer, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.stopRoomWatch();
       keyboard.off("keydown", this.onKey, this);
     });
     (window as unknown as { __lobby?: LobbyScene }).__lobby = this;
@@ -142,6 +144,7 @@ export class LobbyScene extends Phaser.Scene {
       playerUid: profile.profileId,
     };
     this.account = peekAccount();
+    if (this.state.screen === "room" && this.state.room) this.startRoomWatch();
     this.draw();
   }
 
@@ -334,6 +337,7 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
     if (this.state.screen === "home") return;
+    this.stopRoomWatch();
     this.state = { ...this.state, screen: "home", cursor: 0, joinError: null, room: null };
     this.draw();
   }
@@ -345,9 +349,12 @@ export class LobbyScene extends Phaser.Scene {
       const result = await confirmLobby(this.state, Math.random, this.backend);
       this.state = result.state;
       if (result.type === "launch") {
+        this.stopRoomWatch();
         this.launch(result.launch);
         return;
       }
+      if (this.state.screen === "room" && this.state.room) this.startRoomWatch();
+      else this.stopRoomWatch();
       this.draw();
     } catch {
       this.state = { ...this.state, joinError: "NÄT FEL" };
@@ -355,6 +362,25 @@ export class LobbyScene extends Phaser.Scene {
     } finally {
       this.confirming = false;
     }
+  }
+
+  private startRoomWatch() {
+    this.stopRoomWatch();
+    const room = this.state.room;
+    if (!room) return;
+    const code = room.code;
+    const youUid = this.state.playerUid;
+    this.roomUnsub = this.backend.watch(code, youUid, (next) => {
+      if (this.state.screen !== "room") return;
+      if (this.state.room?.code !== code) return;
+      this.state = { ...this.state, room: next, joinError: null };
+      this.draw();
+    });
+  }
+
+  private stopRoomWatch() {
+    this.roomUnsub?.();
+    this.roomUnsub = null;
   }
 
   private launch(launch: LaunchConfig) {

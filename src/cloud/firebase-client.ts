@@ -14,7 +14,7 @@ import {
   type AuthError,
   type User,
 } from "firebase/auth";
-import { getDatabase, ref, get, set, type Database } from "firebase/database";
+import { getDatabase, ref, get, set, onValue, type Database } from "firebase/database";
 import { doc, getDoc, getFirestore, setDoc, type Firestore } from "firebase/firestore";
 import {
   accountFromUser,
@@ -119,6 +119,11 @@ export function rtdbClient(): RtdbClient | null {
     },
     async set(path, value) {
       await set(ref(database, path), value);
+    },
+    on(path, cb) {
+      return onValue(ref(database, path), (snap) => {
+        cb(snap.exists() ? snap.val() : null);
+      });
     },
   };
 }
