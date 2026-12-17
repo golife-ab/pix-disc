@@ -20,6 +20,7 @@ import { practiceCourse } from "@/content/courses/practice";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
 import { type BagDisc } from "@/content/discs";
 import { resolveFlightRest } from "@/game/sim/flight-resolve";
+import { walkBoundsFromWorld } from "@/game/sim/walkbounds";
 import {
   bagMenuActive,
   canSwapDisc,
@@ -310,6 +311,11 @@ export class PracticeScene extends Phaser.Scene {
 
   private pxToCm(px: number): number {
     return Math.round((px * 100) / this.pxPerMeter);
+  }
+
+  /** Walkable cm rect — lies clamp here so throws past the rim stay reachable. */
+  private walkBounds() {
+    return walkBoundsFromWorld({ w: this.worldW, h: this.worldH }, this.pxPerMeter);
   }
 
   private build() {
@@ -1478,6 +1484,7 @@ export class PracticeScene extends Phaser.Scene {
       active.flight,
       active.previousLie,
       basketCm,
+      this.walkBounds(),
     );
     this.group = rest.group;
     const runtime = this.runtimes.get(active.playerId);
@@ -1674,7 +1681,14 @@ export class PracticeScene extends Phaser.Scene {
       x: this.pxToCm(this.layout.basket.x),
       y: this.pxToCm(this.layout.basket.y),
     };
-    const rest = resolveFlightRest(this.group, playerId, flight, this.previousLie, basketCm);
+    const rest = resolveFlightRest(
+      this.group,
+      playerId,
+      flight,
+      this.previousLie,
+      basketCm,
+      this.walkBounds(),
+    );
     this.group = rest.group;
     this.discCm = rest.discCm;
     this.obMark = rest.obMark;

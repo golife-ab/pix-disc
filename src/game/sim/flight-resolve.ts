@@ -6,6 +6,7 @@ import {
   type GroupHoleState,
 } from "@/game/sim/group";
 import type { Point } from "@/game/sim/throwgate";
+import { clampToWalkBounds, type WalkBounds } from "@/game/sim/walkbounds";
 
 /** Runtime fields updated when a disc comes to rest (local or remote replay). */
 export type FlightRest = {
@@ -20,6 +21,9 @@ export type FlightRest = {
 /**
  * Apply a finished flight to group state. Lie / away order update here (on stop),
  * not while the disc is in the air.
+ *
+ * When `walkBounds` is set, landing and OB marks snap inside the walkable field
+ * so the player can always reach the lie (hard throws otherwise soft-lock).
  */
 export function resolveFlightRest(
   group: GroupHoleState,
@@ -27,7 +31,11 @@ export function resolveFlightRest(
   flight: Flight,
   previousLie: Point,
   basketCm: Point,
+  walkBounds?: WalkBounds,
 ): FlightRest {
+  const lie = (point: Point): Point =>
+    walkBounds ? clampToWalkBounds(point, walkBounds) : { ...point };
+
   switch (flight.outcome) {
     case "basket":
       return {
@@ -40,10 +48,12 @@ export function resolveFlightRest(
       };
     case "ob": {
       const penalized = recordPlayerPenalty(group, playerId);
+      const discCm = lie(flight.landing);
+      const obMark = flight.obCrossing ? lie(flight.obCrossing) : null;
       return {
-        group: resolvePlayerThrow(penalized, playerId, flight.landing),
-        discCm: { ...flight.landing },
-        obMark: flight.obCrossing ? { ...flight.obCrossing } : null,
+        group: resolvePlayerThrow(penalized, playerId, discCm),
+        discCm,
+        obMark,
         obRetrieved: false,
         discInBasket: false,
         waterFlash: false,
@@ -51,9 +61,10 @@ export function resolveFlightRest(
     }
     case "water": {
       const penalized = recordPlayerPenalty(group, playerId, { sameLie: true });
+      const discCm = lie(previousLie);
       return {
-        group: resolvePlayerThrow(penalized, playerId, previousLie),
-        discCm: { ...previousLie },
+        group: resolvePlayerThrow(penalized, playerId, discCm),
+        discCm,
         obMark: null,
         obRetrieved: true,
         discInBasket: false,
@@ -61,15 +72,17 @@ export function resolveFlightRest(
       };
     }
     case "tree":
-    case "ground":
+    case "ground": {
+      const discCm = lie(flight.landing);
       return {
-        group: resolvePlayerThrow(group, playerId, flight.landing),
-        discCm: { ...flight.landing },
+        group: resolvePlayerThrow(group, playerId, discCm),
+        discCm,
         obMark: null,
         obRetrieved: true,
         discInBasket: false,
         waterFlash: false,
       };
+    }
     default: {
       const _exhaustive: never = flight.outcome;
       throw new Error(`Okänt utfall: ${_exhaustive}`);

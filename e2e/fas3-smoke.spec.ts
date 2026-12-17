@@ -295,4 +295,52 @@ test.describe("Fas 3 smoke expansion", () => {
 
     expect(errors, `console/page errors: ${errors.join(" | ")}`).toEqual([]);
   });
+
+  test("shop K round-trip wakes practice (no soft-lock)", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && !isBenignConsole(msg)) errors.push(msg.text());
+    });
+
+    await page.goto("/");
+    await page.waitForSelector("canvas", { state: "visible" });
+    await startPractice(page);
+
+    await tapKey(page, "k");
+    await page.waitForTimeout(400);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const pix = (window as unknown as GameWindow).__pix as
+            | (PixScene & { sys?: { isActive?: () => boolean; isSleeping?: () => boolean } })
+            | undefined;
+          return {
+            sleeping: pix?.sys?.isSleeping?.() === true,
+            active: pix?.sys?.isActive?.() === true,
+          };
+        }),
+      )
+      .toEqual({ sleeping: true, active: false });
+
+    await tapKey(page, "Escape");
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const pix = (window as unknown as GameWindow).__pix as
+            | (PixScene & { sys?: { isActive?: () => boolean; isSleeping?: () => boolean }; mode?: string })
+            | undefined;
+          return {
+            mode: pix?.mode ?? null,
+            sleeping: pix?.sys?.isSleeping?.() === true,
+            active: pix?.sys?.isActive?.() === true,
+          };
+        }),
+      )
+      .toEqual({ mode: "walk", sleeping: false, active: true });
+
+    await tapKey(page, "Space");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
+    expect(errors, `console/page errors: ${errors.join(" | ")}`).toEqual([]);
+  });
 });
