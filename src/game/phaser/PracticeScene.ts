@@ -105,6 +105,7 @@ import {
   dpadHit,
   hitBagSlot,
   holeInfoLine,
+  prefersOnScreenDpad,
   type DpadDir,
   type ScoreHud,
 } from "@/game/phaser/pixelUi";
@@ -154,7 +155,7 @@ import {
   type ClothesKey,
   type ClothesSlot,
 } from "@/profile/clothes";
-import { normalizeDisplayName } from "@/profile/display-name";
+import { compactDisplayName, normalizeDisplayName } from "@/profile/display-name";
 import type { Profile } from "@/profile/profile";
 
 const VIEW_W = 512;
@@ -1031,6 +1032,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private padVisible() {
+    if (!prefersOnScreenDpad()) return false;
     return this.mode === "walk" || this.mode === "aim" || this.mode === "bag";
   }
 
@@ -2004,6 +2006,7 @@ export class PracticeScene extends Phaser.Scene {
     const turn = turnId ? this.group.players.find((player) => player.id === turnId) : undefined;
     const throwing = this.mode === "aim" || this.mode === "power";
     const multi = this.group.players.length > 1;
+    const activeName = compactDisplayName(this.activePlayer().name);
     return {
       hole: holeInfoLine({
         number: this.layout.number,
@@ -2011,8 +2014,8 @@ export class PracticeScene extends Phaser.Scene {
         lengthM: this.layout.lengthM,
       }),
       strokes: `SLAG ${this.hole.strokes}`,
-      active: this.activePlayer().name.toUpperCase(),
-      turn: multi && turn ? `TUR ${turn.name.toUpperCase()}` : null,
+      active: activeName,
+      turn: multi && turn ? `TUR ${compactDisplayName(turn.name)}` : null,
       round:
         this.scorecard.holes.length > 0
           ? `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`

@@ -256,7 +256,9 @@ describe("fält-tiles", () => {
   test("lobbytorg använder samma FireRed-path/hus som banan", () => {
     expect(LOBBY_TOWN_SCENERY.buildings?.length).toBeGreaterThanOrEqual(3);
     expect(LOBBY_TOWN_SCENERY.fences?.length).toBeGreaterThan(0);
-    expect(LOBBY_TOWN_SCENERY.paths?.length).toBeGreaterThan(0);
+    expect(LOBBY_TOWN_SCENERY.paths?.length).toBeGreaterThanOrEqual(8);
+    const plaza = LOBBY_TOWN_SCENERY.paths ?? [];
+    expect(plaza.some((p) => p.ay === 186 && p.by === 186 && p.ax < 200 && p.bx > 300)).toBe(true);
     const pixels = capture(512, 288, (ctx) => paintLobbyTown(ctx, 512, 288));
     const colors = colorsOf(pixels);
     expect(colors.has(WORLD.grassA)).toBe(true);
@@ -270,6 +272,21 @@ describe("fält-tiles", () => {
     expect(countColor(pixels, WORLD.grassTuft) + countColor(pixels, WORLD.grassTuftMid)).toBeGreaterThan(
       20,
     );
+    // Dirt under the home menu (center band y≈186–200) — not empty mint.
+    const pathColors: ReadonlySet<string> = new Set([
+      WORLD.path,
+      WORLD.pathEdge,
+      WORLD.pathHi,
+      WORLD.pathSpeck,
+    ]);
+    let pathUnderMenu = 0;
+    for (let y = 184; y <= 202; y += 1) {
+      for (let x = 180; x <= 332; x += 1) {
+        const hex = pixels.get(`${String(x)},${String(y)}`);
+        if (hex && pathColors.has(hex)) pathUnderMenu += 1;
+      }
+    }
+    expect(pathUnderMenu).toBeGreaterThan(80);
   });
 
   test("dogleg-fairway ritar gräs längs böjen, inte bara tee→korg", () => {
