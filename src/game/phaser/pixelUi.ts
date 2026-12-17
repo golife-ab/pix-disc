@@ -82,6 +82,16 @@ export function drawMiniDisc(g: PixelGfx, x: number, y: number, color: number) {
   g.fillRect(x + 3, y + 2, 2, 1);
 }
 
+/** Ground mini + LÄGE label at the current player's throw spot. `cx,cy` is lie center. */
+export function drawLieMarker(g: PixelGfx, cx: number, cy: number) {
+  drawMiniDisc(g, cx - 4, cy - 4, UI.gold);
+  const label = "LÄGE";
+  const lx = cx - Math.floor(textWidth(label) / 2);
+  const ly = cy - 16;
+  paintText(g, label, lx + 1, ly + 1, UI.ink, 1);
+  paintText(g, label, lx, ly, UI.cream, 1);
+}
+
 export function drawMeterWell(g: PixelGfx, x: number, y: number, w: number, h: number) {
   g.fillStyle(UI.ink, 1);
   g.fillRect(x, y, w, h);
