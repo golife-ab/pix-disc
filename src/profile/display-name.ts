@@ -15,6 +15,30 @@ export function needsFriendsDisplayName(name: string): boolean {
   return normalizeDisplayName(name) === DEFAULT_PROFILE_NAME;
 }
 
+/**
+ * Distinct seat label when still on the default Spelare.
+ * Used on SKAPA RUM / GÅ MED so lobby keys never wait on the NAMN modal (breaks e2e/CI).
+ */
+export function friendsFallbackName(uid: string): string {
+  const tail = uid.replace(/[^a-zA-Z0-9]/g, "").slice(-4).toUpperCase() || "GAST";
+  return normalizeDisplayName(`${DEFAULT_PROFILE_NAME}-${tail}`);
+}
+
+/**
+ * When SKAPA RUM / join-submit should auto-assign friendsFallbackName.
+ * Opening GÅ MED (home→join) stays free so key `4` reaches the join screen.
+ */
+export function friendsConfirmNeedsDisplayName(
+  screen: "home" | "join" | "room",
+  homeItem: "practice" | "jarva" | "create" | "join" | null,
+  name: string,
+): boolean {
+  if (!needsFriendsDisplayName(name)) return false;
+  if (screen === "join") return true;
+  if (screen === "home") return homeItem === "create";
+  return false;
+}
+
 export function parseDisplayName(
   raw: string,
 ): { ok: true; name: string } | { ok: false; message: string } {

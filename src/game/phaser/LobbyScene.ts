@@ -56,8 +56,12 @@ import {
   type LobbyState,
   type LaunchConfig,
 } from "@/game/sim/lobby";
-import { needsFriendsDisplayName, normalizeDisplayName } from "@/profile/display-name";
-import { DEFAULT_PROFILE_NAME, type Profile } from "@/profile/profile";
+import {
+  friendsConfirmNeedsDisplayName,
+  friendsFallbackName,
+  normalizeDisplayName,
+} from "@/profile/display-name";
+import { type Profile } from "@/profile/profile";
 
 export class LobbyScene extends Phaser.Scene {
   private profile!: Profile;
@@ -452,10 +456,9 @@ export class LobbyScene extends Phaser.Scene {
     if (this.hydrating || this.confirming || this.accountOpen || this.renaming) return;
     this.confirming = true;
     try {
-      if (this.friendsPathNeedsName()) {
-        const named = await this.ensureFriendsName();
-        if (!named) return;
-      }
+      // SKAPA RUM / join-submit: auto Spelare-XXXX so keys never wait on NAMN modal.
+      // Opening GÅ MED (home→join) stays free. Players can still rename with N.
+      await this.ensureFriendsFallbackName();
       const result = await confirmLobby(this.state, Math.random, this.backend);
       this.state = result.state;
       if (result.type === "launch") {
@@ -474,34 +477,16 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
-  /** SKAPA RUM / GÅ MED — friends must not all sit as identical Spelare. */
-  private friendsPathNeedsName(): boolean {
-    if (!needsFriendsDisplayName(this.state.playerName)) return false;
-    if (this.state.screen === "join") return true;
-    if (this.state.screen === "home") {
-      const item = homeItemAt(this.state.cursor);
-      return item === "create" || item === "join";
+  /**
+   * Distinct seat label before create / join-submit. Never opens the NAMN overlay
+   * (modal blocked lobby keys `3`/`4` and broke e2e). Skip when opening GÅ MED.
+   */
+  private async ensureFriendsFallbackName(): Promise<void> {
+    const homeItem = this.state.screen === "home" ? homeItemAt(this.state.cursor) : null;
+    if (!friendsConfirmNeedsDisplayName(this.state.screen, homeItem, this.state.playerName)) {
+      return;
     }
-    return false;
-  }
-
-  private async ensureFriendsName(): Promise<boolean> {
-    if (this.renaming) return false;
-    this.renaming = true;
-    const keyboard = this.input.keyboard;
-    if (keyboard) keyboard.enabled = false;
-    try {
-      const next = await promptDisplayName(
-        this.state.playerName === DEFAULT_PROFILE_NAME ? "" : this.state.playerName,
-      );
-      if (!next) return false;
-      await this.applyDisplayName(next);
-      return !needsFriendsDisplayName(this.state.playerName);
-    } finally {
-      if (keyboard) keyboard.enabled = true;
-      this.renaming = false;
-      this.draw();
-    }
+    await this.applyDisplayName(friendsFallbackName(this.state.playerUid));
   }
 
   private startRoomWatch() {

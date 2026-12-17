@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
 import {
+  friendsConfirmNeedsDisplayName,
+  friendsFallbackName,
   needsFriendsDisplayName,
   normalizeDisplayName,
   parseDisplayName,
@@ -15,6 +17,21 @@ test("needsFriendsDisplayName när default Spelare", () => {
   expect(needsFriendsDisplayName("Spelare")).toBe(true);
   expect(needsFriendsDisplayName("  Spelare  ")).toBe(true);
   expect(needsFriendsDisplayName("Anton")).toBe(false);
+});
+
+test("friendsConfirmNeedsDisplayName: GÅ MED öppnar join utan namn; SKAPA RUM kräver", () => {
+  expect(friendsConfirmNeedsDisplayName("home", "join", "Spelare")).toBe(false);
+  expect(friendsConfirmNeedsDisplayName("home", "create", "Spelare")).toBe(true);
+  expect(friendsConfirmNeedsDisplayName("join", null, "Spelare")).toBe(true);
+  expect(friendsConfirmNeedsDisplayName("home", "create", "Anton")).toBe(false);
+  expect(friendsConfirmNeedsDisplayName("join", null, "Anton")).toBe(false);
+  expect(friendsConfirmNeedsDisplayName("home", "practice", "Spelare")).toBe(false);
+});
+
+test("friendsFallbackName ger unik Spelare-XXXX från uid", () => {
+  expect(friendsFallbackName("abc-McABQIGpBeQSi1xJRmhSw7mmjXI2")).toBe("Spelare-JXI2");
+  expect(needsFriendsDisplayName(friendsFallbackName("u1"))).toBe(false);
+  expect(friendsFallbackName("!!!")).toBe("Spelare-GAST");
 });
 
 test("normalize trimmar och kapar till 24", () => {
