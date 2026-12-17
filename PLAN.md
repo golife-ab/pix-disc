@@ -290,8 +290,11 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 ### Fas 8 — Mer bana
 
-- Skogsbana, vind, achievements, omspelning av ett kast.
-- Järva hål 10–27 som egen slinga, samma gång och samma turregler.
+- [x] Vind i kastsimuleringen (banvind på skog / 10–27).
+- [x] Skogsbana (9 hål, täta träd, vind).
+- [x] Achievements (ess, birdie, klarad bana, trädstopp, vindkast).
+- [x] Omspelning av ett kast (`R` / OM — lokal replay utan scoring).
+- [x] Järva hål 10–27 som egen slinga, samma gång och samma turregler.
 
 ## Antaganden
 

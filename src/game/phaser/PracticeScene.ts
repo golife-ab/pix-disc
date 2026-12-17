@@ -8,18 +8,32 @@ import { getRoundSync } from "@/cloud/round";
 import { makeRoundId, settleServerRound } from "@/cloud/wallet-api";
 import { creditKlirr, klirrForFinishedRound } from "@/game/sim/klirr";
 import { newThrowsSince, type RoomRound, type RoundSync } from "@/cloud/round-sync";
-import { withWallet } from "@/profile/profile";
+import { BEST_COURSE_IDS, withWallet } from "@/profile/profile";
 import {
   remotePresenceExcept,
   type PresenceFrame,
   type RoomPresence,
 } from "@/cloud/room-presence";
 import { discFromId, type RoomThrow } from "@/cloud/room-throw";
+import { courseWind, resolveCourseDef } from "@/content/courses/catalog";
 import { holeFieldCm } from "@/content/courses/field";
 import { aimDegreesToward } from "@/content/courses/geometry";
-import { JARVA_FRONT9 } from "@/content/courses/jarva-front9";
-import { practiceCourse } from "@/content/courses/practice";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
+import {
+  achievementsFromHole,
+  achievementsFromRound,
+  achievementsFromThrow,
+  ACHIEVEMENT_LABELS,
+  loadAchievements,
+  saveAchievements,
+  unlockAchievements,
+  type AchievementId,
+} from "@/game/sim/achievements";
+import {
+  canStartThrowReplay,
+  captureThrowReplay,
+  type ThrowReplay,
+} from "@/game/sim/throw-replay";
 import { type BagDisc } from "@/content/discs";
 import { resolveFlightRest } from "@/game/sim/flight-resolve";
 import {
@@ -107,7 +121,13 @@ import {
 import { ensureAudio, playBasket, playBirdie, playThrow } from "@/game/audio/sfx";
 import { drawClothesOpenButton, drawClothesPanel } from "@/game/phaser/clothesHud";
 import { paintTextOutlined } from "@/game/phaser/font";
-import { courseButtons, drawButtons, hitHudButton, playActionButtons } from "@/game/phaser/hudButtons";
+import {
+  courseButtons,
+  drawButtons,
+  hitHudButton,
+  playActionButtons,
+  replayButton,
+} from "@/game/phaser/hudButtons";
 import type { ShopLaunch } from "@/game/phaser/shopHud";
 import {
   courseSwitcherY,
@@ -218,11 +238,6 @@ function mod(value: number, span: number): number {
   return remainder < 0 ? remainder + span : remainder;
 }
 
-function resolveCourse(id: string | undefined): CourseDef {
-  if (id === "jarva-front9") return JARVA_FRONT9;
-  return practiceCourse();
-}
-
 export class PracticeScene extends Phaser.Scene {
   private profile!: Profile;
   private course!: CourseDef;
@@ -240,6 +255,11 @@ export class PracticeScene extends Phaser.Scene {
   private powerStartedAt = 0;
   private flight: Flight | null = null;
   private flightStartedAt = 0;
+  private lastThrowReplay: ThrowReplay | null = null;
+  private replaying = false;
+  private achievements: AchievementId[] = [];
+  private achievementFlashUntil = 0;
+  private achievementFlashLabel = "";
   private cameraFollow: CameraFollowTarget = "player";
   private pose: Pose = "front";
   private facingLeft = false;
@@ -323,6 +343,9 @@ export class PracticeScene extends Phaser.Scene {
     s: Phaser.Input.Keyboard.Key;
     k: Phaser.Input.Keyboard.Key;
     n: Phaser.Input.Keyboard.Key;
+    f: Phaser.Input.Keyboard.Key;
+    m: Phaser.Input.Keyboard.Key;
+    r: Phaser.Input.Keyboard.Key;
   };
   private padArmed = false;
   private padDir: DpadDir | null = null;
@@ -358,7 +381,10 @@ export class PracticeScene extends Phaser.Scene {
   private build() {
     this.profile = this.registry.get("profile") as Profile;
     const launch = this.registry.get("launch") as LaunchConfig | undefined;
-    this.course = resolveCourse((this.registry.get("courseId") as string | undefined) ?? launch?.courseId);
+    this.course = resolveCourseDef(
+      (this.registry.get("courseId") as string | undefined) ?? launch?.courseId,
+    );
+    this.achievements = loadAchievements(window.localStorage);
     this.pxPerMeter = this.course.pxPerMeter;
     this.worldW = this.course.world.w;
     this.worldH = this.course.world.h;
@@ -444,6 +470,9 @@ export class PracticeScene extends Phaser.Scene {
       s: Phaser.Input.Keyboard.KeyCodes.S,
       k: Phaser.Input.Keyboard.KeyCodes.K,
       n: Phaser.Input.Keyboard.KeyCodes.N,
+      f: Phaser.Input.Keyboard.KeyCodes.F,
+      m: Phaser.Input.Keyboard.KeyCodes.M,
+      r: Phaser.Input.Keyboard.KeyCodes.R,
     }) as PracticeScene["keys"];
     keyboard.addCapture([
       "UP",
@@ -467,6 +496,9 @@ export class PracticeScene extends Phaser.Scene {
       "S",
       "K",
       "N",
+      "F",
+      "M",
+      "R",
     ]);
     this.beginHole(0, true);
     this.syncPlayerSprite();
@@ -600,6 +632,7 @@ export class PracticeScene extends Phaser.Scene {
     this.trySwapDisc();
     if (this.mode === "walk") {
       this.switchCourse();
+      if (Phaser.Input.Keyboard.JustDown(this.keys.r)) this.startThrowReplay(time);
       if (!this.online && Phaser.Input.Keyboard.JustDown(this.keys.t)) this.switchHotSeat();
       if (!this.online && Phaser.Input.Keyboard.JustDown(this.keys.h)) this.toggleGuest();
       if (Phaser.Input.Keyboard.JustDown(this.keys.l)) this.goLobby();
@@ -631,15 +664,19 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private switchCourse() {
-    if (Phaser.Input.Keyboard.JustDown(this.keys.b)) {
-      this.registry.set("courseId", "jarva-front9");
-      this.scene.restart();
-      return;
-    }
-    if (Phaser.Input.Keyboard.JustDown(this.keys.o)) {
-      this.registry.set("courseId", "practice");
-      this.scene.restart();
-    }
+    const pick =
+      Phaser.Input.Keyboard.JustDown(this.keys.b)
+        ? "jarva-front9"
+        : Phaser.Input.Keyboard.JustDown(this.keys.o)
+          ? "practice"
+          : Phaser.Input.Keyboard.JustDown(this.keys.f)
+            ? "skogsbana"
+            : Phaser.Input.Keyboard.JustDown(this.keys.m)
+              ? "jarva-back18"
+              : null;
+    if (!pick) return;
+    this.registry.set("courseId", pick);
+    this.scene.restart();
   }
 
   private drawField() {
@@ -1012,6 +1049,14 @@ export class PracticeScene extends Phaser.Scene {
         this.layout.par,
         player.strokes,
       );
+      this.grantAchievements(
+        achievementsFromHole({
+          strokes: player.strokes,
+          par: this.layout.par,
+          basket: true,
+        }),
+        this.time.now,
+      );
     }
     if (canStartNextHole(this.group) && !this.course.holes[this.holeIndex + 1]) {
       const finishedAt = new Date().toISOString();
@@ -1027,6 +1072,9 @@ export class PracticeScene extends Phaser.Scene {
       persistProfile(window.localStorage, this.profile);
       this.registry.set("profile", this.profile);
       this.roundDone = true;
+      if (trackScore) {
+        this.grantAchievements(achievementsFromRound(this.scorecard.courseId), this.time.now);
+      }
       if (trackScore && earned >= 0 && this.scorecard.courseId !== "practice") {
         void this.settleKlirrWithServer(finishedAt);
       }
@@ -1191,7 +1239,9 @@ export class PracticeScene extends Phaser.Scene {
     this.registry.set("profile", profile);
     const courseId = this.course?.id;
     const cloudBest =
-      courseId === "jarva-front9" || courseId === "practice" ? profile.bests?.[courseId] : undefined;
+      courseId && (BEST_COURSE_IDS as readonly string[]).includes(courseId)
+        ? profile.bests?.[courseId as (typeof BEST_COURSE_IDS)[number]]
+        : undefined;
     if (courseId && cloudBest && (!this.personalBest || cloudBest.total < this.personalBest.total)) {
       this.personalBest = { courseId, ...cloudBest };
     }
@@ -1330,9 +1380,21 @@ export class PracticeScene extends Phaser.Scene {
       this.clickPlay(id);
       return;
     }
+    const switcherY = courseSwitcherY(this.scoreHud());
+    const replayId = hitHudButton([replayButton(Boolean(this.lastThrowReplay), switcherY)], at.x, at.y);
+    if (replayId === "replay") {
+      this.startThrowReplay(this.time.now);
+      return;
+    }
     const courseId = hitHudButton(this.courseHudButtons(), at.x, at.y);
-    if (courseId === "practice" || courseId === "jarva") {
-      this.registry.set("courseId", courseId === "jarva" ? "jarva-front9" : "practice");
+    const courseMap: Record<string, string> = {
+      practice: "practice",
+      jarva: "jarva-front9",
+      skog: "skogsbana",
+      back18: "jarva-back18",
+    };
+    if (courseId && courseMap[courseId]) {
+      this.registry.set("courseId", courseMap[courseId]);
       this.scene.restart();
       return;
     }
@@ -1505,7 +1567,8 @@ export class PracticeScene extends Phaser.Scene {
     const power = this.power;
     const hyzer = this.hyzer;
     const nose = this.nose;
-    this.flight = simulateThrow({
+    const wind = courseWind(this.course);
+    const input = {
       x: Math.round(origin.x),
       y: Math.round(origin.y),
       aimDegrees,
@@ -1513,9 +1576,12 @@ export class PracticeScene extends Phaser.Scene {
       nose,
       power,
       disc: this.selectedDisc.stats,
-      wind: { x: 0, y: 0 },
+      wind,
       field: holeFieldCm(this.layout, this.pxPerMeter),
-    });
+    };
+    this.flight = simulateThrow(input);
+    this.lastThrowReplay = captureThrowReplay(input, this.flight);
+    this.replaying = false;
     this.flightStartedAt = time;
     this.mode = "fly";
     this.disc.setVisible(true);
@@ -1601,7 +1667,7 @@ export class PracticeScene extends Phaser.Scene {
       nose: entry.nose,
       power: entry.power,
       disc: disc.stats,
-      wind: { x: 0, y: 0 },
+      wind: courseWind(this.course),
       field: holeFieldCm(this.layout, this.pxPerMeter),
     });
     const runtime = this.runtimes.get(entry.uid);
@@ -1871,8 +1937,17 @@ export class PracticeScene extends Phaser.Scene {
     this.showSample(this.flight, index);
     if (index < this.flight.samples.length - 1) return;
 
-    const playerId = this.group.activePlayerId;
     const flight = this.flight;
+    if (this.replaying) {
+      this.replaying = false;
+      this.flight = null;
+      this.syncDiscRest();
+      this.mode = "walk";
+      this.syncCameraFollow(this.discCm);
+      return;
+    }
+
+    const playerId = this.group.activePlayerId;
     const basketCm = {
       x: this.pxToCm(this.layout.basket.x),
       y: this.pxToCm(this.layout.basket.y),
@@ -1897,6 +1972,14 @@ export class PracticeScene extends Phaser.Scene {
     this.persistActiveRuntime();
     this.syncHoleFromGroup();
     if (rest.waterFlash) this.waterFlashUntil = time + 1600;
+    this.grantAchievements(
+      achievementsFromThrow({
+        outcome: flight.outcome,
+        wind: courseWind(this.course),
+        power: this.lastThrowReplay?.input.power ?? 0,
+      }),
+      time,
+    );
     if (flight.outcome === "basket") {
       playBasket();
       if (this.hole.strokes < this.hole.par) playBirdie();
@@ -1910,6 +1993,36 @@ export class PracticeScene extends Phaser.Scene {
     this.syncDiscRest();
     this.mode = "walk";
     this.syncCameraFollow(this.discCm);
+  }
+
+  private startThrowReplay(time: number) {
+    if (
+      !canStartThrowReplay({
+        mode: this.mode,
+        hasReplay: Boolean(this.lastThrowReplay),
+        discInFlight: Boolean(this.flight) || this.remoteFlights.length > 0,
+      })
+    ) {
+      return;
+    }
+    const replay = this.lastThrowReplay!;
+    this.replaying = true;
+    this.flight = replay.flight;
+    this.flightStartedAt = time;
+    this.mode = "fly";
+    this.disc.setVisible(true);
+    this.discShadow.setVisible(true);
+    playThrow();
+  }
+
+  private grantAchievements(candidates: readonly AchievementId[], time: number) {
+    if (candidates.length === 0) return;
+    const { next, freshly } = unlockAchievements(this.achievements, candidates);
+    if (freshly.length === 0) return;
+    this.achievements = next;
+    saveAchievements(window.localStorage, next);
+    this.achievementFlashLabel = freshly.map((id) => ACHIEVEMENT_LABELS[id]).join(" · ");
+    this.achievementFlashUntil = time + 2200;
   }
 
   private syncCameraFollow(discCm: Point = this.discCm) {
@@ -2179,7 +2292,14 @@ export class PracticeScene extends Phaser.Scene {
     }
     if (this.padVisible()) drawDpad(this.hud, this.padArmed ? this.padDir : null);
     drawButtons(this.hud, this.playButtons());
-    if (this.mode === "walk") drawButtons(this.hud, this.courseHudButtons());
+    if (this.mode === "walk") {
+      const y = courseSwitcherY(this.scoreHud());
+      drawButtons(this.hud, this.courseHudButtons());
+      drawButtons(this.hud, [replayButton(Boolean(this.lastThrowReplay), y)]);
+    }
+    if (time < this.achievementFlashUntil && this.achievementFlashLabel) {
+      drawToast(this.hud, this.achievementFlashLabel, "PRESTATION");
+    }
   }
 
   private scoreHud(): ScoreHud {

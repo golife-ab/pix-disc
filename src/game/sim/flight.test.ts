@@ -116,4 +116,35 @@ describe("kast", () => {
     });
     expect(flight.samples.some((sample) => sample.z > 0)).toBe(true);
   });
+
+  test("motvind landar kortare och medvind längre längs siktet", () => {
+    const base = { aimDegrees: 0, power: 80, disc: FAIRWAY };
+    const calm = simulateThrow(throwFrom({ ...base, wind: { x: 0, y: 0 } }));
+    const head = simulateThrow(throwFrom({ ...base, wind: { x: -8, y: 0 } }));
+    const tail = simulateThrow(throwFrom({ ...base, wind: { x: 8, y: 0 } }));
+
+    expect(head.landing.x).toBeLessThan(calm.landing.x);
+    expect(tail.landing.x).toBeGreaterThan(calm.landing.x);
+  });
+
+  test("sidvind flyttar landningen åt vindens håll", () => {
+    const base = { aimDegrees: 0, power: 80, disc: NEUTRAL };
+    const calm = simulateThrow(throwFrom({ ...base, wind: { x: 0, y: 0 } }));
+    const cross = simulateThrow(throwFrom({ ...base, wind: { x: 0, y: 6 } }));
+
+    expect(calm.landing.y).toBe(0);
+    expect(cross.landing.y).toBeGreaterThan(0);
+    expect(cross.landing.x).toBeGreaterThan(0);
+  });
+
+  test("samma vind ger samma landning två gånger", () => {
+    const input = throwFrom({
+      aimDegrees: 12,
+      power: 77,
+      disc: FAIRWAY,
+      hyzer: 0.2,
+      wind: { x: -3, y: 5 },
+    });
+    expect(simulateThrow(input)).toEqual(simulateThrow(input));
+  });
 });

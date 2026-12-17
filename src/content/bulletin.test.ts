@@ -29,7 +29,7 @@ describe("bulletin", () => {
         rank: 1,
         name: "Kim",
         ratingLabel: "900",
-        bestLabel: "JÄRVA 27 (E)",
+        bestLabel: "F9 27 (E)",
       },
     ]);
   });

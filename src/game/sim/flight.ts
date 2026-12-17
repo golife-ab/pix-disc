@@ -2,6 +2,7 @@ import type { DiscStats } from "@/content/discs";
 import { overlapsBasket } from "@/game/sim/basket";
 import { findTreeHit, lieOutsideTree } from "@/game/sim/trees";
 import { cos1024, sin1024 } from "@/game/sim/trig";
+import { windFpDelta } from "@/game/sim/wind";
 
 export type ThrowInput = {
   x: number;
@@ -70,6 +71,7 @@ export function simulateThrow(input: ThrowInput): Flight {
   let vz = 900 + Math.trunc((noseMilli * 480) / 1000);
   let heading = mod(Math.round(input.aimDegrees), 360) * 256;
   let speed = launch;
+  const windDelta = windFpDelta(input.wind);
   const samples: FlightSample[] = [];
 
   const push = () => {
@@ -96,8 +98,8 @@ export function simulateThrow(input: ThrowInput): Flight {
     heading += bend;
 
     const deg = mod(Math.trunc(heading / 256), 360);
-    x += Math.trunc((speed * cos1024(deg)) / 1024);
-    y += Math.trunc((speed * sin1024(deg)) / 1024);
+    x += Math.trunc((speed * cos1024(deg)) / 1024) + windDelta.x;
+    y += Math.trunc((speed * sin1024(deg)) / 1024) + windDelta.y;
     const drag = 996 - Math.trunc((Math.max(0, noseMilli) * 8) / 1000);
     speed = Math.trunc((speed * drag) / 1000);
 

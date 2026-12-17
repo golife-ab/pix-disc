@@ -120,7 +120,8 @@ test.describe("practice / Front9 smoke", () => {
     await focusGame(page);
     await page.screenshot({ path: `${LOBBY_SHOT_DIR}/01-lobby-home.png`, fullPage: true });
     // Room shot via keys (canvas hit-tests drift when FIREBASE RUM is on).
-    await tapKey(page, "3");
+    // 5 = SKAPA RUM (home: practice/jarva/skog/back18/create/join)
+    await tapKey(page, "5");
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${LOBBY_SHOT_DIR}/02-lobby-room.png`, fullPage: true });
     await tapKey(page, "Escape");

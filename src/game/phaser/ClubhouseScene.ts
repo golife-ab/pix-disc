@@ -49,6 +49,7 @@ import {
   type LeaderboardRow,
 } from "@/game/sim/leaderboard";
 import {
+  asCourseChoice,
   launchFromRoom,
   roomAfterHostStart,
   type LaunchConfig,
@@ -185,7 +186,7 @@ export class ClubhouseScene extends Phaser.Scene {
     return {
       roomCode: raw?.roomCode ?? null,
       returnTo: raw?.returnTo === "practice" ? "practice" : "lobby",
-      courseId: raw?.courseId === "jarva-front9" ? "jarva-front9" : "practice",
+      courseId: asCourseChoice(raw?.courseId),
       host: raw?.host === true,
       seatUids: Array.isArray(raw?.seatUids) ? raw.seatUids.map(String) : [],
     };

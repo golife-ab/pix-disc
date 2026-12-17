@@ -169,8 +169,8 @@ test.describe("Fas 3 smoke expansion", () => {
     await focusGame(page);
     await shot(page, "01-lobby-home.png");
 
-    // 4 = GÅ MED → join screen with empty code slots
-    await tapKey(page, "4");
+    // 6 = GÅ MED → join screen with empty code slots
+    await tapKey(page, "6");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("join");
     expect((await readLobby(page)).joinCode).toBe("");
     await shot(page, "02-lobby-join.png");
@@ -186,8 +186,8 @@ test.describe("Fas 3 smoke expansion", () => {
     await tapKey(page, "Escape");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("home");
 
-    // 3 = SKAPA RUM → host room with 4-letter code
-    await tapKey(page, "3");
+    // 5 = SKAPA RUM → host room with 4-letter code
+    await tapKey(page, "5");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("room");
     const room = await readLobby(page);
     expect(room.roomCode).toMatch(/^[A-HJ-NP-Z]{4}$/);
@@ -211,7 +211,7 @@ test.describe("Fas 3 smoke expansion", () => {
     await tapKey(page, "Escape");
     await expect.poll(async () => (await readLobby(page)).accountOpen).toBe(false);
 
-    // Button hit-test: KONTO (middle slot ~256, 187) must not steal SPELA ÖVNING (256, 89)
+    // Button hit-test: KONTO beside NAMN (~256, 187) must not steal SPELA ÖVNING (~256, 80)
     await tapView(page, 256, 187);
     await expect.poll(async () => (await readLobby(page)).accountOpen).toBe(true);
     await tapKey(page, "Escape");

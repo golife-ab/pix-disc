@@ -93,6 +93,8 @@ export class LobbyScene extends Phaser.Scene {
     two: Phaser.Input.Keyboard.Key;
     three: Phaser.Input.Keyboard.Key;
     four: Phaser.Input.Keyboard.Key;
+    five: Phaser.Input.Keyboard.Key;
+    six: Phaser.Input.Keyboard.Key;
     a: Phaser.Input.Keyboard.Key;
     e: Phaser.Input.Keyboard.Key;
     b: Phaser.Input.Keyboard.Key;
@@ -132,6 +134,8 @@ export class LobbyScene extends Phaser.Scene {
       two: Phaser.Input.Keyboard.KeyCodes.TWO,
       three: Phaser.Input.Keyboard.KeyCodes.THREE,
       four: Phaser.Input.Keyboard.KeyCodes.FOUR,
+      five: Phaser.Input.Keyboard.KeyCodes.FIVE,
+      six: Phaser.Input.Keyboard.KeyCodes.SIX,
       a: Phaser.Input.Keyboard.KeyCodes.A,
       e: Phaser.Input.Keyboard.KeyCodes.E,
       b: Phaser.Input.Keyboard.KeyCodes.B,
@@ -152,6 +156,8 @@ export class LobbyScene extends Phaser.Scene {
       "TWO",
       "THREE",
       "FOUR",
+      "FIVE",
+      "SIX",
       "A",
       "E",
       "G",
@@ -323,6 +329,8 @@ export class LobbyScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.two)) return 1;
     if (Phaser.Input.Keyboard.JustDown(this.keys.three)) return 2;
     if (Phaser.Input.Keyboard.JustDown(this.keys.four)) return 3;
+    if (Phaser.Input.Keyboard.JustDown(this.keys.five)) return 4;
+    if (Phaser.Input.Keyboard.JustDown(this.keys.six)) return 5;
     return null;
   }
 

@@ -1,4 +1,5 @@
 import {
+  asCourseChoice,
   type CourseChoice,
   type LobbyRoom,
   type RoomSeat,
@@ -72,7 +73,7 @@ export function recordToLobbyRoom(
     code,
     host: youUid === record.meta.hostUid,
     hostUid: record.meta.hostUid,
-    courseId: record.meta.courseId,
+    courseId: asCourseChoice(record.meta.courseId),
     guest: record.meta.guest,
     visibility: "friends",
     status: record.meta.status === "playing" ? "playing" : "lobby",

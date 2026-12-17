@@ -15,10 +15,19 @@ describe("klickbara knappar", () => {
   test("hemmenyträffar startar rätt rad", () => {
     const state = createLobbyState("Anton", "u1");
     const buttons = lobbyHomeButtons(state);
-    expect(buttons).toHaveLength(4);
-    expect(buttons.map((btn) => btn.id)).toEqual(["home:practice", "home:jarva", "home:create", "home:join"]);
-    const hit = hitHudButton(buttons, buttons[2]!.x + 4, buttons[2]!.y + 4);
+    expect(buttons).toHaveLength(6);
+    expect(buttons.map((btn) => btn.id)).toEqual([
+      "home:practice",
+      "home:jarva",
+      "home:skog",
+      "home:back18",
+      "home:create",
+      "home:join",
+    ]);
+    const hit = hitHudButton(buttons, buttons[4]!.x + 4, buttons[4]!.y + 4);
     expect(hit).toBe("home:create");
+    const last = buttons[5]!;
+    expect(last.y + last.h).toBeLessThanOrEqual(178);
   });
 
   test("gå med har kodrutor plus GÅ MED, RADERA och TILLBAKA", () => {

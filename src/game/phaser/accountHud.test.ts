@@ -8,9 +8,9 @@ import {
 } from "@/game/phaser/accountHud";
 import { accountFromUser } from "@/cloud/account";
 
-test("hem-KONTO ligger under de fyra meny raderna", () => {
+test("hem-KONTO ligger under de sex meny raderna", () => {
   const btn = lobbyAccountButton();
-  expect(btn.y).toBeGreaterThan(158);
+  expect(btn.y).toBeGreaterThan(168);
   expect(hitHudButton([btn], 130, 180)).toBe("account");
   expect(hitHudButton([btn], 256, 89)).toBeNull();
 });
