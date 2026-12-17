@@ -2,7 +2,8 @@
 # Same model as plan-web-test / zendy-web-test:
 #   Push to main → Vercel Git integration builds production; this workflow waits on that status.
 #   workflow_dispatch → POST deploy hook (environment vercel, secret VERCEL_DEPLOY_HOOK), then wait.
-# PRs never deploy (project previewDeploymentsDisabled + Ignored Build Step + vercel.json).
+# Never runs on PR/feature branches (push.branches: main only). Invalid expression quotes
+# previously made GitHub mark this workflow failed on every push — use single quotes in `if:`.
 
 name: Deploy (Vercel)
 
@@ -11,15 +12,15 @@ on:
     branches:
       - main
     paths:
-      - "src/**"
-      - "public/**"
-      - "assets/**"
-      - "vercel.json"
-      - "package.json"
-      - "package-lock.json"
-      - "next.config.ts"
-      - "tsconfig.json"
-      - ".github/workflows/deploy-vercel.yml"
+      - 'src/**'
+      - 'public/**'
+      - 'assets/**'
+      - 'vercel.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'next.config.ts'
+      - 'tsconfig.json'
+      - '.github/workflows/deploy-vercel.yml'
   workflow_dispatch:
 
 concurrency:
@@ -34,7 +35,8 @@ permissions:
 
 jobs:
   trigger-deploy-hook:
-    if: github.event_name == "workflow_dispatch"
+    # Single quotes required in Actions expressions (double quotes invalidate the workflow).
+    if: github.event_name == 'workflow_dispatch'
     name: Trigger Vercel deploy hook
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -66,7 +68,11 @@ jobs:
   wait-for-vercel:
     name: Wait for Vercel (pix-disc)
     needs: trigger-deploy-hook
-    if: always() && (needs.trigger-deploy-hook.result == 'success' || needs.trigger-deploy-hook.result == 'skipped')
+    # Belt-and-suspenders: never wait on non-main even if triggers widen later.
+    if: >
+      always() &&
+      (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') &&
+      (needs.trigger-deploy-hook.result == 'success' || needs.trigger-deploy-hook.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -94,6 +100,8 @@ jobs:
           poll_commit_status() {
             statuses=$(gh api "repos/${REPO}/commits/${SHA}/status" --jq '.statuses')
 
+            # Prefer a Vercel status whose target_url mentions this project; else first Vercel status.
+            # Production Git deploys post context "Vercel" with .../go-life-ab/pix-disc/<id>.
             match=$(jq -c --arg p "$PROJECT" '
               [ .[] | select(.context | startswith("Vercel")) ] as $v
               | ([ $v[] | select((.target_url // "") | contains($p)) ] + $v) | first // empty

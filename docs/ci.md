@@ -24,6 +24,8 @@ workflow_dispatch (Actions → Deploy (Vercel))
     → same wait job
 ```
 
+`deploy-vercel.yml` is **`push.branches: [main]` only** — it must not run (or red-check) feature/PR branches. Actions expressions in that file use **single quotes** (`github.event_name == 'workflow_dispatch'`); double quotes invalidate the workflow and GitHub then fails the check on every push.
+
 Optional one-time setup for manual redeploy: create a Vercel Deploy Hook for production on project `pix-disc`, add GitHub Environment `vercel` with secret `VERCEL_DEPLOY_HOOK`.
 
 ## Vercel project settings (already applied)
