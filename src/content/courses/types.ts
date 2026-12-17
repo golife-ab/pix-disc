@@ -30,6 +30,33 @@ export type HoleDef = {
   notes: string;
 };
 
+/** Klubbhus / förråd — ritas i terrängtexturen (ingen kollision). */
+export type SceneryBuilding = WorldPoint & {
+  kind: "clubhouse" | "shed" | "cabin";
+};
+
+/** Staket eller häck längs axis. length i pixlar. */
+export type SceneryFence = WorldPoint & {
+  length: number;
+  axis: "x" | "y";
+  kind: "rail" | "hedge";
+};
+
+/** Extra dirtväg (utöver hole.pathToNext). */
+export type SceneryPath = {
+  ax: number;
+  ay: number;
+  bx: number;
+  by: number;
+};
+
+/** Parksceneri för FireRed-läsbar banbild. Originalpixel, ingen kollision. */
+export type CourseScenery = {
+  buildings?: ReadonlyArray<SceneryBuilding>;
+  fences?: ReadonlyArray<SceneryFence>;
+  paths?: ReadonlyArray<SceneryPath>;
+};
+
 export type CourseDef = {
   id: string;
   name: string;
@@ -37,4 +64,5 @@ export type CourseDef = {
   pxPerMeter: number;
   world: { w: number; h: number };
   holes: readonly HoleDef[];
+  scenery?: CourseScenery;
 };

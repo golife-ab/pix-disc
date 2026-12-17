@@ -6,9 +6,9 @@ describe("holeFieldCm", () => {
   test("översätter övningshålet till cm-field", () => {
     const hole = practiceCourse().holes[0]!;
     const field = holeFieldCm(hole, 4);
-    expect(field.trees?.length).toBe(1);
+    expect(field.trees?.length).toBe(11);
     expect(field.obLineX).toBeGreaterThan(0);
-    expect(field.water?.length).toBe(1);
+    expect(field.water?.length).toBe(2);
     expect(field.basket?.r).toBe(200);
   });
 });

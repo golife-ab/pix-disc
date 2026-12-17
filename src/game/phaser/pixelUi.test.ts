@@ -98,11 +98,22 @@ describe("pixel-UI", () => {
     expect(pixels.filter((px) => px === 0).length).toBeGreaterThan(10);
   });
 
-  test("liggmarkering ritar guldmini och LÄGE", () => {
+  test("liggmarkering ritar guldmini och LÄGE på ink-platta ovanför sprite", () => {
     const { gfx, rects } = mockGfx();
     drawLieMarker(gfx, 40, 80);
     expect(rects.some((rect) => rect.color === UI.gold && rect.x === 38)).toBe(true);
-    expect(rects.some((rect) => rect.color === UI.cream && rect.y === 64)).toBe(true);
+    const plate = rects.find((rect) => rect.color === UI.ink && rect.w === 28 && rect.h === 11);
+    expect(plate).toEqual({ color: UI.ink, x: 26, y: 56, w: 28, h: 11 });
+    expect(rects.some((rect) => rect.color === UI.cream && rect.y === 58)).toBe(true);
+    expect(rects.some((rect) => rect.color === UI.navy && rect.y === 57)).toBe(true);
+  });
+
+  test("liggmarkering döljer LÄGE när spelaren står vid läget", () => {
+    const { gfx, rects } = mockGfx();
+    drawLieMarker(gfx, 40, 80, { atLie: true });
+    expect(rects.some((rect) => rect.color === UI.gold)).toBe(true);
+    expect(rects.some((rect) => rect.color === UI.cream)).toBe(false);
+    expect(rects.some((rect) => rect.color === UI.ink && rect.h === 11)).toBe(false);
   });
 
   test("toast sitter uppe till höger, inte mitt i vyn", () => {
