@@ -1,10 +1,10 @@
 import Phaser from "phaser";
 import { FAIRWAY } from "@/content/discs";
-import { overlapsBasket } from "@/game/sim/basket";
 import { simulateThrow, type Flight } from "@/game/sim/flight";
 import { cos1024, sin1024 } from "@/game/sim/trig";
+import { canThrowFrom, throwOrigin, type Point } from "@/game/sim/throwgate";
 import { paintText, textWidth } from "@/game/phaser/font";
-import { paintBasket, paintDisc, paintGrass, paintPlayer, paintShadow, type Pose } from "@/game/phaser/sprites";
+import { paintBasket, paintDisc, paintGrass, paintPlayer, paintShadow, paintTree, type Pose } from "@/game/phaser/sprites";
 import { saveProfile, type Profile } from "@/profile/profile";
 
 const VIEW_W = 512;
@@ -15,6 +15,10 @@ const PX_PER_METER = 4;
 const TEE = { x: 160, y: 320 };
 const BASKET = { x: TEE.x + 70 * PX_PER_METER, y: TEE.y };
 const BASKET_RADIUS_CM = 200;
+const BASKET_CATCH_CM = 150;
+const TREE = { x: 300, y: 258 };
+const TREE_R_CM = 150;
+const OB_X = 480;
 const WALK_CM_PER_SEC = 1400;
 
 const SHIRTS = ["#e8d5a3", "#d64545", "#3d6fd4", "#f0c93a", "#7d4ea3", "#e07a32", "#2b2b2b", "#f4f4f4"];
@@ -48,6 +52,10 @@ export class PracticeScene extends Phaser.Scene {
   private facingLeft = false;
   private playerX = pxToCm(TEE.x);
   private playerY = pxToCm(TEE.y);
+  private discCm: Point = { x: pxToCm(TEE.x), y: pxToCm(TEE.y) };
+  private discInBasket = false;
+  private obMark: Point | null = null;
+  private hintFlashUntil = 0;
   private korgUntil = 0;
   private playerCanvas!: HTMLCanvasElement;
   private playerTexture!: Phaser.Textures.CanvasTexture;
@@ -120,6 +128,8 @@ export class PracticeScene extends Phaser.Scene {
     }) as PracticeScene["keys"];
     keyboard.addCapture(["UP", "DOWN", "LEFT", "RIGHT", "SPACE", "C", "ESC", "ENTER"]);
     this.placePlayer();
+    this.syncDiscRest();
+    (window as unknown as { __pix?: PracticeScene }).__pix = this;
   }
 
   update(time: number, delta: number) {
@@ -151,6 +161,20 @@ export class PracticeScene extends Phaser.Scene {
     ctx.fillRect(TEE.x - 8, TEE.y - 16, BASKET.x - TEE.x + 16, 32);
     ctx.fillStyle = "#d7c48a";
     ctx.fillRect(TEE.x - 10, TEE.y - 6, 20, 12);
+    ctx.fillStyle = "#f4f1e4";
+    for (let y = 0; y < WORLD_H; y += 12) {
+      ctx.fillRect(OB_X, y, 2, 6);
+    }
+    const textCtx = {
+      fillStyle: (color: number) => {
+        ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
+      },
+      fillRect: (x: number, y: number, w: number, h: number) => {
+        ctx.fillRect(x, y, w, h);
+      },
+    };
+    paintText(textCtx, "OB", OB_X - 7, 8, 0xf4f1e4);
+    paintText(textCtx, "OB", OB_X - 7, WORLD_H - 16, 0xf4f1e4);
     this.textures.addCanvas("field", grass);
     this.add.image(0, 0, "field").setOrigin(0, 0).setDepth(0);
 
@@ -177,6 +201,15 @@ export class PracticeScene extends Phaser.Scene {
     if (!shadowCtx) throw new Error("Skuggan fick ingen rityta.");
     paintShadow(shadowCtx);
     this.textures.addCanvas("shadow", shadow);
+
+    const tree = document.createElement("canvas");
+    tree.width = 16;
+    tree.height = 16;
+    const treeCtx = tree.getContext("2d");
+    if (!treeCtx) throw new Error("Trädet fick ingen rityta.");
+    paintTree(treeCtx);
+    this.textures.addCanvas("tree", tree);
+    this.add.image(TREE.x, TREE.y, "tree").setOrigin(0.5, 1).setDepth(TREE.y);
   }
 
   private paintCurrentPlayer() {
@@ -240,6 +273,10 @@ export class PracticeScene extends Phaser.Scene {
 
   private onSpace(time: number) {
     if (this.mode === "walk") {
+      if (!canThrowFrom({ x: this.playerX, y: this.playerY }, this.discCm)) {
+        this.hintFlashUntil = time + 1400;
+        return;
+      }
       this.mode = "aim";
       this.disc.setVisible(true);
       this.discShadow.setVisible(true);
@@ -258,9 +295,7 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "aim" || this.mode === "power") {
       this.mode = "walk";
       this.hyzer = 0;
-      this.disc.setVisible(this.flight !== null);
-      this.discShadow.setVisible(this.flight !== null);
-      if (this.flight) this.parkDisc(this.flight);
+      this.syncDiscRest();
       return;
     }
     if (this.mode === "clothes") this.closeClothes();
@@ -293,14 +328,27 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private throwDisc(time: number) {
+    const origin = throwOrigin(this.discCm, this.obMark);
+    this.obMark = null;
+    this.discInBasket = false;
     this.flight = simulateThrow({
-      x: Math.round(this.playerX),
-      y: Math.round(this.playerY),
+      x: Math.round(origin.x),
+      y: Math.round(origin.y),
       aimDegrees: Math.round(this.aim),
       hyzer: this.hyzer,
       power: this.power,
       disc: FAIRWAY,
       wind: { x: 0, y: 0 },
+      field: {
+        trees: [{ x: pxToCm(TREE.x), y: pxToCm(TREE.y), r: TREE_R_CM }],
+        obLineX: pxToCm(OB_X),
+        basket: {
+          x: pxToCm(BASKET.x),
+          y: pxToCm(BASKET.y),
+          r: BASKET_RADIUS_CM,
+          maxZ: BASKET_CATCH_CM,
+        },
+      },
     });
     this.flightStartedAt = time;
     this.mode = "fly";
@@ -310,22 +358,39 @@ export class PracticeScene extends Phaser.Scene {
 
   private advanceFlight(time: number) {
     if (!this.flight) return;
-    const index = Math.min(this.flight.samples.length - 1, Math.floor((time - this.flightStartedAt) / (1000 / 60)));
+    const index = Math.min(
+      this.flight.samples.length - 1,
+      Math.floor((time - this.flightStartedAt) / (1000 / 60)),
+    );
     this.showSample(this.flight, index);
     if (index < this.flight.samples.length - 1) return;
-    this.parkDisc(this.flight);
-    const hit = overlapsBasket(
-      this.flight.landing,
-      { x: pxToCm(BASKET.x), y: pxToCm(BASKET.y) },
-      BASKET_RADIUS_CM,
-    );
-    if (hit) this.korgUntil = time + 1600;
+
+    const flight = this.flight;
+    switch (flight.outcome) {
+      case "basket":
+        this.discInBasket = true;
+        this.discCm = { x: pxToCm(BASKET.x), y: pxToCm(BASKET.y) };
+        this.korgUntil = time + 1600;
+        break;
+      case "ob":
+        this.obMark = flight.obCrossing ?? null;
+        this.discCm = flight.landing;
+        break;
+      default:
+        this.discCm = flight.landing;
+        break;
+    }
+    this.syncDiscRest();
     this.mode = "walk";
   }
 
-  private parkDisc(flight: Flight) {
-    const last = flight.samples.length - 1;
-    this.showSample(flight, last);
+  private syncDiscRest() {
+    const x = cmToPx(this.discCm.x);
+    const y = cmToPx(this.discCm.y);
+    const lift = this.discInBasket ? 12 : 0;
+    this.discShadow.setPosition(x, y).setDepth(y).setVisible(true);
+    this.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
+    this.disc.setRotation(0);
   }
 
   private showSample(flight: Flight, index: number) {
@@ -342,9 +407,18 @@ export class PracticeScene extends Phaser.Scene {
 
   private drawAim() {
     this.worldGfx.clear();
+    if (this.obMark) {
+      const mx = cmToPx(this.obMark.x);
+      const my = cmToPx(this.obMark.y);
+      this.worldGfx.fillStyle(0xf4f1e4, 1);
+      this.worldGfx.fillRect(mx, my - 7, 1, 7);
+      this.worldGfx.fillStyle(0xd64545, 1);
+      this.worldGfx.fillRect(mx + 1, my - 7, 4, 3);
+    }
     if (this.mode !== "aim" && this.mode !== "power") return;
-    const x = cmToPx(this.playerX);
-    const y = cmToPx(this.playerY) - 8;
+    const origin = throwOrigin(this.discCm, this.obMark);
+    const x = cmToPx(origin.x);
+    const y = cmToPx(origin.y) - 8;
     const deg = Math.round(this.aim);
     const reach = 26;
     const x2 = x + Math.round((cos1024(deg) * reach) / 1024);
@@ -363,6 +437,18 @@ export class PracticeScene extends Phaser.Scene {
     this.hud.fillRect(0, VIEW_H - 16, VIEW_W, 16);
     const line = this.hint();
     paintText(this.hud, line, Math.round((VIEW_W - textWidth(line)) / 2), VIEW_H - 12, 0xe7f0c4, 1);
+
+    if (time < this.hintFlashUntil) {
+      const flash = "GÅ TILL DISCEN";
+      paintText(
+        this.hud,
+        flash,
+        Math.round((VIEW_W - textWidth(flash)) / 2),
+        VIEW_H - 28,
+        0xf0c93a,
+        1,
+      );
+    }
 
     if (this.mode === "aim" || this.mode === "power") {
       const label = this.hyzer > 0.12 ? "HYZER" : this.hyzer < -0.12 ? "ANHYZER" : "PLATT";
@@ -399,6 +485,8 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "power") return "SPACE LÅSER  ESC AVBRYTER";
     if (this.mode === "fly") return "FAIRWAY";
     if (this.mode === "clothes") return "ESC STÄNGER";
+    if (this.obMark) return "HÄMTA DISCEN  KAST FRÅN MARKERINGEN";
+    if (this.discInBasket) return "I KORGEN  PILAR GÅR  SPACE KASTAR";
     return "PILAR GÅR  SPACE SIKTAR  C KLÄDER";
   }
 }

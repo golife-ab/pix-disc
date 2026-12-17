@@ -1,4 +1,5 @@
 import type { DiscStats } from "@/content/discs";
+import { overlapsBasket } from "@/game/sim/basket";
 import { cos1024, sin1024 } from "@/game/sim/trig";
 
 export type ThrowInput = {
@@ -9,6 +10,14 @@ export type ThrowInput = {
   power: number;
   disc: DiscStats;
   wind: { x: number; y: number };
+  field?: ThrowField;
+};
+
+/** Hinder i planet, allt i centimeter. Valsfritt: utan field är flykten ren. */
+export type ThrowField = {
+  trees?: ReadonlyArray<{ x: number; y: number; r: number }>;
+  obLineX?: number;
+  basket?: { x: number; y: number; r: number; maxZ: number };
 };
 
 export type FlightSample = {
@@ -17,9 +26,14 @@ export type FlightSample = {
   z: number;
 };
 
+export type FlightOutcome = "ground" | "tree" | "basket" | "ob";
+
 export type Flight = {
   samples: FlightSample[];
   landing: { x: number; y: number };
+  outcome: FlightOutcome;
+  /** Första punkten efter OB-linjen. Satt även när outcome är "ground". */
+  obCrossing?: { x: number; y: number };
 };
 
 const FP = 256;
@@ -92,9 +106,66 @@ export function simulateThrow(input: ThrowInput): Flight {
     push();
   }
 
-  const landing = samples.at(-1) ?? { x: input.x, y: input.y, z: 0 };
-  return {
-    samples,
+  return resolveField(input.field, samples);
+}
+
+/**
+ * Läser flighten bakifrån och avgör vad som hände: korg med låg höjd,
+ * träd i planet eller OB utöver linjen. Truncering sker vid träff så att
+ * discen varken flyger igenom korgen eller vidare förbi trädet.
+ */
+function resolveField(field: ThrowField | undefined, samples: FlightSample[]): Flight {
+  let obCrossing: { x: number; y: number } | undefined;
+  if (field?.obLineX !== undefined) {
+    for (const sample of samples) {
+      if (sample.x > field.obLineX) {
+        obCrossing = { x: sample.x, y: sample.y };
+        break;
+      }
+    }
+  }
+
+  let outcome: FlightOutcome = obCrossing ? "ob" : "ground";
+  let kept = samples;
+
+  if (field?.basket) {
+    for (let i = 0; i < samples.length; i += 1) {
+      const sample = samples[i];
+      if (!sample) continue;
+      if (
+        sample.z <= field.basket.maxZ &&
+        overlapsBasket(sample, field.basket, field.basket.r)
+      ) {
+        kept = samples.slice(0, i + 1);
+        outcome = "basket";
+        break;
+      }
+    }
+  }
+
+  if (outcome !== "basket" && field?.trees) {
+    for (let i = 0; i < samples.length; i += 1) {
+      const sample = samples[i];
+      if (!sample) continue;
+      for (const tree of field.trees) {
+        const dx = sample.x - tree.x;
+        const dy = sample.y - tree.y;
+        if (dx * dx + dy * dy <= tree.r * tree.r) {
+          kept = samples.slice(0, i + 1);
+          outcome = "tree";
+          break;
+        }
+      }
+      if (outcome === "tree") break;
+    }
+  }
+
+  const landing = kept.at(-1) ?? { x: 0, y: 0, z: 0 };
+  const flight: Flight = {
+    samples: kept,
     landing: { x: landing.x, y: landing.y },
+    outcome,
   };
+  if (obCrossing) flight.obCrossing = obCrossing;
+  return flight;
 }

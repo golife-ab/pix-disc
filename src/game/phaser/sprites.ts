@@ -95,6 +95,25 @@ const DISC = [
 
 const SHADOW = ["..oooo..", ".oooooo.", ".oooooo.", "..oooo.."];
 
+const TREE = [
+  ".....gggggg.....",
+  "...gglggglggg...",
+  "..gglggggggglg..",
+  ".gggggglggggggg.",
+  ".gglgggggggglgg.",
+  "ggggglggggglgggg",
+  "gggggggggggggggg",
+  ".ggggglgggglggg.",
+  ".gglggggggggggg.",
+  "..ggggglgggggg..",
+  "...gggggggggg...",
+  "......ottoo.....",
+  "......ottoo.....",
+  "......ottoo.....",
+  "......ottoo.....",
+  ".....oottoo.....",
+];
+
 export type Pose = "front" | "back" | "side";
 
 const POSES: Record<Pose, string[]> = {
@@ -157,6 +176,15 @@ export function paintDisc(ctx: CanvasRenderingContext2D) {
 export function paintShadow(ctx: CanvasRenderingContext2D) {
   paintSprite(ctx, SHADOW, {
     o: "#0c2414",
+  });
+}
+
+export function paintTree(ctx: CanvasRenderingContext2D) {
+  paintSprite(ctx, TREE, {
+    g: "#2c6b33",
+    l: "#3f8a44",
+    t: "#6b4428",
+    o: "#1c140f",
   });
 }
 

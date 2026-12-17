@@ -1,0 +1,113 @@
+import { describe, expect, test } from "vitest";
+import { FAIRWAY } from "@/content/discs";
+import { simulateThrow, type ThrowInput } from "@/game/sim/flight";
+
+function throwFrom(partial: Partial<ThrowInput> & { power?: number }): ThrowInput {
+  return {
+    x: 0,
+    y: 0,
+    aimDegrees: 0,
+    hyzer: 0,
+    power: 80,
+    disc: FAIRWAY,
+    wind: { x: 0, y: 0 },
+    ...partial,
+  };
+}
+
+describe("hinder i bestämd flykt", () => {
+  test("korgträff med låg höjd avslutar flykten i korgen", () => {
+    const plain = simulateThrow(throwFrom({}));
+    const lowSample = plain.samples.find((sample) => sample.z <= 100);
+    expect(lowSample).toBeDefined();
+
+    const flight = simulateThrow(
+      throwFrom({
+        field: {
+          basket: { x: lowSample!.x, y: lowSample!.y, r: 100, maxZ: lowSample!.z },
+        },
+      }),
+    );
+
+    expect(flight.outcome).toBe("basket");
+    expect(flight.samples.length).toBeLessThan(plain.samples.length);
+    const landing = flight.samples.at(-1);
+    expect(landing?.x).toBe(lowSample!.x);
+    expect(landing?.y).toBe(lowSample!.y);
+  });
+
+  test("disc över korgen på hög höjd passerar utan att fastna", () => {
+    const plain = simulateThrow(throwFrom({}));
+    const highSample = plain.samples[10];
+    expect(highSample).toBeDefined();
+
+    const flight = simulateThrow(
+      throwFrom({
+        field: {
+          basket: { x: highSample!.x, y: highSample!.y, r: 100, maxZ: 150 },
+        },
+      }),
+    );
+
+    expect(flight.outcome).toBe("ground");
+    expect(flight.samples.length).toBe(plain.samples.length);
+  });
+
+  test("träff i träd stoppar discen i planet", () => {
+    const plain = simulateThrow(throwFrom({}));
+    const midSample = plain.samples[Math.floor(plain.samples.length / 2)];
+    expect(midSample).toBeDefined();
+
+    const flight = simulateThrow(
+      throwFrom({ field: { trees: [{ x: midSample!.x, y: midSample!.y, r: 150 }] } }),
+    );
+
+    expect(flight.outcome).toBe("tree");
+    expect(flight.samples.length).toBeLessThan(plain.samples.length);
+    const dx = flight.landing.x - midSample!.x;
+    const dy = flight.landing.y - midSample!.y;
+    expect(Math.sqrt(dx * dx + dy * dy)).toBeLessThanOrEqual(150);
+  });
+
+  test("träd långt från linjen påverkar inte flykten", () => {
+    const plain = simulateThrow(throwFrom({}));
+    const flight = simulateThrow(
+      throwFrom({ field: { trees: [{ x: 0, y: 3000, r: 150 }] } }),
+    );
+
+    expect(flight.outcome).toBe("ground");
+    expect(flight.landing).toEqual(plain.landing);
+  });
+
+  test("OB ger kastpunkt där discen gick ut och flykten fortsätter till marken", () => {
+    const plain = simulateThrow(throwFrom({ power: 100 }));
+    const flight = simulateThrow(throwFrom({ power: 100, field: { obLineX: 5000 } }));
+
+    expect(flight.outcome).toBe("ob");
+    expect(flight.obCrossing).toBeDefined();
+    expect(flight.obCrossing!.x).toBeGreaterThan(5000);
+    expect(flight.landing.x).toBeGreaterThan(flight.obCrossing!.x);
+    expect(flight.landing).toEqual(plain.landing);
+    expect(flight.samples.length).toBe(plain.samples.length);
+  });
+
+  test("kast som inte når OB-linjen är inte OB", () => {
+    const flight = simulateThrow(throwFrom({ power: 50, field: { obLineX: 5000 } }));
+
+    expect(flight.outcome).toBe("ground");
+    expect(flight.obCrossing).toBeUndefined();
+  });
+
+  test("obstacleen påverkar inte determinismen", () => {
+    const input = throwFrom({
+      power: 90,
+      field: {
+        trees: [{ x: 4000, y: 100, r: 120 }],
+        obLineX: 6000,
+        basket: { x: 2000, y: 40, r: 90, maxZ: 140 },
+      },
+    });
+
+    expect(simulateThrow(input)).toEqual(simulateThrow(input));
+  });
+});
