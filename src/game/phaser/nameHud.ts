@@ -27,15 +27,4 @@ export function lobbyAccountButtonBesideName(): HudButton {
   };
 }
 
-export function lobbyRoomNameButton(): HudButton {
-  return {
-    id: "name",
-    x: 280,
-    y: 108,
-    w: 120,
-    h: 18,
-    label: "NAMN",
-    shortcut: "N",
-    enabled: true,
-  };
-}
+export { lobbyRoomNameButton } from "@/game/phaser/seatChrome";
