@@ -128,5 +128,12 @@ service cloud.firestore {
         allow read, write: if false;
       }
     }
+
+    // Fas 5 shared shop stock — clients may read; only Admin writes (buy/refill).
+    match /shopStock/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
   }
 }
+

@@ -109,14 +109,18 @@ export function drawShelfInspect(
   g: PixelGfx,
   item: ShopItem,
   wallet: ShopWallet,
+  remaining?: number | null,
 ) {
-  const status = buyReason(wallet, item);
+  const status = buyReason(wallet, item, remaining);
   drawWindow(g, 120, 88, 272, 110);
   paintText(g, item.name, 136, 98, UI.rust, 1);
   paintText(g, item.blurb, 136, 112, UI.ink, 1);
   const flight = flightLabelForShop(item);
   if (flight) paintText(g, `FLYKT  ${flight}`, 136, 126, UI.navy, 1);
   paintText(g, `PRIS  ${item.price} KLIRR`, 136, 140, UI.ink, 1);
+  const kvar =
+    remaining === undefined || remaining === null ? null : `KVAR  ${remaining}`;
+  if (kvar) paintText(g, kvar, 240, 140, UI.navy, 1);
   paintText(g, status, 136, 154, status === "KÖP" ? UI.gold : UI.muted, 1);
   paintText(g, "SPACE KÖP   ESC STÄNG", 136, 176, UI.muted, 1);
 }

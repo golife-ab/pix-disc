@@ -94,6 +94,13 @@ describe("butik", () => {
     expect(hat.wallet.owned).toContain("hat-gold");
   });
 
+  test("slut i lager nekar köp", () => {
+    const wallet = defaultWallet();
+    expect(buyShopItem(wallet, "approach", 0).ok).toBe(false);
+    expect(buyShopItem(wallet, "approach", 0).message).toBe("SLUT");
+    expect(buyShopItem(wallet, "approach", 2).ok).toBe(true);
+  });
+
   test("rader visar status per vara", () => {
     const wallet = normalizeWallet({ klirr: 40, owned: ["approach"] });
     const rows = shopRows(wallet, openShop());

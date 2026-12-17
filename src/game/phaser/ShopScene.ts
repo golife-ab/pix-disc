@@ -8,8 +8,9 @@ import {
   type ShopPresencePose,
 } from "@/cloud/shop-presence";
 import type { ShopPresenceSync } from "@/cloud/shop-presence-sync";
-import { buyServerShopItem } from "@/cloud/wallet-api";
+import { buyServerShopItem, fetchShopStock } from "@/cloud/wallet-api";
 import { shopItemById, type ShopItemId } from "@/content/shop";
+import { fullShopStock, type ShopStockCounts } from "@/content/shop-stock";
 import {
   SHOP_SPAWN,
   SHOP_WORLD,
@@ -87,6 +88,8 @@ export class ShopScene extends Phaser.Scene {
   private message: string | null = null;
   /** Blocks double Space while Admin buy is in flight. */
   private buying = false;
+  /** Shared shop stock counts (server or full-stock stub). */
+  private stockCounts: ShopStockCounts = fullShopStock(new Date(0).toISOString(), null).counts;
   /** Set before stop/wake so mid-update does not touch destroyed sprites. */
   private leaving = false;
   private presenceSync: ShopPresenceSync | null = null;
@@ -161,6 +164,29 @@ export class ShopScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
     this.drawWorld();
     this.drawHud();
+    void this.refreshStock();
+  }
+
+  private async refreshStock() {
+    const result = await fetchShopStock();
+    if (!result.ok || this.leaving) return;
+    this.stockCounts = result.stock;
+    this.drawHud();
+  }
+
+  private remainingFor(itemId: ShopItemId): number {
+    return this.stockCounts[itemId] ?? 0;
+  }
+
+  private applyStockCounts(counts: ShopStockCounts | undefined) {
+    if (!counts) return;
+    this.stockCounts = counts;
+  }
+
+  private decrementLocalStock(itemId: ShopItemId) {
+    const left = this.remainingFor(itemId);
+    if (left < 1) return;
+    this.stockCounts = { ...this.stockCounts, [itemId]: left - 1 };
   }
 
   private teardown() {
@@ -260,6 +286,7 @@ export class ShopScene extends Phaser.Scene {
           this.message = "SAKNAS";
           return;
         }
+        this.applyStockCounts(remote.stock);
         this.applyBuy({
           ok: true,
           wallet: remote.wallet,
@@ -275,11 +302,14 @@ export class ShopScene extends Phaser.Scene {
         remote.error === "no_token" ||
         remote.error === "network"
       ) {
-        this.applyBuy(buyShopItem(wallet, itemId));
+        const local = buyShopItem(wallet, itemId, this.remainingFor(itemId));
+        if (local.ok) this.decrementLocalStock(itemId);
+        this.applyBuy(local);
         return;
       }
 
       this.message = remote.message ?? remote.error;
+      this.applyStockCounts(remote.stock);
       if (remote.wallet) {
         this.profile = {
           ...withWallet(this.profile, remote.wallet),
@@ -350,7 +380,7 @@ export class ShopScene extends Phaser.Scene {
     return shopActionButtons({
       atShelf: Boolean(shelf),
       inspecting: Boolean(this.inspectId),
-      canBuy: item ? canBuyItem(wallet, item) : false,
+      canBuy: item ? canBuyItem(wallet, item, this.remainingFor(item.id)) : false,
     });
   }
 
@@ -508,7 +538,7 @@ export class ShopScene extends Phaser.Scene {
     drawShopChrome(this.hud, wallet, this.message, Boolean(this.presenceSync));
     if (this.inspectId) {
       const item = shopItemById(this.inspectId);
-      if (item) drawShelfInspect(this.hud, item, wallet);
+      if (item) drawShelfInspect(this.hud, item, wallet, this.remainingFor(item.id));
     }
     drawButtons(this.hud, this.buttons());
   }

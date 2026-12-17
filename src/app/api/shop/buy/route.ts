@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyBearerAuth } from "@/server/auth-bearer";
 import { getAdminHandles } from "@/server/firebase-admin";
 import { buyItemOnStore } from "@/server/shop/buy-service";
+import { firestoreStockStore } from "@/server/shop/stock-store";
 import { firestoreWalletStore } from "@/server/wallet/store";
 
 export const runtime = "nodejs";
@@ -39,7 +40,13 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const now = new Date().toISOString();
-  const result = await buyItemOnStore(firestoreWalletStore(admin.firestore), auth.uid, itemId, now);
+  const result = await buyItemOnStore(
+    firestoreWalletStore(admin.firestore),
+    firestoreStockStore(admin.firestore),
+    auth.uid,
+    itemId,
+    now,
+  );
 
   if (!result.ok) {
     return NextResponse.json(
@@ -54,6 +61,7 @@ export async function POST(request: Request): Promise<Response> {
               bagSlots: result.wallet.bagSlots,
             }
           : undefined,
+        stock: result.stock ? { ...result.stock.counts } : undefined,
       },
       { status: result.status },
     );
@@ -69,5 +77,6 @@ export async function POST(request: Request): Promise<Response> {
       owned: [...result.wallet.owned],
       bagSlots: result.wallet.bagSlots,
     },
+    stock: { ...result.stock.counts },
   });
 }

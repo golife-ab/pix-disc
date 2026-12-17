@@ -264,16 +264,16 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 - [x] Route Handler räknar om slagloggen mot banans par och betalar Klirr (`POST /api/wallet/settle`, ledger per `roundId`).
 - [x] Praxis utan nät ger noll (övning / `practice` avvisas; klientstubben betalar 0).
 - [x] Klient får inte längre skriva `klirr`/`owned`/`bagSlots` (Firestore-regler + clothes-only merge). Deploy `firestore.rules` required for prod.
-- [x] Butiksköp via Admin (Fas 5 batch 1) — `POST /api/shop/buy`; lokal stub när Admin saknas.
-- [ ] Butikslager via Admin hör till fas 5 (senare batch på samma PR).
+- [x] Butiksköp via Admin (Fas 5) — `POST /api/shop/buy`; lokal stub när Admin saknas.
+- [x] Butikslager via Admin (Fas 5) — `shopStock/global` + morgoncron.
 
 ### Fas 5 — Butik
 
-- [x] Hyllrum, titta, köp (klient + Admin-buy batch 1).
+- [x] Hyllrum, titta, köp (klient + Admin-buy).
 - [x] Full väska blockerar disc-köp (starter 3 + ägda discar vs `bagSlots`).
-- [ ] Lager minskar för alla (shared stock).
-- [ ] Väskor via Admin (ingår i buy; stock/cron kvar).
-- Morgonpåfyllning.
+- [x] Lager minskar för alla (`shopStock/global`, max 12 disc / 3 övrigt).
+- [x] Väskor via Admin (ingår i buy).
+- [x] Morgonpåfyllning (`GET/POST /api/shop/refill`, Vercel Cron 04:00+05:00 UTC → 06:00 Europe/Stockholm, idempotent per datum).
 
 ### Fas 6 — Klubbhus
 

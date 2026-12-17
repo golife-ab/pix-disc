@@ -48,9 +48,11 @@ Butik: scen `"shop"`, öppnas med **K** / BUTIK från lobby eller övning. Launc
 | --- | --- |
 | `POST /api/wallet/ensure` | Startpaket 60 Klirr / 5 platser (Bearer ID-token) |
 | `POST /api/wallet/settle` | Räknar om slagloggen mot banans par i repot, betalar en gång per `roundId` |
-| `POST /api/shop/buy` | Butiksköp (Fas 5): katalogpris, debit `klirr`, `owned` / `bagSlots` (Bearer ID-token) |
+| `POST /api/shop/buy` | Butiksköp (Fas 5): katalogpris, lager ≥ 1, debit `klirr` / `owned` / `bagSlots` |
+| `GET /api/shop/stock` | Delat butikslager (`shopStock/global`); stub = fullt lager utan Admin |
+| `GET|POST /api/shop/refill` | Morgonpåfyllning (Vercel Cron + `CRON_SECRET`); `?force=1` manuellt |
 
-Övning / `practice` ger 0. Utan `FIREBASE_ADMIN_*` svarar routerna **200** `{ ok: false, error: "admin_unavailable" }` (inte 503 — undviker browser-konsolfel) och lokal stub behålls. Butiksköp: `ShopScene` anropar Admin-buy först; vid `admin_unavailable` / saknad token faller den tillbaka till lokal `buyShopItem`. Shared stock / morgoncron kommer i senare Fas 5-batch.
+Övning / `practice` ger 0. Utan `FIREBASE_ADMIN_*` svarar wallet/buy **200** `{ ok: false, error: "admin_unavailable" }` (inte 503 — undviker browser-konsolfel) och lokal stub behålls. Butiksköp: `ShopScene` anropar Admin-buy först; vid `admin_unavailable` / saknad token faller den tillbaka till lokal `buyShopItem` (minskar lokal stock-cache). Lager: disc-max 12 (4×3), övrigt 3. Cron: `vercel.json` kör `/api/shop/refill` 04:00 och 05:00 UTC; handlern fyller bara under Stockholm-timme 06 och högst en gång per Stockholm-datum.
 
 Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pixdisc/rooms/{kod}`. En gäst skriver bara sin egen sits. Ingen öppen matchning.
 

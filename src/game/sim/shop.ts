@@ -74,7 +74,11 @@ export function bagHasRoom(wallet: ShopWallet): boolean {
   return usedBagSlots(wallet) < wallet.bagSlots;
 }
 
-export function canBuyItem(wallet: ShopWallet, item: ShopItem): boolean {
+export function canBuyItem(
+  wallet: ShopWallet,
+  item: ShopItem,
+  remaining?: number | null,
+): boolean {
   if (ownsItem(wallet, item.id)) return false;
   if (wallet.klirr < item.price) return false;
   if (item.kind === "bag") {
@@ -82,24 +86,34 @@ export function canBuyItem(wallet: ShopWallet, item: ShopItem): boolean {
     if (slots <= wallet.bagSlots) return false;
   }
   if (item.kind === "disc" && !bagHasRoom(wallet)) return false;
+  if (remaining !== undefined && remaining !== null && remaining < 1) return false;
   return true;
 }
 
-export function buyReason(wallet: ShopWallet, item: ShopItem): string {
+export function buyReason(
+  wallet: ShopWallet,
+  item: ShopItem,
+  remaining?: number | null,
+): string {
   if (ownsItem(wallet, item.id)) return "ÄGD";
   if (item.kind === "bag" && (item.bagSlots ?? 0) <= wallet.bagSlots) return "HAR BÄTTRE";
   if (wallet.klirr < item.price) return "FÖR DYR";
   if (item.kind === "disc" && !bagHasRoom(wallet)) return "FULL";
+  if (remaining !== undefined && remaining !== null && remaining < 1) return "SLUT";
   return "KÖP";
 }
 
-export function buyShopItem(wallet: ShopWallet, itemId: ShopItemId): ShopBuyResult {
+export function buyShopItem(
+  wallet: ShopWallet,
+  itemId: ShopItemId,
+  remaining?: number | null,
+): ShopBuyResult {
   const item = shopItemById(itemId);
   if (!item) {
     return { ok: false, wallet, message: "SAKNAS" };
   }
-  if (!canBuyItem(wallet, item)) {
-    return { ok: false, wallet, message: buyReason(wallet, item) };
+  if (!canBuyItem(wallet, item, remaining)) {
+    return { ok: false, wallet, message: buyReason(wallet, item, remaining) };
   }
   const next: ShopWallet = {
     klirr: wallet.klirr - item.price,
