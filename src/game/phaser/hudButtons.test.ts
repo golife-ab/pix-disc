@@ -46,6 +46,26 @@ describe("klickbara knappar", () => {
     expect(buttons.find((btn) => btn.id === "bag")?.selected).toBeFalsy();
   });
 
+  test("KAST är av när spelaren inte står vid läget", () => {
+    const locked = playActionButtons({
+      mode: "walk",
+      twoPlayers: false,
+      bagOpen: false,
+      spaceEnabled: false,
+    });
+    expect(locked.find((btn) => btn.id === "space")?.enabled).toBe(false);
+    expect(hitHudButton(locked, 10, 276)).toBeNull();
+    const atLie = playActionButtons({
+      mode: "walk",
+      twoPlayers: false,
+      bagOpen: false,
+      spaceLabel: "KAST",
+      spaceEnabled: true,
+    });
+    expect(atLie.find((btn) => btn.id === "space")?.enabled).toBe(true);
+    expect(hitHudButton(atLie, 10, 276)).toBe("space");
+  });
+
   test("VÄSKA är markerad när menyn är öppen", () => {
     const buttons = playActionButtons({ mode: "bag", twoPlayers: false, bagOpen: true });
     expect(buttons.find((btn) => btn.id === "bag")?.selected).toBe(true);

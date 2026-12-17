@@ -59,7 +59,14 @@ import {
   beginThrowFromOb,
   canRetrieve,
   canThrowFrom,
+  lieFlash,
+  lieSpotForCurrentPlayer,
+  lieWalkHint,
+  mustRetrieve,
+  shouldShowLieMarker,
   throwOrigin,
+  walkSpaceLabel,
+  walkThrowAction,
   type Point,
 } from "@/game/sim/throwgate";
 import { ensureAudio, playBasket, playBirdie, playThrow } from "@/game/audio/sfx";
@@ -70,6 +77,7 @@ import {
   drawBagPanel,
   drawBanner,
   drawDpad,
+  drawLieMarker,
   drawMessageBar,
   drawScorePlate,
   drawThrowPanel,
@@ -998,13 +1006,38 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private playButtons() {
+    const action = this.walkAction();
+    const walkSpace =
+      this.mode === "aim"
+        ? "HÅRDHET"
+        : this.mode === "power"
+          ? "LÅS"
+          : this.mode === "fly"
+            ? "I LUFTEN"
+            : walkSpaceLabel(action);
     return playActionButtons({
       mode: this.mode,
       twoPlayers: this.group.players.length > 1,
       bagOpen: this.mode === "bag",
-      spaceLabel:
-        this.mode === "aim" ? "HÅRDHET" : this.mode === "power" ? "LÅS" : this.mode === "fly" ? "I LUFTEN" : "KAST",
+      spaceLabel: walkSpace,
+      spaceEnabled: this.canPressWalkSpace(),
     });
+  }
+
+  private walkAction() {
+    return walkThrowAction(
+      { x: this.playerX, y: this.playerY },
+      this.discCm,
+      this.obMark,
+      this.obRetrieved,
+    );
+  }
+
+  private canPressWalkSpace() {
+    if (this.roundDone) return true;
+    if (shouldAllowAdvance(this.group)) return true;
+    if (this.activePlayer().complete) return false;
+    return this.walkAction() !== "blocked";
   }
 
   private clickPlay(id: string) {
@@ -1110,6 +1143,7 @@ export class PracticeScene extends Phaser.Scene {
     if (this.bag.holding) return;
     const player = { x: this.playerX, y: this.playerY };
     if (!canThrowFrom(player, this.discCm, this.obMark, this.obRetrieved)) return;
+    // Disc goes in hand; discCm stays the lie so throw origin does not follow the walk.
     this.setBag(pickUpDisc(this.bag));
     this.persistActiveRuntime();
   }
@@ -1262,13 +1296,34 @@ export class PracticeScene extends Phaser.Scene {
 
   private drawAim() {
     this.worldGfx.clear();
-    if (this.obMark) {
+    if (this.obMark && !this.obRetrieved) {
       const mx = this.cmToPx(this.obMark.x);
       const my = this.cmToPx(this.obMark.y);
       this.worldGfx.fillStyle(0xf4f1e4, 1);
       this.worldGfx.fillRect(mx, my - 7, 1, 7);
       this.worldGfx.fillStyle(0xd64545, 1);
       this.worldGfx.fillRect(mx + 1, my - 7, 4, 3);
+    }
+    const lieSpot = lieSpotForCurrentPlayer(
+      this.group.activePlayerId,
+      this.group.activePlayerId,
+      this.discCm,
+      this.obMark,
+    );
+    const showLie =
+      lieSpot !== null &&
+      shouldShowLieMarker({
+        isCurrentPlayer: true,
+        complete: this.activePlayer().complete,
+        discInBasket: this.discInBasket,
+        inFlight: this.mode === "fly",
+        mustRetrieve: mustRetrieve(this.obMark, this.obRetrieved),
+      });
+    if (lieSpot && showLie) {
+      const mx = this.cmToPx(lieSpot.x);
+      const my = this.cmToPx(lieSpot.y);
+      this.worldGfx.setDepth(my);
+      drawLieMarker(this.worldGfx, mx, my);
     }
     if (this.mode !== "aim" && this.mode !== "power") return;
     const origin = throwOrigin(this.discCm, this.obMark);
@@ -1315,9 +1370,7 @@ export class PracticeScene extends Phaser.Scene {
       const flash =
         shouldAllowAdvance(this.group) && this.course.holes[this.holeIndex + 1]
           ? "GÅ TILL NÄSTA TEE"
-          : this.obMark && !this.obRetrieved
-            ? "HÄMTA DISCEN"
-            : "GÅ TILL DISCEN";
+          : lieFlash(Boolean(this.obMark && !this.obRetrieved));
       drawBanner(this.hud, flash, null, 214);
     }
 
@@ -1404,13 +1457,8 @@ export class PracticeScene extends Phaser.Scene {
     }
     if (shouldAllowAdvance(this.group)) return ["SPACE NYTT HÅL"];
     if (this.activePlayer().complete) return ["T BYTER  VÄNTA PÅ ALLA"];
-    if (this.obMark && !this.obRetrieved) return ["GÅ TILL DISCEN  SPACE HÄMTAR"];
-    if (this.obMark) return ["GÅ TILL MARKERINGEN  SPACE KASTAR"];
     if (this.discInBasket) return ["I KORGEN"];
-    if (this.group.players.length === 1) {
-      return ["PILAR  SPACE  C KLÄDER  V VÄSKA  H GÄST"];
-    }
-    return ["PILAR  SPACE  C KLÄDER  V VÄSKA  T BYTER"];
+    return [lieWalkHint(this.walkAction())];
   }
 }
 
