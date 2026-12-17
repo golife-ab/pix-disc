@@ -22,6 +22,10 @@ import { practiceCourse } from "@/content/courses/practice";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
 import { type BagDisc } from "@/content/discs";
 import { resolveFlightRest } from "@/game/sim/flight-resolve";
+import {
+  flightSampleIndex,
+  partitionRemoteFlights,
+} from "@/game/sim/remote-flights";
 import { walkBoundsFromWorld } from "@/game/sim/walkbounds";
 import { suggestDiscSlot } from "@/game/sim/autoDisc";
 import {
@@ -181,6 +185,12 @@ type RemoteFlight = {
   flight: Flight;
   startedAt: number;
   previousLie: Point;
+  sampleCount: number;
+};
+
+type RemoteFlightVisual = {
+  disc: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image;
 };
 
 type RemoteSeatVisual = {
@@ -250,6 +260,7 @@ export class PracticeScene extends Phaser.Scene {
   private presenceUnsub: (() => void) | null = null;
   private seenThrowIds = new Set<string>();
   private remoteFlights: RemoteFlight[] = [];
+  private remoteFlightVisuals = new Map<string, RemoteFlightVisual>();
   private remoteSeats = new Map<string, RemoteSeatVisual>();
   private lastPresencePublishAt = 0;
   private group!: GroupHoleState;
@@ -274,8 +285,6 @@ export class PracticeScene extends Phaser.Scene {
   private playerShadow!: Phaser.GameObjects.Image;
   private disc!: Phaser.GameObjects.Image;
   private discShadow!: Phaser.GameObjects.Image;
-  private remoteDisc!: Phaser.GameObjects.Image;
-  private remoteDiscShadow!: Phaser.GameObjects.Image;
   private heldDisc!: Phaser.GameObjects.Image;
   private heldShadow!: Phaser.GameObjects.Image;
   private basketSprite!: Phaser.GameObjects.Image;
@@ -372,8 +381,6 @@ export class PracticeScene extends Phaser.Scene {
     this.player = this.add.image(this.layout.tee.x, this.layout.tee.y, "player").setOrigin(0.5, 1);
     this.discShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
     this.disc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
-    this.remoteDiscShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
-    this.remoteDisc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
     this.heldShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
     this.heldDisc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
     this.applyDiscView(REST_DISC_VIEW);
@@ -474,6 +481,7 @@ export class PracticeScene extends Phaser.Scene {
         void this.presenceSync.clearPresence(uid).catch(() => undefined);
       }
       this.presenceSync = null;
+      this.clearRemoteFlights();
       this.clearRemoteSeats();
     });
     this.events.on(Phaser.Scenes.Events.WAKE, () => {
@@ -956,9 +964,7 @@ export class PracticeScene extends Phaser.Scene {
     // Tee suggestion only — player may still open VÄSKA / press 1–3 anytime except fly.
     const teeSlot = suggestDiscSlot(distanceCm(teeCm, basketCm));
     this.runtimes = freshRuntimesForGroup(this.group, teeCm, teeSlot);
-    this.remoteFlights = [];
-    this.remoteDisc.setVisible(false);
-    this.remoteDiscShadow.setVisible(false);
+    this.clearRemoteFlights();
     if (keepWalk) {
       for (const runtime of this.runtimes.values()) {
         runtime.playerX = keepWalk.x;
@@ -1553,71 +1559,101 @@ export class PracticeScene extends Phaser.Scene {
       flight,
       startedAt: this.time.now,
       previousLie,
+      sampleCount: flight.samples.length,
     });
+    this.ensureRemoteFlightVisual(entry.id);
     playThrow();
   }
 
   private advanceRemoteFlights(time: number) {
-    if (this.remoteFlights.length === 0) {
-      this.remoteDisc.setVisible(false);
-      this.remoteDiscShadow.setVisible(false);
+    if (this.remoteFlights.length === 0) return;
+
+    const { airborne, landed } = partitionRemoteFlights(this.remoteFlights, time);
+    for (const remote of airborne) {
+      const index = flightSampleIndex(remote.startedAt, time, remote.sampleCount);
+      this.showRemoteSample(remote, index);
+    }
+
+    if (landed.length === 0) {
+      this.remoteFlights = airborne;
       return;
     }
-    const active = this.remoteFlights[0]!;
-    const index = Math.min(
-      active.flight.samples.length - 1,
-      Math.floor((time - active.startedAt) / (1000 / 60)),
-    );
-    this.showRemoteSample(active, index);
-    if (index < active.flight.samples.length - 1) return;
 
     const basketCm = {
       x: this.pxToCm(this.layout.basket.x),
       y: this.pxToCm(this.layout.basket.y),
     };
-    const rest = resolveFlightRest(
-      this.group,
-      active.playerId,
-      active.flight,
-      active.previousLie,
-      basketCm,
-      this.walkBounds(),
-    );
-    this.group = rest.group;
-    const runtime = this.runtimes.get(active.playerId);
-    if (runtime) {
-      this.runtimes.set(active.playerId, {
-        ...runtime,
-        discCm: { ...rest.discCm },
-        discInBasket: rest.discInBasket,
-        obMark: rest.obMark ? { ...rest.obMark } : null,
-        obRetrieved: rest.obRetrieved,
-        previousLie: rest.discInBasket ? runtime.previousLie : { ...rest.discCm },
-        holding: false,
-      });
+    for (const remote of landed) {
+      const index = flightSampleIndex(remote.startedAt, time, remote.sampleCount);
+      this.showRemoteSample(remote, index);
+      const rest = resolveFlightRest(
+        this.group,
+        remote.playerId,
+        remote.flight,
+        remote.previousLie,
+        basketCm,
+        this.walkBounds(),
+      );
+      this.group = rest.group;
+      const runtime = this.runtimes.get(remote.playerId);
+      if (runtime) {
+        this.runtimes.set(remote.playerId, {
+          ...runtime,
+          discCm: { ...rest.discCm },
+          discInBasket: rest.discInBasket,
+          obMark: rest.obMark ? { ...rest.obMark } : null,
+          obRetrieved: rest.obRetrieved,
+          previousLie: rest.discInBasket ? runtime.previousLie : { ...rest.discCm },
+          holding: false,
+        });
+      }
+      if (rest.waterFlash) this.waterFlashUntil = time + 1600;
+      if (remote.flight.outcome === "basket") {
+        playBasket();
+        this.korgUntil = time + 1600;
+      }
+      this.destroyRemoteFlightVisual(remote.id);
     }
-    if (rest.waterFlash) this.waterFlashUntil = time + 1600;
-    if (active.flight.outcome === "basket") {
-      playBasket();
-      this.korgUntil = time + 1600;
+    this.remoteFlights = airborne;
+  }
+
+  private ensureRemoteFlightVisual(id: string): RemoteFlightVisual {
+    const existing = this.remoteFlightVisuals.get(id);
+    if (existing) return existing;
+    const visual: RemoteFlightVisual = {
+      disc: this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false),
+      shadow: this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false),
+    };
+    this.remoteFlightVisuals.set(id, visual);
+    return visual;
+  }
+
+  private destroyRemoteFlightVisual(id: string) {
+    const visual = this.remoteFlightVisuals.get(id);
+    if (!visual) return;
+    visual.disc.destroy();
+    visual.shadow.destroy();
+    this.remoteFlightVisuals.delete(id);
+  }
+
+  private clearRemoteFlights() {
+    for (const id of [...this.remoteFlightVisuals.keys()]) {
+      this.destroyRemoteFlightVisual(id);
     }
-    this.remoteFlights.shift();
-    if (this.remoteFlights.length === 0) {
-      this.remoteDisc.setVisible(false);
-      this.remoteDiscShadow.setVisible(false);
-    }
+    this.remoteFlights = [];
   }
 
   private showRemoteSample(remote: RemoteFlight, index: number) {
     const sample = remote.flight.samples[index];
     if (!sample) return;
+    const visual = this.ensureRemoteFlightVisual(remote.id);
     const x = this.cmToPx(sample.x);
     const y = this.cmToPx(sample.y);
     const lift = this.cmToPx(sample.z);
-    this.remoteDiscShadow.setPosition(x, y).setDepth(y).setVisible(true);
-    this.remoteDisc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
-    resetDiscSpriteRotation(this.remoteDisc, null);
-    this.remoteDisc.setFlipX(false);
+    visual.shadow.setPosition(x, y).setDepth(y).setVisible(true);
+    visual.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
+    resetDiscSpriteRotation(visual.disc, null);
+    visual.disc.setFlipX(false);
   }
 
   private localPresenceDraft(): RoomPresence {

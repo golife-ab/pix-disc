@@ -52,4 +52,46 @@ describe("flight-resolve", () => {
     else if (d1 > d2) expect(away).toBe("u1");
     else expect(away === "u1" || away === "u2").toBe(true);
   });
+
+  test("två kast i luften: tur och ligg uppdateras först när respektive disc stannat", () => {
+    const tee = { x: 0, y: 0 };
+    const basket = { x: 0, y: 8000 };
+    let group = createGroup(["Anton", "Kim"], tee, basket, 3, {
+      playerIds: ["u1", "u2"],
+    });
+    group = recordPlayerThrow(group, "u1");
+    group = recordPlayerThrow(group, "u2");
+    expect(group.players.every((player) => player.inFlight)).toBe(true);
+
+    const flight1 = simulateThrow({
+      x: 0,
+      y: 0,
+      aimDegrees: 90,
+      hyzer: 0,
+      nose: 0,
+      power: 35,
+      disc: FAIRWAY,
+      wind: { x: 0, y: 0 },
+    });
+    const flight2 = simulateThrow({
+      x: 0,
+      y: 0,
+      aimDegrees: 90,
+      hyzer: 0,
+      nose: 0,
+      power: 55,
+      disc: FAIRWAY,
+      wind: { x: 0, y: 0 },
+    });
+
+    const rest1 = resolveFlightRest(group, "u1", flight1, tee, basket);
+    group = rest1.group;
+    expect(group.players.find((player) => player.id === "u1")?.inFlight).toBe(false);
+    expect(group.players.find((player) => player.id === "u2")?.inFlight).toBe(true);
+
+    const rest2 = resolveFlightRest(group, "u2", flight2, tee, basket);
+    group = rest2.group;
+    expect(group.players.every((player) => !player.inFlight)).toBe(true);
+    expect(turnPlayerId(group)).toBeTruthy();
+  });
 });

@@ -43,7 +43,7 @@ export function roomClubPresencePath(code: string, uid: string): string {
   return `${roomClubPresenceRootPath(code)}/${uid}`;
 }
 
-/** Append-only throws for fas 7. Lobby does not write here yet. */
+/** Append-only throws for online rounds (Fas 7). */
 export function roomThrowsPath(code: string): string {
   return `${roomPath(code)}/throws`;
 }
