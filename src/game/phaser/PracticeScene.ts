@@ -84,6 +84,7 @@ import { ensureAudio, playBasket, playBirdie, playThrow } from "@/game/audio/sfx
 import { drawClothesOpenButton, drawClothesPanel } from "@/game/phaser/clothesHud";
 import { paintTextOutlined } from "@/game/phaser/font";
 import { courseButtons, drawButtons, hitHudButton, playActionButtons } from "@/game/phaser/hudButtons";
+import type { ShopLaunch } from "@/game/phaser/shopHud";
 import {
   drawBagPanel,
   drawBanner,
@@ -277,6 +278,7 @@ export class PracticeScene extends Phaser.Scene {
     l: Phaser.Input.Keyboard.Key;
     w: Phaser.Input.Keyboard.Key;
     s: Phaser.Input.Keyboard.Key;
+    k: Phaser.Input.Keyboard.Key;
   };
   private padArmed = false;
   private padDir: DpadDir | null = null;
@@ -391,6 +393,7 @@ export class PracticeScene extends Phaser.Scene {
       l: Phaser.Input.Keyboard.KeyCodes.L,
       w: Phaser.Input.Keyboard.KeyCodes.W,
       s: Phaser.Input.Keyboard.KeyCodes.S,
+      k: Phaser.Input.Keyboard.KeyCodes.K,
     }) as PracticeScene["keys"];
     keyboard.addCapture([
       "UP",
@@ -412,6 +415,7 @@ export class PracticeScene extends Phaser.Scene {
       "L",
       "W",
       "S",
+      "K",
     ]);
     this.beginHole(0, true);
     this.syncPlayerSprite();
@@ -483,6 +487,7 @@ export class PracticeScene extends Phaser.Scene {
     }
     if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.openBagMenu();
     else if (this.mode === "bag" && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.closeBagMenu();
+    if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.k)) this.openShop();
     if (this.mode === "clothes" && Phaser.Input.Keyboard.JustDown(this.keys.enter)) {
       this.dispatchClothes({ type: "save" });
     }
@@ -919,6 +924,16 @@ export class PracticeScene extends Phaser.Scene {
     this.scene.start("lobby");
   }
 
+  private openShop() {
+    const launch = this.registry.get("launch") as LaunchConfig | undefined;
+    const shopLaunch: ShopLaunch = {
+      roomCode: this.online && launch?.roomCode ? launch.roomCode : null,
+      returnTo: "practice",
+    };
+    this.registry.set("shopLaunch", shopLaunch);
+    this.scene.start("shop");
+  }
+
   private padVisible() {
     return this.mode === "walk" || this.mode === "aim" || this.mode === "bag";
   }
@@ -1150,6 +1165,9 @@ export class PracticeScene extends Phaser.Scene {
       case "clothes":
         if (this.mode === "clothes") this.dispatchClothes({ type: "save" });
         else if (this.mode === "walk") this.dispatchClothes({ type: "open" });
+        return;
+      case "shop":
+        if (this.mode === "walk") this.openShop();
         return;
       case "guest":
         if (this.mode === "walk") this.toggleGuest();

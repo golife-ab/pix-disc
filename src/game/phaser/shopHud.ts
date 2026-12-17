@@ -1,0 +1,91 @@
+import { flightLabelForShop, type ShopItem } from "@/content/shop";
+import { paintText, textWidth } from "@/game/phaser/font";
+import { type HudButton } from "@/game/phaser/hudButtons";
+import { UI, VIEW_H, VIEW_W, drawCursor, drawWindow, type PixelGfx } from "@/game/phaser/pixelUi";
+import { buyReason, type ShopWallet } from "@/game/sim/shop";
+
+export type ShopLaunch = {
+  roomCode: string | null;
+  returnTo: "lobby" | "practice";
+};
+
+export function shopActionButtons(input: {
+  atShelf: boolean;
+  inspecting: boolean;
+  canBuy: boolean;
+}): HudButton[] {
+  const y = VIEW_H - 20;
+  return [
+    {
+      id: "shop:space",
+      x: 4,
+      y,
+      w: 140,
+      h: 16,
+      label: input.inspecting ? (input.canBuy ? "KÖP" : "LÅST") : input.atShelf ? "TITTA" : "GÅ",
+      shortcut: "SPACE",
+      enabled: input.inspecting ? input.canBuy : input.atShelf,
+    },
+    {
+      id: "shop:leave",
+      x: 148,
+      y,
+      w: 120,
+      h: 16,
+      label: "LÄMNA",
+      shortcut: "K",
+      enabled: true,
+    },
+    {
+      id: "shop:esc",
+      x: 272,
+      y,
+      w: 236,
+      h: 16,
+      label: input.inspecting ? "STÄNG HYLLA" : "TILLBAKA",
+      shortcut: "ESC",
+      enabled: true,
+    },
+  ];
+}
+
+export function drawShopChrome(
+  g: PixelGfx,
+  wallet: ShopWallet,
+  message: string | null,
+  online: boolean,
+) {
+  drawWindow(g, 8, 8, 200, 36);
+  paintText(g, "BUTIK", 16, 14, UI.rust, 1);
+  const klirr = `${wallet.klirr} KLIRR`;
+  paintText(g, klirr, 16, 26, UI.ink, 1);
+  const bag = `${wallet.bagSlots} PLATS`;
+  paintText(g, bag, 120, 26, UI.navy, 1);
+
+  const net = online ? "ONLINE" : "LOKALT";
+  paintText(g, net, VIEW_W - 8 - textWidth(net), 12, online ? UI.gold : UI.cream, 1);
+  if (message) {
+    paintText(g, message, Math.round((VIEW_W - textWidth(message)) / 2), 48, UI.rust, 1);
+  }
+}
+
+export function drawShelfInspect(
+  g: PixelGfx,
+  item: ShopItem,
+  wallet: ShopWallet,
+) {
+  const status = buyReason(wallet, item);
+  drawWindow(g, 120, 88, 272, 110);
+  paintText(g, item.name, 136, 98, UI.rust, 1);
+  paintText(g, item.blurb, 136, 112, UI.ink, 1);
+  const flight = flightLabelForShop(item);
+  if (flight) paintText(g, `FLYKT  ${flight}`, 136, 126, UI.navy, 1);
+  paintText(g, `PRIS  ${item.price} KLIRR`, 136, 140, UI.ink, 1);
+  paintText(g, status, 136, 154, status === "KÖP" ? UI.gold : UI.muted, 1);
+  paintText(g, "SPACE KÖP   ESC STÄNG", 136, 176, UI.muted, 1);
+}
+
+export function drawShelfHint(g: PixelGfx, label: string, x: number, y: number) {
+  drawCursor(g, x - 20, y - 4);
+  paintText(g, label, x - 10, y - 6, UI.cream, 1);
+}

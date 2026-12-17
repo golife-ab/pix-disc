@@ -1,9 +1,11 @@
 import { bindProfileId, mergeBests, pickNewerProfile } from "@/cloud/profile-sync";
+import { mergeWallets } from "@/content/shop";
 import {
   DEFAULT_PROFILE_NAME,
   type BestCourseId,
   type Profile,
   type ProfileBest,
+  walletFromProfile,
 } from "@/profile/profile";
 
 export function isDefaultLook(profile: Profile): boolean {
@@ -41,11 +43,15 @@ export function mergeProfiles(source: Profile | null, dest: Profile | null, dest
 
   const look = pickLook(source, dest);
   const bests = mergeBests(source.bests, dest.bests);
+  const wallet = mergeWallets(walletFromProfile(source), walletFromProfile(dest));
   return bindProfileId(
     {
       ...look,
       name: pickName(source, dest),
       bests,
+      klirr: wallet.klirr,
+      owned: [...wallet.owned],
+      bagSlots: wallet.bagSlots,
     },
     destUid,
   );

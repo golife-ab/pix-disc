@@ -11,6 +11,9 @@ const source: Profile = {
   pants: 4,
   shoes: 5,
   discSlot: 0,
+  klirr: 40,
+  owned: ["approach"],
+  bagSlots: 5,
   updatedAt: "2026-12-17T12:00:00.000Z",
   bests: { practice: { total: 18, toPar: -3, finishedAt: "2026-12-17T11:00:00.000Z" } },
 };
@@ -24,6 +27,9 @@ const dest: Profile = {
   pants: 1,
   shoes: 1,
   discSlot: 1,
+  klirr: 80,
+  owned: ["driver"],
+  bagSlots: 10,
   updatedAt: "2026-12-16T12:00:00.000Z",
   bests: { "jarva-front9": { total: 30, toPar: 3, finishedAt: "2026-12-16T10:00:00.000Z" } },
 };
@@ -37,6 +43,9 @@ const blank: Profile = {
   pants: 0,
   shoes: 0,
   discSlot: 2,
+  klirr: 60,
+  owned: [],
+  bagSlots: 5,
   updatedAt: "2026-12-17T18:00:00.000Z",
 };
 
@@ -63,6 +72,9 @@ test("två custom-konton: nyare kläder, båda personbästa, dest-namn", () => {
   expect(merged.name).toBe("Kim");
   expect(merged.bests?.practice?.total).toBe(18);
   expect(merged.bests?.["jarva-front9"]?.total).toBe(30);
+  expect(merged.klirr).toBe(80);
+  expect(merged.owned).toEqual(["approach", "driver"]);
+  expect(merged.bagSlots).toBe(10);
 });
 
 test("bättre personbästa på samma bana vinner", () => {

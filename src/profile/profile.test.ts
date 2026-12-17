@@ -33,6 +33,9 @@ test("saknad profil blir Spelare med tröja 0 och mössa 1", () => {
     pants: 0,
     shoes: 0,
     discSlot: 2,
+    klirr: 60,
+    owned: [],
+    bagSlots: 5,
     updatedAt: "2026-12-17T00:00:00.000Z",
   });
   expect(store.getItem(PROFILE_KEY)).toBe(JSON.stringify(profile));
@@ -81,7 +84,26 @@ test("gammal profil utan discSlot får fairway", () => {
   expect(loaded.hair).toBe(0);
   expect(loaded.pants).toBe(0);
   expect(loaded.shoes).toBe(0);
+  expect(loaded.klirr).toBe(60);
+  expect(loaded.owned).toEqual([]);
+  expect(loaded.bagSlots).toBe(5);
   expect(loaded.profileId).toBe("id-1");
+});
+
+test("klirr och owned sparas i profilen", () => {
+  const store = memoryStore();
+  const created = loadProfile(store, "2026-12-17T00:00:00.000Z", () => "id-1");
+  saveProfile(store, {
+    ...created,
+    klirr: 25,
+    owned: ["approach"],
+    bagSlots: 10,
+    updatedAt: "2026-12-17T01:00:00.000Z",
+  });
+  const loaded = loadProfile(store, "2026-12-17T02:00:00.000Z", () => "annat-id");
+  expect(loaded.klirr).toBe(25);
+  expect(loaded.owned).toEqual(["approach"]);
+  expect(loaded.bagSlots).toBe(10);
 });
 
 test("readStoredProfile är null när cachen saknas", () => {
