@@ -8,7 +8,7 @@ Gäst (anonym Auth) räcker på **en** enhet. För att behålla datan: **KONTO**
 
 | Lager | Plats | Roll |
 | --- | --- | --- |
-| Databas | Firestore `profiles/{uid}` i projektet **pixdisc-golife** | Källa till sanning för kläder, Klirr och personbästa |
+| Databas | Firestore `profiles/{uid}` i projektet **pixdisc-golife** | Kläder / namn / bests (klient). Klirr / owned / bagSlots (Admin only, Fas 4) |
 | Rum | Realtime Database `pixdisc/rooms/{kod}` | Vänner-bara lobby + butiksnärvaro (`shopPresence/{uid}`) |
 | Auth | Firebase Auth: **anonym** + **Google** + **e-post/lösen** | `uid` är dokument-id och sits-id. Länka gäst → Google/e-post så uid består. |
 | Cache | `localStorage` `pixdisc.profile` och `pixdisc.best.{bana}` | Startar spelet offline, fylls i från Firestore |
@@ -40,9 +40,16 @@ type Profile = {
 }
 ```
 
-Regler: bara ägaren får läsa och skriva sitt dokument. Ingen delete. `bests` är valfritt så gamla klienter fortfarande kan spara. `klirr` / `owned` / `bagSlots` krävs vid skrivning (klienten fyller defaults). Prototype-regler — granska innan spelet delas brett.
+Regler (Fas 4): ägaren får läsa. Klienten får skapa/uppdatera **kläder, namn, discSlot, bests** — inte ändra `klirr` / `owned` / `bagSlots` (måste vara oförändrade vid update; create får sätta startpaketet 60/[]/5 eller utelämna dem). `walletLedger/{uid}/rounds/{roundId}` är stängd för klienten (Admin only). Deploy: `npx firebase-tools@latest deploy --only firestore:rules --project pixdisc-golife`.
 
-Butik: scen `"shop"`, öppnas med **K** / BUTIK från lobby eller övning. Launch: `shopLaunch = { roomCode, returnTo }`. Öppning **sover** lobby/övning (inte `scene.start`) så rum-watch och hål/scorecard överlever; lämna väcker anroparen. Online-rum delar `shopPresence` (onDisconnect + leave clear). Klirr tjänas vid avslutad scorerunda (övning = 0; par 25, under +10/slag tak 80, över 15, ess +20) — klientstub tills fas 4. Hydrate slår ihop `klirr`/`owned`/`bagSlots` mellan cache och Firestore.
+Butik: scen `"shop"`, öppnas med **K** / BUTIK från lobby eller övning. Launch: `shopLaunch = { roomCode, returnTo }`. Öppning **sover** lobby/övning (inte `scene.start`) så rum-watch och hål/scorecard överlever; lämna väcker anroparen. Online-rum delar `shopPresence` (onDisconnect + leave clear). Klirr (Fas 4): klienten skriver clothes-only (`merge: true`); plånbok via Admin:
+
+| Route | Roll |
+| --- | --- |
+| `POST /api/wallet/ensure` | Startpaket 60 Klirr / 5 platser (Bearer ID-token) |
+| `POST /api/wallet/settle` | Räknar om slagloggen mot banans par i repot, betalar en gång per `roundId` |
+
+Övning / `practice` ger 0. Utan `FIREBASE_ADMIN_*` svarar routerna **200** `{ ok: false, error: "admin_unavailable" }` (inte 503 — undviker browser-konsolfel) och lokal stub behålls. Butiksköp uppdaterar lokal cache; molnsaldo väntar på Admin-buy (Fas 5).
 
 Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pixdisc/rooms/{kod}`. En gäst skriver bara sin egen sits. Ingen öppen matchning.
 

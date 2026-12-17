@@ -1,7 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // profiles/{uid}: clothes + klirr wallet + optional bests. Owner read/write only.
+    // profiles/{uid}: client may write clothes / name / bests.
+    // Wallet (klirr, owned, bagSlots) is Admin-only after create (Fas 4).
 
     function isAuthenticated() {
       return request.auth != null;
@@ -39,21 +40,16 @@ service cloud.firestore {
         );
     }
 
-    function ownedOk() {
-      let owned = request.resource.data.owned;
+    function ownedOk(owned) {
       return owned is list
         && owned.size() <= 32
         && owned.toSet().size() == owned.size()
         && owned.hasOnly(['approach', 'turn-mid', 'driver', 'bag-round', 'bag-tour', 'hat-gold']);
     }
 
-    function isValidProfile() {
+    function clothesOk() {
       let data = request.resource.data;
-      return (
-          data.keys().hasOnly(['profileId', 'name', 'hat', 'hair', 'shirt', 'pants', 'shoes', 'discSlot', 'klirr', 'owned', 'bagSlots', 'updatedAt'])
-          || data.keys().hasOnly(['profileId', 'name', 'hat', 'hair', 'shirt', 'pants', 'shoes', 'discSlot', 'klirr', 'owned', 'bagSlots', 'updatedAt', 'bests'])
-        )
-        && data.profileId is string
+      return data.profileId is string
         && data.profileId == request.auth.uid
         && data.name is string
         && data.name.size() > 0
@@ -64,19 +60,73 @@ service cloud.firestore {
         && isIntIn(data.pants, 0, 7)
         && isIntIn(data.shoes, 0, 7)
         && isIntIn(data.discSlot, 0, 2)
-        && isIntIn(data.klirr, 0, 99999)
-        && isIntIn(data.bagSlots, 5, 16)
-        && ownedOk()
         && data.updatedAt is string
         && data.updatedAt.size() >= 20
         && data.updatedAt.size() <= 40
         && (!('bests' in data) || isValidBests());
     }
 
+    /** Client create may omit wallet (Admin ensure seeds) or set the PLAN start package only. */
+    function walletIsStartOrAbsent() {
+      let data = request.resource.data;
+      let hasKlirr = 'klirr' in data;
+      let hasOwned = 'owned' in data;
+      let hasBag = 'bagSlots' in data;
+      return (!hasKlirr && !hasOwned && !hasBag)
+        || (
+          hasKlirr && hasOwned && hasBag
+          && isIntIn(data.klirr, 60, 60)
+          && isIntIn(data.bagSlots, 5, 5)
+          && ownedOk(data.owned)
+          && data.owned.size() == 0
+        );
+    }
+
+    /** Client updates must not change wallet fields (Admin settle/ensure/buy only). */
+    function walletUnchanged() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let klirrSame = (!('klirr' in before) && !('klirr' in after))
+        || (('klirr' in before) && ('klirr' in after) && after.klirr == before.klirr);
+      let bagSame = (!('bagSlots' in before) && !('bagSlots' in after))
+        || (('bagSlots' in before) && ('bagSlots' in after) && after.bagSlots == before.bagSlots);
+      let ownedSame = (!('owned' in before) && !('owned' in after))
+        || (('owned' in before) && ('owned' in after) && after.owned == before.owned);
+      return klirrSame && bagSame && ownedSame;
+    }
+
+    function keysClothesOnly() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['profileId', 'name', 'hat', 'hair', 'shirt', 'pants', 'shoes', 'discSlot', 'updatedAt'])
+        || data.keys().hasOnly(['profileId', 'name', 'hat', 'hair', 'shirt', 'pants', 'shoes', 'discSlot', 'updatedAt', 'bests']);
+    }
+
+    function keysClothesOrWallet() {
+      let data = request.resource.data;
+      return keysClothesOnly()
+        || data.keys().hasOnly(['profileId', 'name', 'hat', 'hair', 'shirt', 'pants', 'shoes', 'discSlot', 'klirr', 'owned', 'bagSlots', 'updatedAt'])
+        || data.keys().hasOnly(['profileId', 'name', 'hat', 'hair', 'shirt', 'pants', 'shoes', 'discSlot', 'klirr', 'owned', 'bagSlots', 'updatedAt', 'bests']);
+    }
+
     match /profiles/{uid} {
       allow read: if isOwner(uid);
-      allow create, update: if isOwner(uid) && isValidProfile();
+      allow create: if isOwner(uid)
+        && keysClothesOrWallet()
+        && clothesOk()
+        && walletIsStartOrAbsent();
+      allow update: if isOwner(uid)
+        && keysClothesOrWallet()
+        && clothesOk()
+        && walletUnchanged();
       allow delete: if false;
+    }
+
+    // Fas 4 payout ledger — Admin SDK only (bypasses rules).
+    match /walletLedger/{uid} {
+      allow read, write: if false;
+      match /rounds/{roundId} {
+        allow read, write: if false;
+      }
     }
   }
 }

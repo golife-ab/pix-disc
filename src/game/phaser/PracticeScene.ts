@@ -1,12 +1,14 @@
 import Phaser from "phaser";
-import { persistProfile } from "@/cloud/firebase-client";
+import { getIdToken, persistProfile } from "@/cloud/firebase-client";
 import { promptDisplayName } from "@/cloud/name-form";
 import { getPresenceSync } from "@/cloud/presence";
 import { type PresenceSync } from "@/cloud/presence-sync";
 import { withProfileBest } from "@/cloud/profile-merge";
 import { getRoundSync } from "@/cloud/round";
+import { makeRoundId, settleServerRound } from "@/cloud/wallet-api";
 import { creditKlirr, klirrForFinishedRound } from "@/game/sim/klirr";
 import { newThrowsSince, type RoundSync } from "@/cloud/round-sync";
+import { withWallet } from "@/profile/profile";
 import {
   remotePresenceExcept,
   type PresenceFrame,
@@ -977,6 +979,7 @@ export class PracticeScene extends Phaser.Scene {
       const finishedAt = new Date().toISOString();
       this.scorecard = finishRound(this.scorecard, finishedAt);
       this.personalBest = saveBestIfBetter(window.localStorage, this.scorecard, finishedAt);
+      // Optimistic local credit; Fas 4 server settle overwrites when Admin is up.
       const earned = trackScore ? klirrForFinishedRound(this.scorecard) : 0;
       this.profile = {
         ...withProfileBest(this.profile, this.personalBest),
@@ -986,7 +989,23 @@ export class PracticeScene extends Phaser.Scene {
       persistProfile(window.localStorage, this.profile);
       this.registry.set("profile", this.profile);
       this.roundDone = true;
+      if (trackScore && earned >= 0 && this.scorecard.courseId !== "practice") {
+        void this.settleKlirrWithServer(finishedAt);
+      }
     }
+  }
+
+  private async settleKlirrWithServer(finishedAt: string) {
+    const uid = this.youUid || this.profile.profileId;
+    const roundId = makeRoundId(this.scorecard.courseId, finishedAt, uid);
+    const settled = await settleServerRound(getIdToken, this.scorecard, roundId);
+    if (!settled.ok) return;
+    this.profile = {
+      ...withWallet(this.profile, settled.wallet),
+      updatedAt: finishedAt,
+    };
+    persistProfile(window.localStorage, this.profile);
+    this.registry.set("profile", this.profile);
   }
 
   private trySwapDisc() {
