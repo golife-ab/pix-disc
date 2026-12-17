@@ -1,0 +1,664 @@
+import Phaser from "phaser";
+import { fetchBulletinBoard, publishBulletinBoard } from "@/cloud/bulletin-api";
+import { getClubPresenceSync } from "@/cloud/club-presence-client";
+import {
+  remoteClubPresenceExcept,
+  type ClubPresence,
+  type ClubPresenceFrame,
+  type ClubPresencePose,
+} from "@/cloud/club-presence";
+import type { ClubPresenceSync } from "@/cloud/club-presence-sync";
+import { getIdToken } from "@/cloud/firebase-client";
+import { getLobbyBackend } from "@/cloud/lobby";
+import {
+  CLUB_SPAWN,
+  CLUB_WORLD,
+  clubHotspots,
+  hotspotCenter,
+  nearestHotspot,
+  type ClubHotspot,
+} from "@/content/clubhouse-floor";
+import { paintText } from "@/game/phaser/font";
+import { drawButtons, hitHudButton } from "@/game/phaser/hudButtons";
+import { pointerInView } from "@/game/phaser/pointer";
+import {
+  clubhouseActionButtons,
+  drawBoardPanel,
+  drawClubhouseChrome,
+  drawHotspotHint,
+  drawPresenceTag,
+  paintClubHotspot,
+  paintClubhouseRoom,
+  type ClubhouseLaunch,
+} from "@/game/phaser/clubhouseHud";
+import { UI } from "@/game/phaser/pixelUi";
+import type { ShopLaunch } from "@/game/phaser/shopHud";
+import {
+  paintPlayer,
+  poseFromWalk,
+  tickWalkClock,
+  walkFrameAt,
+  type PlayerFrame,
+  type Pose,
+} from "@/game/phaser/sprites";
+import { SHADOW_H, SHADOW_W, paintShadow } from "@/game/phaser/worldArt";
+import {
+  entryFromProfile,
+  leaderboardRows,
+  type LeaderboardEntry,
+  type LeaderboardRow,
+} from "@/game/sim/leaderboard";
+import {
+  launchFromRoom,
+  roomAfterHostStart,
+  type LaunchConfig,
+  type LobbyRoom,
+} from "@/game/sim/lobby";
+import {
+  buildReadyGroup,
+  readyPadLabel,
+  togglePadReady,
+  type ReadyMember,
+} from "@/game/sim/ready-pad";
+import { lookFromProfile, resolveClothes } from "@/profile/clothes";
+import { type Profile } from "@/profile/profile";
+
+const WALK_PX_PER_SEC = 70;
+
+type RemoteClubVisual = {
+  uid: string;
+  canvas: HTMLCanvasElement;
+  texture: Phaser.Textures.CanvasTexture;
+  player: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image;
+  paintedKey: string;
+  presence: ClubPresence;
+};
+
+export class ClubhouseScene extends Phaser.Scene {
+  private profile!: Profile;
+  private launch!: ClubhouseLaunch;
+  private spots = clubHotspots();
+  private gfx!: Phaser.GameObjects.Graphics;
+  private hud!: Phaser.GameObjects.Graphics;
+  private player!: Phaser.GameObjects.Image;
+  private playerShadow!: Phaser.GameObjects.Image;
+  private playerCanvas!: HTMLCanvasElement;
+  private playerTexture!: Phaser.Textures.CanvasTexture;
+  private paintedKey = "";
+  private playerX: number = CLUB_SPAWN.x;
+  private playerY: number = CLUB_SPAWN.y;
+  private pose: Pose = "front";
+  private facingLeft = false;
+  private walkClock = 0;
+  private playerFrame: PlayerFrame = "idle";
+  private boardOpen = false;
+  private boardRows: LeaderboardRow[] = [];
+  private message: string | null = null;
+  private leaving = false;
+  private padReady = false;
+  private remotes: ClubPresence[] = [];
+  private presenceSync: ClubPresenceSync | null = null;
+  private presenceUnsub: (() => void) | null = null;
+  private lastPresencePublishAt = 0;
+  private remoteSeats = new Map<string, RemoteClubVisual>();
+  private keys!: {
+    up: Phaser.Input.Keyboard.Key;
+    down: Phaser.Input.Keyboard.Key;
+    left: Phaser.Input.Keyboard.Key;
+    right: Phaser.Input.Keyboard.Key;
+    space: Phaser.Input.Keyboard.Key;
+    enter: Phaser.Input.Keyboard.Key;
+    esc: Phaser.Input.Keyboard.Key;
+    k: Phaser.Input.Keyboard.Key;
+  };
+
+  constructor() {
+    super("clubhouse");
+  }
+
+  create() {
+    this.profile = this.registry.get("profile") as Profile;
+    this.launch = this.readLaunch();
+    this.boardOpen = false;
+    this.boardRows = leaderboardRows([entryFromProfile(this.profile)]);
+    this.message = null;
+    this.leaving = false;
+    this.padReady = false;
+    this.remotes = [];
+    this.playerX = CLUB_SPAWN.x;
+    this.playerY = CLUB_SPAWN.y;
+    this.ensureTextures();
+    this.gfx = this.add.graphics().setDepth(0);
+    this.hud = this.add.graphics().setScrollFactor(0).setDepth(10000);
+    this.playerCanvas = document.createElement("canvas");
+    this.playerCanvas.width = 16;
+    this.playerCanvas.height = 16;
+    if (this.textures.exists("club-player")) this.textures.remove("club-player");
+    const added = this.textures.addCanvas("club-player", this.playerCanvas);
+    if (!added) throw new Error("Klubbhusspelaren fick ingen textur.");
+    this.playerTexture = added;
+    this.playerShadow = this.add.image(this.playerX, this.playerY, "club-shadow").setOrigin(0.5, 0.5);
+    this.player = this.add.image(this.playerX, this.playerY, "club-player").setOrigin(0.5, 1);
+    this.paintLocalPlayer();
+    const keyboard = this.input.keyboard;
+    if (!keyboard) throw new Error("Tangentbordet saknas.");
+    this.keys = keyboard.addKeys({
+      up: Phaser.Input.Keyboard.KeyCodes.UP,
+      down: Phaser.Input.Keyboard.KeyCodes.DOWN,
+      left: Phaser.Input.Keyboard.KeyCodes.LEFT,
+      right: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+      space: Phaser.Input.Keyboard.KeyCodes.SPACE,
+      enter: Phaser.Input.Keyboard.KeyCodes.ENTER,
+      esc: Phaser.Input.Keyboard.KeyCodes.ESC,
+      k: Phaser.Input.Keyboard.KeyCodes.K,
+    }) as ClubhouseScene["keys"];
+    keyboard.addCapture(["UP", "DOWN", "LEFT", "RIGHT", "SPACE", "ENTER", "ESC", "K"]);
+    this.input.on("pointerdown", this.onPointer, this);
+    this.cameras.main.setBounds(0, 0, CLUB_WORLD.w, CLUB_WORLD.h);
+    this.cameras.main.setRoundPixels(true);
+    this.cameras.main.centerOn(CLUB_WORLD.w / 2, CLUB_WORLD.h / 2);
+
+    if (this.launch.roomCode) {
+      this.presenceSync = getClubPresenceSync(this.launch.roomCode);
+      this.presenceUnsub =
+        this.presenceSync?.watchPresence((seats) => this.onRemotePresence(seats)) ?? null;
+      this.publishLocalPresence(true);
+    }
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
+    this.events.on(Phaser.Scenes.Events.WAKE, () => {
+      this.profile = this.registry.get("profile") as Profile;
+      this.launch = this.readLaunch();
+      this.leaving = false;
+      this.paintLocalPlayer();
+      void this.refreshBoard();
+    });
+    this.drawWorld();
+    this.drawHud();
+    void this.refreshBoard();
+    void this.publishBoard();
+  }
+
+  private readLaunch(): ClubhouseLaunch {
+    const raw = this.registry.get("clubhouseLaunch") as ClubhouseLaunch | undefined;
+    return {
+      roomCode: raw?.roomCode ?? null,
+      returnTo: raw?.returnTo === "practice" ? "practice" : "lobby",
+      courseId: raw?.courseId === "jarva-front9" ? "jarva-front9" : "practice",
+      host: raw?.host === true,
+      seatUids: Array.isArray(raw?.seatUids) ? raw.seatUids.map(String) : [],
+    };
+  }
+
+  private teardown() {
+    this.input.off("pointerdown", this.onPointer, this);
+    this.presenceUnsub?.();
+    this.presenceUnsub = null;
+    const uid = this.profile?.profileId;
+    if (this.presenceSync && uid) {
+      void this.presenceSync.clearPresence(uid).catch(() => undefined);
+    }
+    this.presenceSync = null;
+    this.clearRemoteSeats();
+  }
+
+  update(_time: number, delta: number) {
+    if (this.leaving || !this.sys.isActive()) return;
+    if (!this.boardOpen) this.walk(delta / 1000);
+    this.handleKeys();
+    if (this.leaving || !this.sys.isActive() || !this.player) return;
+    this.syncPlayerSprite();
+    this.publishLocalPresence(false, this.time.now);
+    this.drawWorld();
+    this.drawHud();
+  }
+
+  private handleKeys() {
+    if (Phaser.Input.Keyboard.JustDown(this.keys.k)) {
+      this.leaveClubhouse();
+      return;
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) {
+      if (this.boardOpen) this.closeBoard();
+      else this.leaveClubhouse();
+      return;
+    }
+    if (
+      Phaser.Input.Keyboard.JustDown(this.keys.space) ||
+      Phaser.Input.Keyboard.JustDown(this.keys.enter)
+    ) {
+      this.onSpace();
+    }
+  }
+
+  private walk(dt: number) {
+    let mx = 0;
+    let my = 0;
+    if (this.keys.left.isDown) mx -= 1;
+    if (this.keys.right.isDown) mx += 1;
+    if (this.keys.up.isDown) my -= 1;
+    if (this.keys.down.isDown) my += 1;
+    const moving = mx !== 0 || my !== 0;
+    this.walkClock = tickWalkClock(this.walkClock, dt, moving);
+    if (!moving) {
+      this.playerFrame = "idle";
+      return;
+    }
+    if (mx !== 0 && my !== 0) {
+      mx *= 0.7071;
+      my *= 0.7071;
+    }
+    this.playerX = Phaser.Math.Clamp(this.playerX + mx * WALK_PX_PER_SEC * dt, 16, CLUB_WORLD.w - 16);
+    this.playerY = Phaser.Math.Clamp(this.playerY + my * WALK_PX_PER_SEC * dt, 96, CLUB_WORLD.h - 16);
+    const facing = poseFromWalk(mx, my);
+    if (facing) {
+      this.pose = facing.pose;
+      this.facingLeft = facing.facingLeft;
+    }
+    this.playerFrame = walkFrameAt(this.walkClock);
+  }
+
+  private atHotspot(): ClubHotspot | null {
+    return nearestHotspot(this.playerX, this.playerY, this.spots);
+  }
+
+  private readyMembers(): ReadyMember[] {
+    const self: ReadyMember = {
+      uid: this.profile.profileId,
+      name: this.profile.name,
+      ready: this.padReady,
+    };
+    const remotes = this.remotes.map((seat) => ({
+      uid: seat.uid,
+      name: seat.name,
+      ready: seat.ready,
+    }));
+    return [self, ...remotes];
+  }
+
+  private readyGroup() {
+    // Stable RNG for HUD — shuffle only when starting a round.
+    return buildReadyGroup(this.readyMembers(), this.launch.courseId, () => 0.5);
+  }
+
+  private canStartFromPad(): boolean {
+    const group = this.readyGroup();
+    if (!group.allReady) return false;
+    if (!this.launch.roomCode) return this.padReady;
+    return this.launch.host && this.padReady;
+  }
+
+  private onSpace() {
+    if (this.leaving) return;
+    if (this.boardOpen) {
+      this.closeBoard();
+      return;
+    }
+    const spot = this.atHotspot();
+    if (!spot) return;
+    switch (spot.id) {
+      case "board":
+        this.boardOpen = true;
+        this.message = null;
+        void this.refreshBoard();
+        return;
+      case "shopDoor":
+        this.openShop();
+        return;
+      case "ready":
+        this.onReadyPad();
+        return;
+      default: {
+        const _exhaustive: never = spot.id;
+        return _exhaustive;
+      }
+    }
+  }
+
+  private onReadyPad() {
+    if (this.canStartFromPad()) {
+      const group = buildReadyGroup(this.readyMembers(), this.launch.courseId, Math.random);
+      void this.startFromReadyPad(group.playerIds, group.names, group.firstTeeOrder);
+      return;
+    }
+    this.padReady = togglePadReady(this.padReady);
+    this.message = this.padReady ? "DU ÄR REDO" : "EJ REDO";
+    this.publishLocalPresence(true);
+  }
+
+  private async startFromReadyPad(
+    playerIds: string[],
+    names: string[],
+    firstTeeOrder: string[],
+  ) {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.closeBoard();
+
+    const orderedIds = firstTeeOrder.length === playerIds.length ? firstTeeOrder : playerIds;
+    const nameById = new Map(playerIds.map((uid, i) => [uid, names[i] ?? "SPELARE"]));
+    const orderedNames = orderedIds.map((uid) => nameById.get(uid) ?? "SPELARE");
+
+    let launch: LaunchConfig = {
+      courseId: this.launch.courseId,
+      guest: orderedIds.length > 1,
+      roomCode: this.launch.roomCode,
+      online: Boolean(this.launch.roomCode),
+      seats: orderedIds.map((uid, i) => ({ uid, name: orderedNames[i] ?? "SPELARE" })),
+      youUid: this.launch.roomCode ? this.profile.profileId : undefined,
+    };
+
+    if (this.launch.roomCode && this.launch.host) {
+      try {
+        const backend = getLobbyBackend();
+        // Mark playing so joiners follow via lobby watch.
+        const stubRoom: LobbyRoom = {
+          code: this.launch.roomCode,
+          network: "rtdb",
+          host: true,
+          hostUid: this.profile.profileId,
+          courseId: this.launch.courseId,
+          guest: orderedIds.length > 1,
+          visibility: "friends",
+          status: "lobby",
+          seats: orderedIds.map((uid, i) => ({
+            uid,
+            name: orderedNames[i] ?? "SPELARE",
+            ready: true,
+            you: uid === this.profile.profileId,
+            empty: false,
+          })),
+        };
+        const playing = roomAfterHostStart(stubRoom);
+        const patched = await backend.patch(playing);
+        launch = {
+          ...launchFromRoom(patched, this.profile.profileId),
+          seats: orderedIds.map((uid, i) => ({ uid, name: orderedNames[i] ?? "SPELARE" })),
+          guest: orderedIds.length > 1,
+        };
+      } catch {
+        // Offline / soft fail — still launch with local roster.
+      }
+    }
+
+    this.registry.set("launch", launch);
+    this.registry.set("courseId", launch.courseId);
+    this.scene.stop("lobby");
+    this.scene.start("practice");
+  }
+
+  private closeBoard() {
+    this.boardOpen = false;
+  }
+
+  private async refreshBoard() {
+    const local = entryFromProfile(this.profile);
+    const remote = await fetchBulletinBoard();
+    if (this.leaving) return;
+    if (!remote.ok || remote.stub || remote.rows.length === 0) {
+      this.boardRows = leaderboardRows([local]);
+      return;
+    }
+    const hasLocal = remote.rows.some((row) => row.name === local.name);
+    if (hasLocal) {
+      this.boardRows = remote.rows;
+      return;
+    }
+    const remoteEntries: LeaderboardEntry[] = remote.rows.map((row, i) => ({
+      uid: `r${i}`,
+      name: row.name,
+      rating:
+        row.ratingLabel === "ORANKAD"
+          ? { status: "unranked" }
+          : { status: "rated", rating: Number.parseInt(row.ratingLabel, 10) || 900 },
+      bests: {},
+    }));
+    this.boardRows = leaderboardRows([local, ...remoteEntries], 8);
+  }
+
+  private async publishBoard() {
+    await publishBulletinBoard(getIdToken, {
+      name: this.profile.name,
+      bests: this.profile.bests,
+      roundRatings: [],
+    });
+  }
+
+  private openShop() {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.closeBoard();
+    const launch: ShopLaunch = {
+      roomCode: this.launch.roomCode,
+      returnTo: "clubhouse",
+    };
+    this.registry.set("shopLaunch", launch);
+    if (this.scene.isActive("shop") || this.scene.isSleeping("shop")) {
+      this.scene.stop("shop");
+    }
+    this.scene.sleep();
+    this.scene.launch("shop");
+  }
+
+  private leaveClubhouse() {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.closeBoard();
+    const target = this.launch.returnTo === "practice" ? "practice" : "lobby";
+    this.scene.wake(target);
+    this.scene.stop();
+  }
+
+  private onPointer(pointer: Phaser.Input.Pointer) {
+    const at = pointerInView(this.game.canvas, pointer.event);
+    if (!at) return;
+    const id = hitHudButton(this.buttons(), at.x, at.y);
+    if (!id) return;
+    switch (id) {
+      case "club:space":
+        this.onSpace();
+        return;
+      case "club:leave":
+        this.leaveClubhouse();
+        return;
+      case "club:esc":
+        if (this.boardOpen) this.closeBoard();
+        else this.leaveClubhouse();
+        return;
+      default:
+        return;
+    }
+  }
+
+  private buttons() {
+    const spot = this.atHotspot();
+    const group = this.readyGroup();
+    const atReady = spot?.id === "ready";
+    const label =
+      atReady
+        ? this.canStartFromPad()
+          ? "STARTA"
+          : readyPadLabel(group, this.padReady)
+        : (spot?.label ?? null);
+    return clubhouseActionButtons({
+      atHotspot: Boolean(spot),
+      boardOpen: this.boardOpen,
+      hotspotLabel: label,
+      canStart: atReady && this.canStartFromPad(),
+    });
+  }
+
+  private drawWorld() {
+    this.gfx.clear();
+    paintClubhouseRoom(this.gfx, CLUB_WORLD.w, CLUB_WORLD.h);
+    for (const spot of this.spots) paintClubHotspot(this.gfx, spot);
+  }
+
+  private drawHud() {
+    this.hud.clear();
+    drawClubhouseChrome(this.hud, this.message, Boolean(this.presenceSync));
+    const spot = this.atHotspot();
+    if (spot && !this.boardOpen) {
+      const c = hotspotCenter(spot);
+      const group = this.readyGroup();
+      const label =
+        spot.id === "ready"
+          ? this.canStartFromPad()
+            ? "STARTA"
+            : readyPadLabel(group, this.padReady)
+          : spot.label;
+      drawHotspotHint(this.hud, label, c.x, spot.y - 4);
+    }
+    if (this.boardOpen) drawBoardPanel(this.hud, this.boardRows);
+    drawPresenceTag(
+      this.hud,
+      this.profile.name,
+      this.profile.bagSlots,
+      this.playerX,
+      this.playerY - 16,
+      this.padReady,
+    );
+    for (const visual of this.remoteSeats.values()) {
+      const p = visual.presence;
+      drawPresenceTag(this.hud, p.name, p.bagSlots, p.x, p.y - 16, p.ready);
+    }
+    drawButtons(this.hud, this.buttons());
+    if (!this.boardOpen) {
+      paintText(this.hud, this.profile.name || "SPELARE", 16, 40, UI.cream, 1);
+    }
+  }
+
+  private syncPlayerSprite() {
+    if (!this.player || !this.playerShadow) return;
+    this.paintLocalPlayer();
+    this.player.setPosition(this.playerX, this.playerY).setDepth(this.playerY);
+    this.playerShadow.setPosition(this.playerX, this.playerY - 1).setDepth(this.playerY - 1);
+  }
+
+  private paintLocalPlayer() {
+    const flip = this.facingLeft && this.pose === "side";
+    const look = lookFromProfile(this.profile);
+    const key = `${this.pose}:${flip ? "L" : "R"}:${this.playerFrame}:${look.hat}:${look.hair}:${look.shirt}:${look.pants}:${look.shoes}`;
+    if (key === this.paintedKey) return;
+    this.paintedKey = key;
+    const ctx = this.playerCanvas.getContext("2d");
+    if (!ctx) return;
+    paintPlayer(ctx, this.pose, resolveClothes(look), this.playerFrame);
+    this.playerTexture.refresh();
+    this.player?.setFlipX(flip);
+  }
+
+  private ensureTextures() {
+    if (!this.textures.exists("club-shadow")) {
+      const canvas = document.createElement("canvas");
+      canvas.width = SHADOW_W;
+      canvas.height = SHADOW_H;
+      const ctx = canvas.getContext("2d");
+      if (ctx) paintShadow(ctx);
+      this.textures.addCanvas("club-shadow", canvas);
+    }
+  }
+
+  private localPresenceDraft() {
+    return {
+      uid: this.profile.profileId,
+      name: this.profile.name,
+      x: this.playerX,
+      y: this.playerY,
+      pose: this.pose as ClubPresencePose,
+      facingLeft: this.facingLeft,
+      frame: (this.playerFrame === "stepA" || this.playerFrame === "stepB"
+        ? this.playerFrame
+        : "idle") as ClubPresenceFrame,
+      clothes: lookFromProfile(this.profile),
+      bagSlots: this.profile.bagSlots,
+      ready: this.padReady,
+    };
+  }
+
+  private publishLocalPresence(force: boolean, time = 0) {
+    if (!this.presenceSync) return;
+    if (!force && time - this.lastPresencePublishAt < 80) return;
+    this.lastPresencePublishAt = time || this.time.now;
+    void this.presenceSync.publishPresence(this.localPresenceDraft()).catch(() => undefined);
+  }
+
+  private onRemotePresence(seats: ClubPresence[]) {
+    this.remotes = remoteClubPresenceExcept(seats, this.profile.profileId);
+    const keep = new Set(this.remotes.map((seat) => seat.uid));
+    for (const uid of [...this.remoteSeats.keys()]) {
+      if (!keep.has(uid)) this.destroyRemoteSeat(uid);
+    }
+    for (const presence of this.remotes) {
+      const existing = this.remoteSeats.get(presence.uid);
+      if (existing) {
+        existing.presence = presence;
+        this.paintRemoteSeat(existing);
+      } else {
+        this.remoteSeats.set(presence.uid, this.createRemoteSeat(presence));
+      }
+    }
+    this.placeRemoteSeats();
+  }
+
+  private createRemoteSeat(presence: ClubPresence): RemoteClubVisual {
+    const key = `club-remote-${presence.uid}`;
+    const canvas = document.createElement("canvas");
+    canvas.width = 16;
+    canvas.height = 16;
+    if (this.textures.exists(key)) this.textures.remove(key);
+    const texture = this.textures.addCanvas(key, canvas);
+    if (!texture) throw new Error("Fjärrspelare fick ingen textur.");
+    const visual: RemoteClubVisual = {
+      uid: presence.uid,
+      canvas,
+      texture,
+      player: this.add.image(0, 0, key).setOrigin(0.5, 1),
+      shadow: this.add.image(0, 0, "club-shadow").setOrigin(0.5, 0.5),
+      paintedKey: "",
+      presence,
+    };
+    this.paintRemoteSeat(visual);
+    return visual;
+  }
+
+  private paintRemoteSeat(visual: RemoteClubVisual) {
+    const { presence } = visual;
+    const flip = presence.facingLeft && presence.pose === "side";
+    const c = presence.clothes;
+    const key = `${presence.pose}:${flip ? "L" : "R"}:${presence.frame}:${c.hat}:${c.hair}:${c.shirt}:${c.pants}:${c.shoes}`;
+    if (key === visual.paintedKey) return;
+    visual.paintedKey = key;
+    const ctx = visual.canvas.getContext("2d");
+    if (!ctx) return;
+    paintPlayer(ctx, presence.pose, resolveClothes(c), presence.frame as PlayerFrame);
+    visual.texture.refresh();
+    visual.player.setFlipX(flip);
+  }
+
+  private placeRemoteSeats() {
+    for (const visual of this.remoteSeats.values()) {
+      const { presence } = visual;
+      visual.player.setPosition(presence.x, presence.y).setDepth(presence.y).setVisible(true);
+      visual.shadow
+        .setPosition(presence.x, presence.y - 1)
+        .setDepth(presence.y - 1)
+        .setVisible(true);
+    }
+  }
+
+  private destroyRemoteSeat(uid: string) {
+    const visual = this.remoteSeats.get(uid);
+    if (!visual) return;
+    visual.player.destroy();
+    visual.shadow.destroy();
+    const key = `club-remote-${uid}`;
+    if (this.textures.exists(key)) this.textures.remove(key);
+    this.remoteSeats.delete(uid);
+  }
+
+  private clearRemoteSeats() {
+    for (const uid of [...this.remoteSeats.keys()]) this.destroyRemoteSeat(uid);
+  }
+}

@@ -60,15 +60,15 @@ export function lobbyRoomNameButton(playerName: string): HudButton {
   };
 }
 
-/** Bottom-right butik — below seats, not on top of DU/LEDIG. */
+/** Bottom-right klubbhus — below seats, not on top of DU/LEDIG. */
 export function lobbyRoomShopButton(): HudButton {
   return {
-    id: "shop",
+    id: "clubhouse",
     x: 280,
     y: 210,
     w: 120,
     h: 18,
-    label: "BUTIK",
+    label: "KLUBB",
     shortcut: "K",
     enabled: true,
   };
