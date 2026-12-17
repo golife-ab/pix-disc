@@ -3,6 +3,7 @@ import {
   paintPlayer,
   playerRows,
   poseFromAim,
+  poseFromWalk,
   tickWalkClock,
   walkFrameAt,
   WALK_FRAME_SEC,
@@ -186,7 +187,24 @@ describe("gångklocka", () => {
   });
 });
 
-describe("sikte mot pose", () => {
+describe("gångvändning", () => {
+  test("pilar styr pose, stillastående ger null", () => {
+    expect(poseFromWalk(0, 0)).toBeNull();
+    expect(poseFromWalk(1, 0)).toEqual({ pose: "side", facingLeft: false });
+    expect(poseFromWalk(-1, 0)).toEqual({ pose: "side", facingLeft: true });
+    expect(poseFromWalk(0, 1)).toEqual({ pose: "front", facingLeft: false });
+    expect(poseFromWalk(0, -1)).toEqual({ pose: "back", facingLeft: false });
+  });
+
+  test("gångriktning är inte kastvinkel", () => {
+    expect(poseFromWalk(1, 1)).toEqual({ pose: "front", facingLeft: false });
+    expect(poseFromWalk(-1, -1)).toEqual({ pose: "back", facingLeft: false });
+    expect(poseFromWalk(-1, 0)).toEqual({ pose: "side", facingLeft: true });
+    expect(poseFromAim(0)).toEqual({ pose: "side", facingLeft: false });
+  });
+});
+
+describe("kastvändning", () => {
   test("0 höger, 90 fram, 180 vänster, 270 bak", () => {
     expect(poseFromAim(0)).toEqual({ pose: "side", facingLeft: false });
     expect(poseFromAim(90)).toEqual({ pose: "front", facingLeft: false });

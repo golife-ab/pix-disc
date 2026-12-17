@@ -354,6 +354,13 @@ export function tickWalkClock(clock: number, dt: number, moving: boolean): numbe
   return clock + dt;
 }
 
+/** Walk facing from movement only. Aim is a separate throw-mode heading. */
+export function poseFromWalk(mx: number, my: number): { pose: Pose; facingLeft: boolean } | null {
+  if (mx === 0 && my === 0) return null;
+  if (Math.abs(mx) > Math.abs(my)) return { pose: "side", facingLeft: mx < 0 };
+  return { pose: my < 0 ? "back" : "front", facingLeft: false };
+}
+
 export function poseFromAim(aimDegrees: number): { pose: Pose; facingLeft: boolean } {
   const deg = ((Math.round(aimDegrees) % 360) + 360) % 360;
   if (deg < 45 || deg >= 315) return { pose: "side", facingLeft: false };

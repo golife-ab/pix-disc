@@ -69,6 +69,7 @@ import {
   paintShadow,
   paintTree,
   poseFromAim,
+  poseFromWalk,
   tickWalkClock,
   walkFrameAt,
   type PlayerFrame,
@@ -112,6 +113,8 @@ export class PracticeScene extends Phaser.Scene {
   private flightStartedAt = 0;
   private pose: Pose = "front";
   private facingLeft = false;
+  private walkPose: Pose = "front";
+  private walkFacingLeft = false;
   private playerFrame: PlayerFrame = "idle";
   private walkClock = 0;
   private paintedKey = "";
@@ -343,11 +346,7 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "power") this.sweepPower(time);
     if (this.mode === "fly") this.advanceFlight(time);
     if (this.mode === "clothes") this.recolor();
-    if (this.mode === "aim" || this.mode === "power" || this.mode === "fly") {
-      const facing = poseFromAim(this.aim);
-      this.pose = facing.pose;
-      this.facingLeft = facing.facingLeft;
-    }
+    this.applyFacing();
     this.syncPlayerSprite();
 
     this.placePlayer();
@@ -449,6 +448,29 @@ export class PracticeScene extends Phaser.Scene {
     }
   }
 
+  private applyFacing() {
+    switch (this.mode) {
+      case "aim":
+      case "power":
+      case "fly": {
+        const facing = poseFromAim(this.aim);
+        this.pose = facing.pose;
+        this.facingLeft = facing.facingLeft;
+        return;
+      }
+      case "walk":
+      case "clothes":
+      case "bag":
+        this.pose = this.walkPose;
+        this.facingLeft = this.walkFacingLeft;
+        return;
+      default: {
+        const _exhaustive: never = this.mode;
+        throw new Error(`Okänt läge: ${_exhaustive}`);
+      }
+    }
+  }
+
   private syncPlayerSprite() {
     const frame = this.resolvePlayerFrame();
     const flip = this.facingLeft && this.pose === "side";
@@ -475,6 +497,11 @@ export class PracticeScene extends Phaser.Scene {
     if (this.keys.up.isDown) my -= 1;
     if (this.keys.down.isDown) my += 1;
     const moving = mx !== 0 || my !== 0;
+    const facing = poseFromWalk(mx, my);
+    if (facing) {
+      this.walkPose = facing.pose;
+      this.walkFacingLeft = facing.facingLeft;
+    }
     this.walkClock = tickWalkClock(this.walkClock, dt, moving);
     if (!moving) return;
     if (mx !== 0 && my !== 0) {
@@ -485,13 +512,6 @@ export class PracticeScene extends Phaser.Scene {
     const margin = this.pxToCm(8);
     this.playerX = Phaser.Math.Clamp(this.playerX + mx * step, margin, this.pxToCm(this.worldW) - margin);
     this.playerY = Phaser.Math.Clamp(this.playerY + my * step, margin, this.pxToCm(this.worldH) - margin);
-    if (Math.abs(mx) > Math.abs(my)) {
-      this.pose = "side";
-      this.facingLeft = mx < 0;
-    } else {
-      this.pose = my < 0 ? "back" : "front";
-      this.facingLeft = false;
-    }
   }
 
   private steer(dt: number) {
