@@ -47,7 +47,7 @@ import {
   switchHydrateProfile,
   type ProfileRemote,
 } from "@/cloud/profile-remote";
-import { profileRecord, writeBestsToStore } from "@/cloud/profile-sync";
+import { profileClothesRecord, writeBestsToStore } from "@/cloud/profile-sync";
 import { ensureServerWallet } from "@/cloud/wallet-api";
 import {
   readStoredProfile,
@@ -102,7 +102,10 @@ function firestoreRemote(firestore: Firestore): ProfileRemote {
       return snap.exists() ? snap.data() : null;
     },
     async set(uid, value) {
-      await setDoc(doc(firestore, PROFILE_COLLECTION, uid), profileRecord(value, uid));
+      // Fas 4: merge clothes only — wallet is Admin-owned and must stay intact.
+      await setDoc(doc(firestore, PROFILE_COLLECTION, uid), profileClothesRecord(value, uid), {
+        merge: true,
+      });
     },
   };
 }

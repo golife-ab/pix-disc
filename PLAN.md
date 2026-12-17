@@ -263,7 +263,8 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 - [x] Startpaket på servern (`POST /api/wallet/ensure` + Admin; mjuk 503 utan secrets).
 - [x] Route Handler räknar om slagloggen mot banans par och betalar Klirr (`POST /api/wallet/settle`, ledger per `roundId`).
 - [x] Praxis utan nät ger noll (övning / `practice` avvisas; klientstubben betalar 0).
-- [ ] Klient får inte längre skriva `klirr`/`owned`/`bagSlots` (Firestore-regler + Admin-köp) — senare batch på samma PR.
+- [x] Klient får inte längre skriva `klirr`/`owned`/`bagSlots` (Firestore-regler + clothes-only merge). Deploy `firestore.rules` required for prod.
+- [ ] Butiksköp via Admin (Fas 5) — lokal butik fungerar; molnsaldo uppdateras inte av köp förrän Admin-buy finns.
 - [ ] Butikslager via Admin hör till fas 5.
 
 ### Fas 5 — Butik

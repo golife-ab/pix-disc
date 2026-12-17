@@ -1,6 +1,7 @@
 import { mergeProfiles } from "@/cloud/profile-merge";
 import {
   absorbBests,
+  bindProfileId,
   parseRemoteProfile,
   profileRecord,
   readBestsFromStore,
@@ -77,7 +78,8 @@ export async function pushProfileRemote(
   profile: Profile,
 ): Promise<void> {
   if (!remote || !uid) return;
-  await remote.set(uid, profileRecord(profile, uid));
+  // Remote.set writes clothes-only (merge). Bind uid; wallet fields are ignored by the client writer.
+  await remote.set(uid, bindProfileId(profile, uid));
 }
 
 export async function switchHydrateProfile(input: {
@@ -97,6 +99,7 @@ export async function switchHydrateProfile(input: {
     mergeProfiles(input.source, dest, input.toUid),
     readBestsFromStore(input.store),
   );
+  // Wallet is Admin-owned — do not bump updatedAt / clothes write for wallet-only drift.
   const changed =
     !dest ||
     dest.shirt !== merged.shirt ||
@@ -106,9 +109,6 @@ export async function switchHydrateProfile(input: {
     dest.shoes !== merged.shoes ||
     dest.discSlot !== merged.discSlot ||
     dest.name !== merged.name ||
-    dest.klirr !== merged.klirr ||
-    dest.bagSlots !== merged.bagSlots ||
-    JSON.stringify(dest.owned) !== JSON.stringify(merged.owned) ||
     JSON.stringify(dest.bests ?? {}) !== JSON.stringify(merged.bests ?? {});
   const profile = {
     ...merged,
