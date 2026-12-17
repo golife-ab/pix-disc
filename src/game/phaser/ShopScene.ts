@@ -79,6 +79,8 @@ export class ShopScene extends Phaser.Scene {
   private shop: ShopState = closedShop();
   private inspectId: ShopItemId | null = null;
   private message: string | null = null;
+  /** Set before stop/wake so mid-update does not touch destroyed sprites. */
+  private leaving = false;
   private presenceSync: ShopPresenceSync | null = null;
   private presenceUnsub: (() => void) | null = null;
   private lastPresencePublishAt = 0;
@@ -107,6 +109,7 @@ export class ShopScene extends Phaser.Scene {
     this.shop = closedShop();
     this.inspectId = null;
     this.message = null;
+    this.leaving = false;
     this.playerX = SHOP_SPAWN.x;
     this.playerY = SHOP_SPAWN.y;
     this.ensureTextures();
@@ -119,9 +122,9 @@ export class ShopScene extends Phaser.Scene {
     const added = this.textures.addCanvas("shop-player", this.playerCanvas);
     if (!added) throw new Error("Butiksspelaren fick ingen textur.");
     this.playerTexture = added;
-    this.paintLocalPlayer();
     this.playerShadow = this.add.image(this.playerX, this.playerY, "shop-shadow").setOrigin(0.5, 0.5);
     this.player = this.add.image(this.playerX, this.playerY, "shop-player").setOrigin(0.5, 1);
+    this.paintLocalPlayer();
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error("Tangentbordet saknas.");
     this.keys = keyboard.addKeys({
@@ -164,8 +167,11 @@ export class ShopScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
+    if (this.leaving || !this.sys.isActive()) return;
     if (!this.inspectId) this.walk(delta / 1000);
     this.handleKeys();
+    // leaveShop stops this scene mid-frame — sprites are gone after that.
+    if (this.leaving || !this.sys.isActive() || !this.player) return;
     this.syncPlayerSprite();
     this.publishLocalPresence(false, this.time.now);
     this.drawWorld();
@@ -251,11 +257,14 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private leaveShop() {
+    if (this.leaving) return;
+    this.leaving = true;
     this.closeInspect();
     const target = this.launch.returnTo === "practice" ? "practice" : "lobby";
-    // Stop shop (teardown presence); wake the slept caller so lobby room / hole state survive.
-    this.scene.stop();
+    // Wake the slept caller first, then stop. Stopping mid-update used to throw
+    // on setFlipX and leave practice/lobby asleep (soft-lock).
     this.scene.wake(target);
+    this.scene.stop();
   }
 
   private onPointer(pointer: Phaser.Input.Pointer) {
@@ -311,10 +320,11 @@ export class ShopScene extends Phaser.Scene {
     if (!ctx) return;
     paintPlayer(ctx, this.pose, resolveClothes(look), this.playerFrame);
     this.playerTexture.refresh();
-    this.player.setFlipX(flip);
+    this.player?.setFlipX(flip);
   }
 
   private syncPlayerSprite() {
+    if (!this.player || !this.playerShadow) return;
     this.paintLocalPlayer();
     this.player.setPosition(this.playerX, this.playerY).setDepth(this.playerY);
     this.playerShadow.setPosition(this.playerX, this.playerY - 1).setDepth(this.playerY - 1);
