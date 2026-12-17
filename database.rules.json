@@ -29,6 +29,9 @@
             "$id": {
               ".write": "auth != null && data.parent().parent().child('seats').hasChild(auth.uid) && !data.exists() && newData.child('uid').val() === auth.uid"
             }
+          },
+          "round": {
+            ".write": "auth != null && data.parent().child('seats').hasChild(auth.uid) && newData.hasChild('holeIndex') && newData.hasChild('updatedBy') && newData.child('updatedBy').val() === auth.uid && newData.child('holeIndex').isNumber() && (!data.exists() || newData.child('holeIndex').val() >= data.child('holeIndex').val())"
           }
         }
       }

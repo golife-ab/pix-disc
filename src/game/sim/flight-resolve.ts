@@ -4,6 +4,7 @@ import {
   recordPlayerPenalty,
   resolvePlayerThrow,
   type GroupHoleState,
+  type LieResolveOptions,
 } from "@/game/sim/group";
 import type { Point } from "@/game/sim/throwgate";
 import { clampToWalkBounds, type WalkBounds } from "@/game/sim/walkbounds";
@@ -18,12 +19,17 @@ export type FlightRest = {
   waterFlash: boolean;
 };
 
+export type FlightRestOptions = LieResolveOptions & {
+  walkBounds?: WalkBounds;
+};
+
 /**
  * Apply a finished flight to group state. Lie / away order update here (on stop),
  * not while the disc is in the air.
  *
  * When `walkBounds` is set, landing and OB marks snap inside the walkable field
  * so the player can always reach the lie (hard throws otherwise soft-lock).
+ * Online: pass `lieEstablishedAt` (throw `at`) so away order matches across clients.
  */
 export function resolveFlightRest(
   group: GroupHoleState,
@@ -31,8 +37,12 @@ export function resolveFlightRest(
   flight: Flight,
   previousLie: Point,
   basketCm: Point,
-  walkBounds?: WalkBounds,
+  options?: FlightRestOptions,
 ): FlightRest {
+  const walkBounds = options?.walkBounds;
+  const lieOpts: LieResolveOptions | undefined = options?.lieEstablishedAt
+    ? { lieEstablishedAt: options.lieEstablishedAt }
+    : undefined;
   const lie = (point: Point): Point =>
     walkBounds ? clampToWalkBounds(point, walkBounds) : { ...point };
 
@@ -51,7 +61,7 @@ export function resolveFlightRest(
       const discCm = lie(flight.landing);
       const obMark = flight.obCrossing ? lie(flight.obCrossing) : null;
       return {
-        group: resolvePlayerThrow(penalized, playerId, discCm),
+        group: resolvePlayerThrow(penalized, playerId, discCm, lieOpts),
         discCm,
         obMark,
         obRetrieved: false,
@@ -63,7 +73,7 @@ export function resolveFlightRest(
       const penalized = recordPlayerPenalty(group, playerId, { sameLie: true });
       const discCm = lie(previousLie);
       return {
-        group: resolvePlayerThrow(penalized, playerId, discCm),
+        group: resolvePlayerThrow(penalized, playerId, discCm, lieOpts),
         discCm,
         obMark: null,
         obRetrieved: true,
@@ -75,7 +85,7 @@ export function resolveFlightRest(
     case "ground": {
       const discCm = lie(flight.landing);
       return {
-        group: resolvePlayerThrow(group, playerId, discCm),
+        group: resolvePlayerThrow(group, playerId, discCm, lieOpts),
         discCm,
         obMark: null,
         obRetrieved: true,

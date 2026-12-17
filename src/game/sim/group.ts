@@ -255,13 +255,27 @@ export function startPlayerThrow(state: GroupHoleState, playerId: string): Group
   return recordPlayerThrow(state, playerId);
 }
 
+/** Shared online stamp so every client ranks equal-distance away the same way. */
+export type LieResolveOptions = {
+  lieEstablishedAt?: string;
+};
+
+function lieSeqFromOptions(state: GroupHoleState, options?: LieResolveOptions): number {
+  if (options?.lieEstablishedAt) {
+    const parsed = Date.parse(options.lieEstablishedAt);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return state.lieClock + 1;
+}
+
 /** Disc came to rest: establishes the lie used for away order. */
 export function resolvePlayerThrow(
   state: GroupHoleState,
   playerId: string,
   lie: Point,
+  options?: LieResolveOptions,
 ): GroupHoleState {
-  return updateLie(state, playerId, lie);
+  return updateLie(state, playerId, lie, options);
 }
 
 /** OB or water: one extra penalty stroke for that player. */
@@ -310,6 +324,7 @@ export function updateLie(
   state: GroupHoleState,
   playerId: string,
   lie: Point,
+  options?: LieResolveOptions,
 ): GroupHoleState {
   const player = state.players.find((entry) => entry.id === playerId);
   if (!player || player.complete) return state;
@@ -320,13 +335,15 @@ export function updateLie(
       inFlight: false,
     }));
   }
-  const lieClock = state.lieClock + 1;
+  const lieEstablishedSeq = lieSeqFromOptions(state, options);
   const next = mapPlayer(state, playerId, (entry) => ({
     ...entry,
     lie: { ...lie },
     inFlight: false,
     teed: true,
-    lieEstablishedSeq: lieClock,
+    lieEstablishedSeq,
   }));
-  return next === state ? state : { ...next, lieClock };
+  return next === state
+    ? state
+    : { ...next, lieClock: Math.max(state.lieClock, lieEstablishedSeq) };
 }
