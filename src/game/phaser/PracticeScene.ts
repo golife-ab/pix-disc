@@ -1,8 +1,15 @@
 import Phaser from "phaser";
 import { persistProfile } from "@/cloud/firebase-client";
+import { getPresenceSync } from "@/cloud/presence";
+import { type PresenceSync } from "@/cloud/presence-sync";
 import { withProfileBest } from "@/cloud/profile-merge";
 import { getRoundSync } from "@/cloud/round";
 import { newThrowsSince, type RoundSync } from "@/cloud/round-sync";
+import {
+  remotePresenceExcept,
+  type PresenceFrame,
+  type RoomPresence,
+} from "@/cloud/room-presence";
 import { discFromId, type RoomThrow } from "@/cloud/room-throw";
 import { holeFieldCm } from "@/content/courses/field";
 import { aimDegreesToward } from "@/content/courses/geometry";
@@ -153,6 +160,20 @@ type RemoteFlight = {
   previousLie: Point;
 };
 
+type RemoteSeatVisual = {
+  uid: string;
+  canvas: HTMLCanvasElement;
+  texture: Phaser.Textures.CanvasTexture;
+  player: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image;
+  heldDisc: Phaser.GameObjects.Image;
+  heldShadow: Phaser.GameObjects.Image;
+  lieDisc: Phaser.GameObjects.Image;
+  lieShadow: Phaser.GameObjects.Image;
+  paintedKey: string;
+  presence: RoomPresence;
+};
+
 function mod(value: number, span: number): number {
   const remainder = value % span;
   return remainder < 0 ? remainder + span : remainder;
@@ -200,9 +221,13 @@ export class PracticeScene extends Phaser.Scene {
   private online = false;
   private youUid: string | null = null;
   private roundSync: RoundSync | null = null;
+  private presenceSync: PresenceSync | null = null;
   private throwUnsub: (() => void) | null = null;
+  private presenceUnsub: (() => void) | null = null;
   private seenThrowIds = new Set<string>();
   private remoteFlights: RemoteFlight[] = [];
+  private remoteSeats = new Map<string, RemoteSeatVisual>();
+  private lastPresencePublishAt = 0;
   private group!: GroupHoleState;
   private runtimes = new Map<string, PlayerRuntime>();
   private scorecard: RoundScorecard = emptyScorecard("practice");
@@ -396,10 +421,17 @@ export class PracticeScene extends Phaser.Scene {
     if (this.online && launch?.roomCode) {
       this.roundSync = getRoundSync(launch.roomCode);
       this.throwUnsub = this.roundSync?.watchThrows((throws) => this.onRemoteThrows(throws)) ?? null;
+      this.presenceSync = getPresenceSync(launch.roomCode);
+      this.presenceUnsub =
+        this.presenceSync?.watchPresence((seats) => this.onRemotePresence(seats)) ?? null;
+      this.publishLocalPresence(true);
     }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.throwUnsub?.();
       this.throwUnsub = null;
+      this.presenceUnsub?.();
+      this.presenceUnsub = null;
+      this.clearRemoteSeats();
     });
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
   }
@@ -482,6 +514,8 @@ export class PracticeScene extends Phaser.Scene {
     this.placePlayer();
     this.placeHeldDisc();
     if (this.mode === "walk" || this.mode === "bag") this.syncDiscRest();
+    this.publishLocalPresence(false, time);
+    this.placeRemoteSeats();
     this.drawAim();
     this.drawHud(time);
   }
@@ -1365,6 +1399,149 @@ export class PracticeScene extends Phaser.Scene {
     this.remoteDisc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
     resetDiscSpriteRotation(this.remoteDisc, null);
     this.remoteDisc.setFlipX(false);
+  }
+
+  private localPresenceDraft(): RoomPresence {
+    const frame = this.resolvePlayerFrame() as PresenceFrame;
+    const look = lookFromProfile(this.profile);
+    const showLie = !this.bag.holding && !this.discInBasket;
+    return {
+      uid: this.youUid ?? this.profile.profileId,
+      x: this.playerX,
+      y: this.playerY,
+      pose: this.pose,
+      facingLeft: this.facingLeft,
+      frame,
+      clothes: look,
+      holding: this.bag.holding,
+      lieX: showLie ? this.discCm.x : null,
+      lieY: showLie ? this.discCm.y : null,
+      discInBasket: this.discInBasket,
+      at: "",
+    };
+  }
+
+  private publishLocalPresence(force: boolean, time = 0) {
+    if (!this.online || !this.presenceSync || !this.youUid) return;
+    if (!force && time - this.lastPresencePublishAt < 80) return;
+    this.lastPresencePublishAt = time || this.time.now;
+    const draft = this.localPresenceDraft();
+    void this.presenceSync.publishPresence(draft).catch(() => {
+      /* local avatar still moves if publish fails */
+    });
+  }
+
+  private onRemotePresence(seats: RoomPresence[]) {
+    const remotes = remotePresenceExcept(seats, this.youUid);
+    const keep = new Set(remotes.map((seat) => seat.uid));
+    for (const uid of [...this.remoteSeats.keys()]) {
+      if (!keep.has(uid)) this.destroyRemoteSeat(uid);
+    }
+    for (const presence of remotes) {
+      const existing = this.remoteSeats.get(presence.uid);
+      if (existing) {
+        existing.presence = presence;
+        this.paintRemoteSeat(existing);
+      } else {
+        this.remoteSeats.set(presence.uid, this.createRemoteSeat(presence));
+      }
+    }
+    this.placeRemoteSeats();
+  }
+
+  private createRemoteSeat(presence: RoomPresence): RemoteSeatVisual {
+    const key = `remote-player-${presence.uid}`;
+    const canvas = document.createElement("canvas");
+    canvas.width = 16;
+    canvas.height = 16;
+    if (this.textures.exists(key)) this.textures.remove(key);
+    const texture = this.textures.addCanvas(key, canvas);
+    if (!texture) throw new Error("Fjärrspelaren fick ingen textur.");
+    const visual: RemoteSeatVisual = {
+      uid: presence.uid,
+      canvas,
+      texture,
+      player: this.add.image(0, 0, key).setOrigin(0.5, 1),
+      shadow: this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5),
+      heldDisc: this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false),
+      heldShadow: this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false),
+      lieDisc: this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false),
+      lieShadow: this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false),
+      paintedKey: "",
+      presence,
+    };
+    this.paintRemoteSeat(visual);
+    return visual;
+  }
+
+  private paintRemoteSeat(visual: RemoteSeatVisual) {
+    const { presence } = visual;
+    const flip = presence.facingLeft && presence.pose === "side";
+    const c = presence.clothes;
+    const key = `${presence.pose}:${flip ? "L" : "R"}:${presence.frame}:${c.hat}:${c.hair}:${c.shirt}:${c.pants}:${c.shoes}`;
+    if (key === visual.paintedKey) return;
+    visual.paintedKey = key;
+    const ctx = visual.canvas.getContext("2d");
+    if (!ctx) return;
+    paintPlayer(ctx, presence.pose, resolveClothes(c), presence.frame as PlayerFrame);
+    visual.texture.refresh();
+    visual.player.setFlipX(flip);
+  }
+
+  private placeRemoteSeats() {
+    for (const visual of this.remoteSeats.values()) {
+      const { presence } = visual;
+      const x = this.cmToPx(presence.x);
+      const y = this.cmToPx(presence.y);
+      visual.player.setPosition(x, y).setDepth(y).setVisible(true);
+      visual.shadow.setPosition(x, y - 1).setDepth(y - 1).setVisible(true);
+
+      const bakedDisc =
+        presence.frame === "hold" || presence.frame === "windup" || presence.frame === "release";
+      if (presence.holding && !bakedDisc) {
+        const side = presence.facingLeft ? -5 : 5;
+        const hx = x + (presence.pose === "side" ? side : 4);
+        const hy = y - 10;
+        visual.heldShadow.setPosition(hx, hy + 2).setDepth(y + 1).setVisible(true);
+        visual.heldDisc.setPosition(hx, hy).setDepth(y + 2).setVisible(true);
+      } else {
+        visual.heldDisc.setVisible(false);
+        visual.heldShadow.setVisible(false);
+      }
+
+      if (
+        !presence.holding &&
+        !presence.discInBasket &&
+        presence.lieX !== null &&
+        presence.lieY !== null
+      ) {
+        const lx = this.cmToPx(presence.lieX);
+        const ly = this.cmToPx(presence.lieY);
+        visual.lieShadow.setPosition(lx, ly).setDepth(ly).setVisible(true);
+        visual.lieDisc.setPosition(lx, ly).setDepth(ly + 1).setVisible(true);
+      } else {
+        visual.lieDisc.setVisible(false);
+        visual.lieShadow.setVisible(false);
+      }
+    }
+  }
+
+  private destroyRemoteSeat(uid: string) {
+    const visual = this.remoteSeats.get(uid);
+    if (!visual) return;
+    visual.player.destroy();
+    visual.shadow.destroy();
+    visual.heldDisc.destroy();
+    visual.heldShadow.destroy();
+    visual.lieDisc.destroy();
+    visual.lieShadow.destroy();
+    const key = `remote-player-${uid}`;
+    if (this.textures.exists(key)) this.textures.remove(key);
+    this.remoteSeats.delete(uid);
+  }
+
+  private clearRemoteSeats() {
+    for (const uid of [...this.remoteSeats.keys()]) this.destroyRemoteSeat(uid);
   }
 
   private advanceFlight(time: number) {

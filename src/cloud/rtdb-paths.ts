@@ -17,8 +17,12 @@ export function roomSeatPath(code: string, uid: string): string {
   return `${roomSeatsPath(code)}/${uid}`;
 }
 
+export function roomPresenceRootPath(code: string): string {
+  return `${roomPath(code)}/presence`;
+}
+
 export function roomPresencePath(code: string, uid: string): string {
-  return `${roomPath(code)}/presence/${uid}`;
+  return `${roomPresenceRootPath(code)}/${uid}`;
 }
 
 /** Append-only throws for fas 7. Lobby does not write here yet. */
