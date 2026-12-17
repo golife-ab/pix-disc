@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   bagMenuRows,
+  canSwapDisc,
   closeBag,
   moveBagCursor,
   openBag,
@@ -84,6 +85,15 @@ describe("väska", () => {
     bag = pickUpDisc(bag);
     expect(bag.holding).toBe(true);
     expect(bag.slot).toBe(0);
+  });
+
+  test("byte är stängt bara i luften", () => {
+    expect(canSwapDisc("walk")).toBe(true);
+    expect(canSwapDisc("aim")).toBe(true);
+    expect(canSwapDisc("power")).toBe(true);
+    expect(canSwapDisc("bag")).toBe(true);
+    expect(canSwapDisc("clothes")).toBe(true);
+    expect(canSwapDisc("fly")).toBe(false);
   });
 
   test("stäng utan val lämnar slot orörd", () => {

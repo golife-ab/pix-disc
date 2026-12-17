@@ -1,6 +1,7 @@
+import { STARTER_BAG } from "@/content/discs";
 import { type BagState, bagMenuRows } from "@/game/sim/bag";
 import { paintText, textWidth } from "@/game/phaser/font";
-import { type ThrowHudRow } from "@/game/phaser/throwHud";
+import { THROW_HUD_PANEL, type ThrowHudRow } from "@/game/phaser/throwHud";
 
 export const VIEW_W = 512;
 export const VIEW_H = 288;
@@ -193,13 +194,13 @@ export function drawBanner(g: PixelGfx, title: string, subtitle: string | null, 
 }
 
 export function drawThrowPanel(g: PixelGfx, rows: ThrowHudRow[]) {
-  const panelX = 140;
-  const panelY = 4;
-  const panelW = 368;
-  const panelH = 12 + rows.length * 14;
+  const panelX = THROW_HUD_PANEL.x;
+  const panelY = THROW_HUD_PANEL.y;
+  const panelW = THROW_HUD_PANEL.w;
+  const panelH = 12 + rows.length * THROW_HUD_PANEL.rowH;
   drawWindow(g, panelX, panelY, panelW, panelH);
   rows.forEach((row, index) => {
-    const y = panelY + 8 + index * 14;
+    const y = panelY + THROW_HUD_PANEL.padY + index * THROW_HUD_PANEL.rowH;
     const color = row.active ? UI.rust : UI.ink;
     if (row.active) {
       g.fillStyle(UI.paper, 1);
@@ -258,6 +259,105 @@ export function windowNineSlicePixels(): number[] {
     }
   }
   return pixels;
+}
+
+export const BAG_PANEL = {
+  x: 348,
+  y: 4,
+  w: 160,
+  h: 168,
+  headerH: 24,
+  slotH: 40,
+} as const;
+
+export const DPAD = {
+  x: 8,
+  y: 186,
+  cell: 22,
+} as const;
+
+export type DpadDir = "up" | "down" | "left" | "right";
+
+export function bagSlotRect(slot: number): { x: number; y: number; w: number; h: number } {
+  return {
+    x: BAG_PANEL.x + 5,
+    y: BAG_PANEL.y + BAG_PANEL.headerH + slot * BAG_PANEL.slotH,
+    w: BAG_PANEL.w - 10,
+    h: 36,
+  };
+}
+
+export function hitBagSlot(px: number, py: number): number | null {
+  if (px < BAG_PANEL.x || px >= BAG_PANEL.x + BAG_PANEL.w) return null;
+  if (py < BAG_PANEL.y || py >= BAG_PANEL.y + BAG_PANEL.h) return null;
+  for (let slot = 0; slot < STARTER_BAG.length; slot += 1) {
+    const rect = bagSlotRect(slot);
+    if (px >= rect.x && px < rect.x + rect.w && py >= rect.y && py < rect.y + rect.h) return slot;
+  }
+  return null;
+}
+
+export function dpadCells(): Array<{ dir: DpadDir; x: number; y: number; w: number; h: number }> {
+  const { x, y, cell } = DPAD;
+  return [
+    { dir: "up", x: x + cell, y, w: cell, h: cell },
+    { dir: "left", x, y: y + cell, w: cell, h: cell },
+    { dir: "down", x: x + cell, y: y + cell, w: cell, h: cell },
+    { dir: "right", x: x + cell * 2, y: y + cell, w: cell, h: cell },
+  ];
+}
+
+export function dpadHit(px: number, py: number): DpadDir | null {
+  for (const cell of dpadCells()) {
+    if (px >= cell.x && px < cell.x + cell.w && py >= cell.y && py < cell.y + cell.h) return cell.dir;
+  }
+  return null;
+}
+
+export function drawDpad(g: PixelGfx, held: DpadDir | null) {
+  for (const cell of dpadCells()) {
+    const on = held === cell.dir;
+    g.fillStyle(UI.ink, 1);
+    g.fillRect(cell.x, cell.y, cell.w, cell.h);
+    g.fillStyle(on ? UI.gold : UI.cream, 1);
+    g.fillRect(cell.x, cell.y, cell.w, 1);
+    g.fillRect(cell.x, cell.y, 1, cell.h);
+    drawPadArrow(g, cell.dir, cell.x + Math.floor(cell.w / 2), cell.y + Math.floor(cell.h / 2), on ? UI.gold : UI.paper);
+  }
+}
+
+function drawPadArrow(g: PixelGfx, dir: DpadDir, cx: number, cy: number, color: number) {
+  g.fillStyle(color, 1);
+  switch (dir) {
+    case "up":
+      g.fillRect(cx, cy - 4, 1, 1);
+      g.fillRect(cx - 1, cy - 3, 3, 1);
+      g.fillRect(cx - 2, cy - 2, 5, 1);
+      g.fillRect(cx - 3, cy - 1, 7, 1);
+      return;
+    case "down":
+      g.fillRect(cx - 3, cy - 1, 7, 1);
+      g.fillRect(cx - 2, cy, 5, 1);
+      g.fillRect(cx - 1, cy + 1, 3, 1);
+      g.fillRect(cx, cy + 2, 1, 1);
+      return;
+    case "left":
+      g.fillRect(cx - 4, cy, 1, 1);
+      g.fillRect(cx - 3, cy - 1, 1, 3);
+      g.fillRect(cx - 2, cy - 2, 1, 5);
+      g.fillRect(cx - 1, cy - 3, 1, 7);
+      return;
+    case "right":
+      g.fillRect(cx - 1, cy - 3, 1, 7);
+      g.fillRect(cx, cy - 2, 1, 5);
+      g.fillRect(cx + 1, cy - 1, 1, 3);
+      g.fillRect(cx + 2, cy, 1, 1);
+      return;
+    default: {
+      const _exhaustive: never = dir;
+      throw new Error(`Okänd pad: ${_exhaustive}`);
+    }
+  }
 }
 
 export function cursorPixels(): number[] {

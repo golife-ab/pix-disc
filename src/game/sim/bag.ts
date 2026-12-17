@@ -81,3 +81,10 @@ export function bagMenuRows(bag: BagState): BagMenuRow[] {
     label: flightLabel(disc),
   }));
 }
+
+export type PlayMode = "walk" | "aim" | "power" | "fly" | "clothes" | "bag";
+
+/** Disc swap is allowed any time except while the disc is in the air. */
+export function canSwapDisc(mode: PlayMode): boolean {
+  return mode !== "fly";
+}

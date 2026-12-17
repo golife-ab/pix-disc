@@ -25,3 +25,5 @@ export function roomPresencePath(code: string, uid: string): string {
 export function roomThrowsPath(code: string): string {
   return `${roomPath(code)}/throws`;
 }
+
+/** Clothes/profile is Firestore `profiles/{uid}`, not RTDB. */
