@@ -117,6 +117,7 @@ export function playActionButtons(input: {
   twoPlayers: boolean;
   bagOpen: boolean;
   spaceLabel?: string;
+  spaceEnabled?: boolean;
 }): HudButton[] {
   const y = VIEW_H - 20;
   const walk: HudButton[] = [
@@ -128,7 +129,7 @@ export function playActionButtons(input: {
       h: 16,
       label: input.spaceLabel ?? "KAST",
       shortcut: input.bagOpen ? "ENTER" : "SPACE",
-      enabled: true,
+      enabled: input.mode === "bag" ? true : (input.spaceEnabled ?? true),
     },
     { id: "bag", x: 94, y, w: 80, h: 16, label: "VÄSKA", shortcut: "V", enabled: true, selected: input.bagOpen },
     { id: "clothes", x: 176, y, w: 80, h: 16, label: "KLÄDER", shortcut: "C", enabled: true },

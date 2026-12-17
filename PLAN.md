@@ -56,7 +56,7 @@ Positiv hyzer böjer åt vänster om kastriktningen, mot slutet. Negativ hyzer �
 
 Spelaren går. Efter ett kast går man fram till discen. Mellan hål går man den stig banan har. Man skickas inte till liggläget eller nästa tee.
 
-Space kastar bara när spelaren står vid discen. Vid betyder högst 1,5 meter från den. Står man längre bort händer inget. Första kastet på ett hål sker från teen, där spelaren börjar med discen.
+Space kastar bara när spelaren står vid läget (minis / markeringen). Vid betyder högst 1,5 meter från den. Efter upphämtning följer discen handen, men läget stannar kvar och visas bara för den spelare som styrs just nu. Står man längre bort är KAST låst. Första kastet på ett hål sker från teen, där spelaren börjar med discen.
 
 Första banan är Järva DiscgolfPark, hål 1–9, i den ordning och form som klubbens bankarta visar. Tee, fairway, korg och gångstig kommer från den kartan och från OpenStreetMap. Banan ritas inte som en påhittad park. Källa anges i spelet. Hål 10–27 är en senare slinga.
 

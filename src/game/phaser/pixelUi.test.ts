@@ -5,6 +5,7 @@ import {
   UI,
   cursorPixels,
   drawBagPanel,
+  drawLieMarker,
   drawThrowFill,
   drawWindow,
   hexColor,
@@ -91,5 +92,12 @@ describe("pixel-UI", () => {
     const pixels = cursorPixels();
     expect(pixels.some((px) => px === UI.rust)).toBe(true);
     expect(pixels.filter((px) => px === 0).length).toBeGreaterThan(10);
+  });
+
+  test("liggmarkering ritar guldmini och LÄGE", () => {
+    const { gfx, rects } = mockGfx();
+    drawLieMarker(gfx, 40, 80);
+    expect(rects.some((rect) => rect.color === UI.gold && rect.x === 38)).toBe(true);
+    expect(rects.some((rect) => rect.color === UI.cream && rect.y === 64)).toBe(true);
   });
 });
