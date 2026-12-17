@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  bagMenuActive,
   bagMenuRows,
   canSwapDisc,
   closeBag,
@@ -103,5 +104,30 @@ describe("väska", () => {
     expect(bag.open).toBe(false);
     expect(bag.slot).toBe(2);
     expect(bag.cursor).toBe(2);
+  });
+
+  test("samma kontroll öppnar och stänger", () => {
+    let bag = starterBagState(2);
+    expect(bag.open).toBe(false);
+    bag = openBag(bag);
+    expect(bag.open).toBe(true);
+    bag = closeBag(bag);
+    expect(bag.open).toBe(false);
+    expect(bag.slot).toBe(2);
+  });
+
+  test("stängd väska flyttar inte markören", () => {
+    const bag = starterBagState(2);
+    expect(moveBagCursor(bag, -1)).toEqual(bag);
+    expect(moveBagCursor(bag, 1)).toEqual(bag);
+  });
+
+  test("väskmeny är bara aktiv i bag-läge", () => {
+    expect(bagMenuActive("walk")).toBe(false);
+    expect(bagMenuActive("aim")).toBe(false);
+    expect(bagMenuActive("power")).toBe(false);
+    expect(bagMenuActive("fly")).toBe(false);
+    expect(bagMenuActive("clothes")).toBe(false);
+    expect(bagMenuActive("bag")).toBe(true);
   });
 });

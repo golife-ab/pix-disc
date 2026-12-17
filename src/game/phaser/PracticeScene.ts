@@ -6,6 +6,7 @@ import { practiceCourse } from "@/content/courses/practice";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
 import { type BagDisc } from "@/content/discs";
 import {
+  bagMenuActive,
   canSwapDisc,
   closeBag,
   moveBagCursor,
@@ -924,7 +925,7 @@ export class PracticeScene extends Phaser.Scene {
       }
       return;
     }
-    if (this.mode === "walk" || this.mode === "bag") {
+    if (bagMenuActive(this.mode)) {
       const slot = hitBagSlot(at.x, at.y);
       if (slot !== null) {
         this.applyBagSlot(slot);
@@ -1328,7 +1329,7 @@ export class PracticeScene extends Phaser.Scene {
       drawClothesPanel(this.hud, lookFromProfile(this.profile), this.clothesCursor);
     }
 
-    if (this.mode === "walk" || this.mode === "bag") {
+    if (bagMenuActive(this.mode)) {
       drawBagPanel(this.hud, this.bag);
     }
     if (this.padVisible()) drawDpad(this.hud, this.padArmed ? this.padDir : null);
