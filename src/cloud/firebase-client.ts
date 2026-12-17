@@ -177,9 +177,13 @@ export async function hydrateCloudProfile(
 }
 
 export async function pushProfile(profile: Profile): Promise<void> {
-  const uid = await ensureAnonymousUid();
-  const sdk = firebaseHandles();
-  await pushProfileRemote(sdk ? firestoreRemote(sdk.firestore) : null, uid, profile);
+  try {
+    const uid = await ensureAnonymousUid();
+    const sdk = firebaseHandles();
+    await pushProfileRemote(sdk ? firestoreRemote(sdk.firestore) : null, uid, profile);
+  } catch {
+    // Background save — local cache already written; next hydrate/save retries.
+  }
 }
 
 export function persistProfile(store: ProfileStore, profile: Profile): void {

@@ -470,6 +470,27 @@ export class PracticeScene extends Phaser.Scene {
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
   }
 
+  /** Playwright / debug — online hole + remote seats/throws. */
+  e2eOnlineSnap() {
+    const launch = this.registry.get("launch") as LaunchConfig | undefined;
+    return {
+      online: this.online,
+      courseId: this.course.id,
+      mode: this.mode,
+      youUid: this.youUid,
+      roomCode: launch?.roomCode ?? null,
+      rosterIds: this.rosterIds,
+      rosterNames: this.rosterNames,
+      activePlayerId: this.group?.activePlayerId ?? null,
+      remoteSeatUids: [...this.remoteSeats.keys()],
+      remoteFlightCount: this.remoteFlights.length,
+      seenThrowCount: this.seenThrowIds.size,
+      strokesByUid: Object.fromEntries(
+        (this.group?.players ?? []).map((player) => [player.id, player.strokes]),
+      ),
+    };
+  }
+
   private ensureTextures() {
     if (this.textures.exists("basket")) return;
     const basket = document.createElement("canvas");
