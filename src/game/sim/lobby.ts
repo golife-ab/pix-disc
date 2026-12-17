@@ -80,6 +80,8 @@ export type LobbyBackend = {
   }): Promise<LobbyRoom>;
   join(input: { code: string; uid: string; playerName: string }): Promise<{ room: LobbyRoom } | { error: string }>;
   patch(room: LobbyRoom): Promise<LobbyRoom>;
+  /** Live seat/meta updates while sitting in the room. Returns unsubscribe. */
+  watch(code: string, youUid: string, onRoom: (room: LobbyRoom) => void): () => void;
 };
 
 export function createLobbyState(playerName: string, playerUid: string): LobbyState {

@@ -15,6 +15,8 @@ import {
 export type RtdbClient = {
   get(path: string): Promise<unknown>;
   set(path: string, value: unknown): Promise<void>;
+  /** Subscribe to path; callback gets current value (null if missing). */
+  on(path: string, cb: (value: unknown) => void): () => void;
 };
 
 export function createRtdbLobbyBackend(
@@ -35,7 +37,24 @@ export function createRtdbLobbyBackend(
       await client.set(roomPath(room.code), lobbyRoomToRecord(room, now()));
       return room;
     },
+    watch(code, youUid, onRoom) {
+      return client.on(roomPath(code), (raw) => {
+        const room = roomFromSnapshot(code, raw, youUid);
+        if (room) onRoom(room);
+      });
+    },
   };
+}
+
+export function roomFromSnapshot(
+  code: string,
+  raw: unknown,
+  youUid: string,
+): LobbyRoom | null {
+  if (!raw || typeof raw !== "object") return null;
+  const record = raw as RtdbRoomRecord;
+  if (!record.meta || record.meta.visibility !== "friends") return null;
+  return recordToLobbyRoom(code, record, youUid, "rtdb");
 }
 
 export async function joinRtdbRoom(
