@@ -12,6 +12,8 @@ import { wrapLook } from "@/profile/clothes";
 export type PresenceSync = {
   publishPresence(draft: RoomPresenceDraft): Promise<RoomPresence>;
   watchPresence(onPresence: (seats: RoomPresence[]) => void): () => void;
+  /** Remove self so remotes do not keep a ghost after leave / shop. */
+  clearPresence(uid: string): Promise<void>;
 };
 
 export function createPresenceSync(
@@ -48,6 +50,10 @@ export function createPresenceSync(
       return client.on(roomPresenceRootPath(code), (raw) => {
         onPresence(parseRoomPresenceMap(raw));
       });
+    },
+    async clearPresence(uid) {
+      lastFingerprint = null;
+      await client.set(roomPresencePath(code, uid), null);
     },
   };
 }
