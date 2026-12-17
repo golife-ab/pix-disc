@@ -3,6 +3,13 @@
 // Palette keys: `h` hat, `a` hair, `t` shirt, `n` pants, `b` shoes.
 // `d` is a baked disc blob on hold / windup frames only.
 
+import {
+  DISC_COLORS,
+  REST_DISC_VIEW,
+  discRows,
+  type DiscView,
+} from "@/game/phaser/discView";
+
 function sheet(rows: string[]): string[] {
   if (rows.length !== 16) {
     throw new Error(`Spelarspriten ska vara 16 rader, inte ${String(rows.length)}.`);
@@ -451,22 +458,8 @@ export function paintPlayer(
   });
 }
 
-const DISC = [
-  "..oooo..",
-  ".oorrro.",
-  "oorrorro",
-  "orrororo",
-  "orrororo",
-  "oorrorro",
-  ".oorrro.",
-  "..oooo..",
-];
-
-export function paintDisc(ctx: CanvasRenderingContext2D) {
-  paintSprite(ctx, DISC, {
-    o: "#f4f1e4",
-    r: "#d64545",
-  });
+export function paintDisc(ctx: CanvasRenderingContext2D, view: DiscView = REST_DISC_VIEW) {
+  paintSprite(ctx, discRows(view), DISC_COLORS);
 }
 
 export {
