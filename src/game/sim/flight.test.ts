@@ -9,9 +9,14 @@ function throwFrom(partial: Partial<ThrowInput> & Pick<ThrowInput, "aimDegrees" 
     x: 0,
     y: 0,
     hyzer: 0,
+    nose: 0,
     wind: { x: 0, y: 0 },
     ...partial,
   };
+}
+
+function peakZ(flight: { samples: Array<{ z: number }> }): number {
+  return flight.samples.reduce((max, sample) => Math.max(max, sample.z), 0);
 }
 
 function distance(x: number, y: number): number {
@@ -62,11 +67,42 @@ describe("kast", () => {
       y: -400,
       aimDegrees: 37,
       hyzer: -0.4,
+      nose: 0.3,
       power: 73,
       disc: FAIRWAY,
     });
 
     expect(simulateThrow(input)).toEqual(simulateThrow(input));
+  });
+
+  test("näsa upp toppar högre och landar kortare än näsa ner", () => {
+    const base = { aimDegrees: 0, power: 80, disc: FAIRWAY };
+    const up = simulateThrow(throwFrom({ ...base, nose: 1 }));
+    const flat = simulateThrow(throwFrom({ ...base, nose: 0 }));
+    const down = simulateThrow(throwFrom({ ...base, nose: -1 }));
+
+    expect(peakZ(up)).toBeGreaterThan(peakZ(flat));
+    expect(peakZ(flat)).toBeGreaterThan(peakZ(down));
+    expect(distance(up.landing.x, up.landing.y)).toBeLessThan(distance(flat.landing.x, flat.landing.y));
+    expect(distance(down.landing.x, down.landing.y)).toBeLessThan(distance(flat.landing.x, flat.landing.y) * 1.15);
+    expect(up.landing.x).toBeGreaterThan(0);
+    expect(down.landing.x).toBeGreaterThan(0);
+  });
+
+  test("saknad nosvinkel räknas som platt näsa", () => {
+    const withZero = throwFrom({ aimDegrees: 0, power: 80, disc: FAIRWAY, nose: 0 });
+    const omitted = { ...withZero };
+    delete omitted.nose;
+
+    expect(simulateThrow(omitted)).toEqual(simulateThrow(withZero));
+  });
+
+  test("hyzer böjer fortfarande med näsa upp", () => {
+    const hyzer = simulateThrow(
+      throwFrom({ aimDegrees: 0, power: 80, disc: FAIRWAY, hyzer: 1, nose: 0.6 }),
+    );
+    expect(hyzer.landing.y).toBeLessThan(0);
+    expect(hyzer.landing.x).toBeGreaterThan(0);
   });
 
   test("höjden börjar över noll och landningen är på marken", () => {

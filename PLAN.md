@@ -10,7 +10,7 @@ Planen styr vad som byggs. Kommer det planering under tiden skrivs den in här, 
 
 ## Mål för första spelbara versionen
 
-En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: först vinkel, sedan en mätare för hårdhet. Hyzer och anhyzer finns. Klädfärg byts och sparas i `localStorage`. Det ska gå att installera som PWA.
+En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: sikte, hyzer, nosvinkel och en mätare för hårdhet. Allt syns i HUD med svenska genvägar. Klädfärg byts och sparas i `localStorage`. Det ska gå att installera som PWA.
 
 ## Låsta beslut
 
@@ -39,13 +39,13 @@ Gång, när kastläget är av:
 
 Kast, tre steg. Spelaren står still under kastet.
 
-1. **Space** öppnar siktet. En pil visar riktning.
-2. **Vänster och höger** vrider vinkeln. **Upp** ökar hyzer. **Ner** ökar anhyzer. Discen på skärmen lutar. Mittläget är platt.
+1. **Space** öppnar siktet. En pil visar riktning. HUD visar fyra rader: sikte, hyzer, näsa, hårdhet, med genvägar.
+2. **Vänster och höger** vrider vinkeln. **Upp** ökar hyzer. **Ner** ökar anhyzer. **W** höjer näsan. **S** sänker näsan. Discen på skärmen lutar och lyfts med vinklarna. Mittläget är platt.
 3. **Space** startar hårdhetsmätaren. Den åker mellan 0 och 100. **Space** igen låser värdet och kastar. **Esc** före låsning avbryter och återgår till gång.
 
 Mätaren loopar. Den stannar inte själv. För tidigt eller för sent på toppen är en del av kastet.
 
-Hyzer böjer discen åt ena hållet i slutet av flykten. Anhyzer böjer åt det andra och är lösare i början. Platt kast följer siktet, plus discens egna turn och fade.
+Hyzer böjer discen åt ena hållet i slutet av flykten. Anhyzer böjer åt det andra och är lösare i början. Näsa upp ger högre, kortare flykt. Näsa ner ger lägre flykt. Platt kast följer siktet, plus discens egna turn och fade.
 
 Positiv hyzer böjer åt vänster om kastriktningen, mot slutet. Negativ hyzer är anhyzer och böjer åt höger, och mer i början. Vänster är moturs från siktet. I sim och på skärmen ökar y nedåt. Negativ turn drar åt höger tidigt. Fade drar åt vänster sent.
 
@@ -72,6 +72,7 @@ Indata:
 - position `x`, `y`
 - siktvinkel i grader
 - hyzer −1…1 (negativt är anhyzer)
+- nosvinkel −1…1 (positivt är näsa upp, negativt är näsa ner; saknas räknas som 0)
 - hårdhet 0…100
 - disc: speed, glide, turn, fade
 - vind: `x`, `y` (0 i fas 0–1)
@@ -202,13 +203,13 @@ Det här byggs först, och inget annat. Nästa agent tar vid här och gör lista
 - En gräsyta, pixelgubbe, skugga. Ytan har en tee, en korg, minst ett träd och en OB-linje.
 - Pilar går.
 - `C` byter tröja och mössa. Färgen finns kvar efter omladdning.
-- Kastloopen: Space, vinkel, hyzer och anhyzer, hårdhetsmätare, kast. Discen flyger och landar. Skuggan stannar på marken.
+- Kastloopen: Space, vinkel, hyzer och anhyzer, nosvinkel, hårdhetsmätare, kast. HUD visar mätare och svenska genvägar. Discen flyger och landar. Skuggan stannar på marken.
 - Space kastar bara när spelaren står vid discen, högst 1,5 meter ifrån. Efter landning går man hela vägen dit. Man skickas inte. Står man längre bort händer inget.
 - Träff i korgen, med låg höjd, stoppar flykten. Discen fastnar i korgen och blir kvar där. Den flyger inte igenom.
 - Träd stoppar discen i plan. Samma kastmodell avgör om den träffar: turn, fade och vinkel. Efter träffen ligger discen vid trädet, och nästa Space kräver att man gått dit.
 - OB: en markering visar var discen gick ut. Det är där nästa kast ska ske. Discen ligger kvar i OB. Spelaren måste gå och hämta den först. Först därefter går det att kasta, från markeringen. Straffslaget räknas inte i den här fasen.
 - Inget scorekort än.
-- Sim-tester: platt kast landar längs siktet, hyzer och anhyzer böjer åt varsitt håll, hårdhet 100 går längre än hårdhet 20, samma indata ger samma landning två gånger. Korgträff med låg höjd avslutar flykten i korgen. Träff i träd stoppar discen. OB ger kastpunkt där discen gick ut, och kastet är stängt tills discen är hämtad.
+- Sim-tester: platt kast landar längs siktet, hyzer och anhyzer böjer åt varsitt håll, näsa upp toppar högre och landar kortare än näsa ner, hårdhet 100 går längre än hårdhet 20, samma indata ger samma landning två gånger. Korgträff med låg höjd avslutar flykten i korgen. Träff i träd stoppar discen. OB ger kastpunkt där discen gick ut, och kastet är stängt tills discen är hämtad.
 
 ### Fas 1 — Hålet tar slut
 

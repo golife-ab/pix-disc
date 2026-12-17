@@ -6,7 +6,14 @@ export type ThrowInput = {
   x: number;
   y: number;
   aimDegrees: number;
+  /** −1…1. Positivt är hyzer, negativt är anhyzer. */
   hyzer: number;
+  /**
+   * Nosvinkel −1…1. Positivt är näsa upp (högre, kortare).
+   * Negativt är näsa ner (lägre). Saknas räknas som 0, så äldre kast utan fältet
+   * (t.ex. online) fortfarande går att simulera.
+   */
+  nose?: number;
   power: number;
   disc: DiscStats;
   wind: { x: number; y: number };
@@ -53,12 +60,13 @@ function mod(value: number, span: number): number {
 export function simulateThrow(input: ThrowInput): Flight {
   const power = clamp(Math.round(input.power), 0, 100);
   const hyzerMilli = clamp(Math.round(input.hyzer * 1000), -1000, 1000);
+  const noseMilli = clamp(Math.round((input.nose ?? 0) * 1000), -1000, 1000);
   const launch = Math.max(1, Math.round((input.disc.speed * 9 + input.disc.glide * 2) * power / 100) * FP);
 
   let x = input.x * FP;
   let y = input.y * FP;
-  let z = 320 * FP;
-  let vz = 900;
+  let z = Math.max(80, 320 + Math.trunc((noseMilli * 160) / 1000)) * FP;
+  let vz = 900 + Math.trunc((noseMilli * 480) / 1000);
   let heading = mod(Math.round(input.aimDegrees), 360) * 256;
   let speed = launch;
   const samples: FlightSample[] = [];
@@ -89,10 +97,13 @@ export function simulateThrow(input: ThrowInput): Flight {
     const deg = mod(Math.trunc(heading / 256), 360);
     x += Math.trunc((speed * cos1024(deg)) / 1024);
     y += Math.trunc((speed * sin1024(deg)) / 1024);
-    speed = Math.trunc((speed * 996) / 1000);
+    const drag = 996 - Math.trunc((Math.max(0, noseMilli) * 8) / 1000);
+    speed = Math.trunc((speed * drag) / 1000);
 
     const glideLift = Math.trunc((input.disc.glide * 40 * speed) / launch);
-    vz -= 70 - Math.min(55, glideLift);
+    const noseGlideCut = Math.trunc((glideLift * Math.max(0, -noseMilli)) / 1000);
+    const stall = Math.trunc((Math.max(0, noseMilli) * 28 * late) / (launch * 1000));
+    vz -= 70 - Math.min(55, glideLift - noseGlideCut) + stall;
     z += vz;
 
     if (z <= 0) {
