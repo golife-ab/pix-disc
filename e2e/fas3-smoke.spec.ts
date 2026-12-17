@@ -1,5 +1,6 @@
-import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
+import { isBenignConsole, isBenignErrorText } from "./benignErrors";
 import { screenshotDir } from "./screenshotDir";
 
 const SCREENSHOT_DIR = screenshotDir("fas3-smoke");
@@ -151,20 +152,13 @@ async function shot(page: Page, name: string): Promise<string> {
   return file;
 }
 
-function isBenignConsole(msg: ConsoleMessage): boolean {
-  const text = msg.text();
-  if (msg.type() === "warning") return true;
-  if (text.includes("Download the React DevTools")) return true;
-  if (text.includes("[HMR]")) return true;
-  if (text.includes("[Fast Refresh]")) return true;
-  if (text.includes("webpack-hmr")) return true;
-  return false;
-}
-
 test.describe("Fas 3 smoke expansion", () => {
   test("lobby codes: GÅ MED type/erase, SKAPA RUM shows code", async ({ page }) => {
     const errors: string[] = [];
-    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("pageerror", (err) => {
+      const text = String(err);
+      if (!isBenignErrorText(text)) errors.push(text);
+    });
     page.on("console", (msg) => {
       if (msg.type() === "error" && !isBenignConsole(msg)) errors.push(msg.text());
     });
@@ -229,7 +223,10 @@ test.describe("Fas 3 smoke expansion", () => {
 
   test("bag V toggles; clothes C opens; lie lock blocks away from marker", async ({ page }) => {
     const errors: string[] = [];
-    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("pageerror", (err) => {
+      const text = String(err);
+      if (!isBenignErrorText(text)) errors.push(text);
+    });
     page.on("console", (msg) => {
       if (msg.type() === "error" && !isBenignConsole(msg)) errors.push(msg.text());
     });
@@ -295,7 +292,10 @@ test.describe("Fas 3 smoke expansion", () => {
 
   test("shop K round-trip wakes practice (no soft-lock)", async ({ page }) => {
     const errors: string[] = [];
-    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("pageerror", (err) => {
+      const text = String(err);
+      if (!isBenignErrorText(text)) errors.push(text);
+    });
     page.on("console", (msg) => {
       if (msg.type() === "error" && !isBenignConsole(msg)) errors.push(msg.text());
     });

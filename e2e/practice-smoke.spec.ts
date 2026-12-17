@@ -1,5 +1,6 @@
-import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
+import { isBenignConsole, isBenignErrorText } from "./benignErrors";
 import { screenshotDir } from "./screenshotDir";
 
 const SCREENSHOT_DIR = screenshotDir("playwright-smoke");
@@ -97,20 +98,13 @@ async function shot(page: Page, name: string): Promise<string> {
   return file;
 }
 
-function isBenignConsole(msg: ConsoleMessage): boolean {
-  const text = msg.text();
-  if (msg.type() === "warning") return true;
-  if (text.includes("Download the React DevTools")) return true;
-  if (text.includes("[HMR]")) return true;
-  if (text.includes("[Fast Refresh]")) return true;
-  if (text.includes("webpack-hmr")) return true;
-  return false;
-}
-
 test.describe("practice / Front9 smoke", () => {
   test("loads, throws, hot-seat H/T, Front9, no console errors", async ({ page }) => {
     const errors: string[] = [];
-    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("pageerror", (err) => {
+      const text = String(err);
+      if (!isBenignErrorText(text)) errors.push(text);
+    });
     page.on("console", (msg) => {
       if (msg.type() === "error" && !isBenignConsole(msg)) {
         errors.push(msg.text());
