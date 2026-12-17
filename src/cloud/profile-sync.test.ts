@@ -71,4 +71,23 @@ test("profileRecord tvingar uid och klipper namn", () => {
   const record = profileRecord({ ...base, name: "ABCDEFGHIJKLMNOPQRSTUVWXYZ" }, "uid-9");
   expect(record.profileId).toBe("uid-9");
   expect(record.name).toBe("ABCDEFGHIJKLMNOPQRSTUVWX");
+  expect(record.bests).toEqual({});
+});
+
+test("nyare remote kläder behåller lokal bättre personbästa", () => {
+  const local = {
+    ...base,
+    bests: { practice: { total: 16, toPar: -5, finishedAt: "2026-12-17T10:00:00.000Z" } },
+  };
+  const remote = {
+    ...base,
+    profileId: "uid-9",
+    shirt: 7,
+    updatedAt: "2026-12-17T13:00:00.000Z",
+    bests: { practice: { total: 20, toPar: -1, finishedAt: "2026-12-16T10:00:00.000Z" } },
+  };
+  const resolved = resolveCloudProfile(local, remote, "uid-9");
+  expect(resolved?.profile.shirt).toBe(7);
+  expect(resolved?.profile.bests?.practice?.total).toBe(16);
+  expect(resolved?.push).toBe(true);
 });

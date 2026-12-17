@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { persistProfile } from "@/cloud/firebase-client";
+import { withProfileBest } from "@/cloud/profile-merge";
 import { holeFieldCm } from "@/content/courses/field";
 import { JARVA_FRONT9 } from "@/content/courses/jarva-front9";
 import { practiceCourse } from "@/content/courses/practice";
@@ -804,6 +805,9 @@ export class PracticeScene extends Phaser.Scene {
       const finishedAt = new Date().toISOString();
       this.scorecard = finishRound(this.scorecard, finishedAt);
       this.personalBest = saveBestIfBetter(window.localStorage, this.scorecard, finishedAt);
+      this.profile = withProfileBest(this.profile, this.personalBest);
+      persistProfile(window.localStorage, this.profile);
+      this.registry.set("profile", this.profile);
       this.roundDone = true;
     }
   }
@@ -896,6 +900,12 @@ export class PracticeScene extends Phaser.Scene {
     }
     this.profile = profile;
     this.registry.set("profile", profile);
+    const courseId = this.course?.id;
+    const cloudBest =
+      courseId === "jarva-front9" || courseId === "practice" ? profile.bests?.[courseId] : undefined;
+    if (courseId && cloudBest && (!this.personalBest || cloudBest.total < this.personalBest.total)) {
+      this.personalBest = { courseId, ...cloudBest };
+    }
     if (this.mode !== "bag" && this.mode !== "aim" && this.mode !== "power") {
       this.bag = starterBagState(profile.discSlot);
       this.selectedDisc = selectedDisc(this.bag);

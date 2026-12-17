@@ -16,6 +16,7 @@ describe("klickbara knappar", () => {
     const state = createLobbyState("Anton", "u1");
     const buttons = lobbyHomeButtons(state);
     expect(buttons).toHaveLength(4);
+    expect(buttons.map((btn) => btn.id)).toEqual(["home:practice", "home:jarva", "home:create", "home:join"]);
     const hit = hitHudButton(buttons, buttons[2]!.x + 4, buttons[2]!.y + 4);
     expect(hit).toBe("home:create");
   });

@@ -38,11 +38,14 @@ export function GameCanvas() {
 
     const now = new Date().toISOString();
     const profile = loadProfile(window.localStorage, now, () => crypto.randomUUID());
+    let unmountEmail: (() => void) | undefined;
 
     void (async () => {
       const { createPracticeGame } = await import("@/game/phaser/createPracticeGame");
       const { hydrateCloudProfile } = await import("@/cloud/firebase-client");
+      const { mountEmailForm } = await import("@/cloud/email-form");
       if (dead) return;
+      unmountEmail = mountEmailForm(host).destroy;
       game = createPracticeGame(host, profile) as PracticeGame;
       fit();
       host.querySelector("canvas")?.focus();
@@ -56,6 +59,7 @@ export function GameCanvas() {
     return () => {
       dead = true;
       window.removeEventListener("resize", fit);
+      unmountEmail?.();
       game?.destroy(true);
     };
   }, []);

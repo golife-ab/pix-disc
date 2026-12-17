@@ -1,5 +1,14 @@
 import { lookFromProfile } from "@/profile/clothes";
-import type { Profile } from "@/profile/profile";
+import { BEST_PREFIX } from "@/game/sim/scorecard";
+import {
+  BEST_COURSE_IDS,
+  type Profile,
+  type ProfileBest,
+  type ProfileBests,
+  type ProfileStore,
+} from "@/profile/profile";
+
+export const BEST_STORAGE_PREFIX = BEST_PREFIX;
 
 export function bindProfileId(profile: Profile, uid: string): Profile {
   if (profile.profileId === uid) return profile;
@@ -10,6 +19,93 @@ export function pickNewerProfile(local: Profile, remote: Profile): Profile {
   return remote.updatedAt >= local.updatedAt ? remote : local;
 }
 
+export function parseBest(value: unknown): ProfileBest | null {
+  if (!value || typeof value !== "object") return null;
+  const data = value as Partial<ProfileBest>;
+  if (
+    typeof data.total !== "number" ||
+    !Number.isInteger(data.total) ||
+    data.total < 1 ||
+    data.total > 200 ||
+    typeof data.toPar !== "number" ||
+    !Number.isInteger(data.toPar) ||
+    data.toPar < -50 ||
+    data.toPar > 100 ||
+    typeof data.finishedAt !== "string" ||
+    data.finishedAt.length < 20 ||
+    data.finishedAt.length > 40
+  ) {
+    return null;
+  }
+  return { total: data.total, toPar: data.toPar, finishedAt: data.finishedAt };
+}
+
+export function parseBests(value: unknown): ProfileBests {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const data = value as Record<string, unknown>;
+  const out: ProfileBests = {};
+  for (const courseId of BEST_COURSE_IDS) {
+    const parsed = parseBest(data[courseId]);
+    if (parsed) out[courseId] = parsed;
+  }
+  return out;
+}
+
+export function mergeBests(left?: ProfileBests, right?: ProfileBests): ProfileBests {
+  const out: ProfileBests = { ...left };
+  for (const courseId of BEST_COURSE_IDS) {
+    const a = left?.[courseId];
+    const b = right?.[courseId];
+    if (!a) {
+      if (b) out[courseId] = b;
+      continue;
+    }
+    if (!b) {
+      out[courseId] = a;
+      continue;
+    }
+    out[courseId] = b.total < a.total ? b : a;
+  }
+  return out;
+}
+
+export function readBestsFromStore(store: ProfileStore): ProfileBests {
+  const out: ProfileBests = {};
+  for (const courseId of BEST_COURSE_IDS) {
+    const raw = store.getItem(`${BEST_STORAGE_PREFIX}${courseId}`);
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw) as { courseId?: string } & Partial<ProfileBest>;
+      const best = parseBest(parsed);
+      if (best) out[courseId] = best;
+    } catch {
+      // Trasig personbästa-cache räknas som saknad.
+    }
+  }
+  return out;
+}
+
+export function writeBestsToStore(store: ProfileStore, bests: ProfileBests): void {
+  for (const courseId of BEST_COURSE_IDS) {
+    const best = bests[courseId];
+    if (!best) continue;
+    store.setItem(
+      `${BEST_STORAGE_PREFIX}${courseId}`,
+      JSON.stringify({
+        courseId,
+        total: best.total,
+        toPar: best.toPar,
+        finishedAt: best.finishedAt,
+      }),
+    );
+  }
+}
+
+export function absorbBests(profile: Profile, extra?: ProfileBests): Profile {
+  const bests = mergeBests(profile.bests, extra);
+  return { ...profile, bests };
+}
+
 export function resolveCloudProfile(
   stored: Profile | null,
   remote: Profile | null,
@@ -17,11 +113,16 @@ export function resolveCloudProfile(
 ): { profile: Profile; push: boolean } | null {
   if (remote && stored) {
     const bound = bindProfileId(stored, uid);
-    if (remote.updatedAt >= bound.updatedAt) {
-      const profile = bindProfileId(remote, uid);
-      return { profile, push: profile.profileId !== remote.profileId };
-    }
-    return { profile: bound, push: true };
+    const clothes =
+      remote.updatedAt >= bound.updatedAt ? bindProfileId(remote, uid) : bound;
+    const bests = mergeBests(bound.bests, remote.bests);
+    const profile = { ...clothes, bests };
+    const bestsChanged = JSON.stringify(bests) !== JSON.stringify(remote.bests ?? {});
+    const push =
+      clothes.updatedAt > remote.updatedAt ||
+      profile.profileId !== remote.profileId ||
+      bestsChanged;
+    return { profile, push };
   }
   if (remote) {
     const profile = bindProfileId(remote, uid);
@@ -39,12 +140,13 @@ export function profileRecord(profile: Profile, uid: string): Profile {
     ...look,
     discSlot: ((profile.discSlot % 3) + 3) % 3,
     updatedAt: profile.updatedAt,
+    bests: parseBests(profile.bests ?? {}),
   };
 }
 
 export function parseRemoteProfile(value: unknown): Profile | null {
   if (!value || typeof value !== "object") return null;
-  const data = value as Partial<Profile>;
+  const data = value as Partial<Profile> & { bests?: unknown };
   if (
     typeof data.profileId !== "string" ||
     typeof data.name !== "string" ||
@@ -65,6 +167,7 @@ export function parseRemoteProfile(value: unknown): Profile | null {
       shoes: typeof data.shoes === "number" ? data.shoes : 0,
       discSlot: typeof data.discSlot === "number" ? data.discSlot : 2,
       updatedAt: data.updatedAt,
+      bests: parseBests(data.bests),
     },
     data.profileId,
   );

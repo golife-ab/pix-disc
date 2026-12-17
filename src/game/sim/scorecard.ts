@@ -17,7 +17,7 @@ export type PersonalBest = {
   finishedAt: string;
 };
 
-const BEST_PREFIX = "pixdisc.best.";
+export const BEST_PREFIX = "pixdisc.best.";
 
 export function emptyScorecard(courseId: string): RoundScorecard {
   return { courseId, holes: [], finishedAt: null };
