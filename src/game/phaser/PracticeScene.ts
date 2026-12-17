@@ -62,6 +62,7 @@ import {
 import { ensureAudio, playBasket, playBirdie, playThrow } from "@/game/audio/sfx";
 import { drawClothesOpenButton, drawClothesPanel } from "@/game/phaser/clothesHud";
 import { paintText, textWidth } from "@/game/phaser/font";
+import { paintPixelPanel } from "@/game/phaser/pixelPanel";
 import { throwHudRows, type ThrowHudRow } from "@/game/phaser/throwHud";
 import {
   paintBasket,
@@ -1163,10 +1164,7 @@ export class PracticeScene extends Phaser.Scene {
     }
 
     if (this.mode === "bag") {
-      this.hud.fillStyle(0x0f380f, 1);
-      this.hud.fillRect(88, 16, 336, 102);
-      this.hud.fillStyle(0xe7f0c4, 1);
-      this.hud.fillRect(88, 16, 336, 1);
+      paintPixelPanel(this.hud, 88, 16, 336, 102);
       const grip = this.bag.holding ? `HÅLLER ${this.selectedDisc.name}` : "TOMHÄNT";
       paintText(this.hud, "VÄSKA", 104, 24, 0xf4f1e4, 1);
       paintText(this.hud, grip, 104 + textWidth("VÄSKA  "), 24, 0xf0c93a, 1);
@@ -1234,10 +1232,7 @@ export class PracticeScene extends Phaser.Scene {
     const panelY = 6;
     const panelW = 300;
     const panelH = 8 + rows.length * 14;
-    this.hud.fillStyle(0x0f380f, 1);
-    this.hud.fillRect(panelX, panelY, panelW, panelH);
-    this.hud.fillStyle(0xe7f0c4, 1);
-    this.hud.fillRect(panelX, panelY, panelW, 1);
+    paintPixelPanel(this.hud, panelX, panelY, panelW, panelH);
     rows.forEach((row, index) => {
       const y = panelY + 6 + index * 14;
       const color = row.active ? 0xf0c93a : 0xe7f0c4;
