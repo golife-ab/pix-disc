@@ -1,7 +1,7 @@
 import { STARTER_BAG } from "@/content/discs";
 import { type BagState, bagMenuRows } from "@/game/sim/bag";
 import { discColorsFor, type DiscMoldId } from "@/game/phaser/discView";
-import { paintText, textWidth } from "@/game/phaser/font";
+import { paintText, paintTextOutlined, textWidth } from "@/game/phaser/font";
 import { THROW_HUD_PANEL, type ThrowHudRow } from "@/game/phaser/throwHud";
 
 export const VIEW_W = 512;
@@ -81,14 +81,28 @@ export function drawMiniDisc(g: PixelGfx, x: number, y: number, color: number) {
   g.fillRect(x + 3, y + 2, 2, 1);
 }
 
-/** Ground mini + LÄGE label at the current player's throw spot. `cx,cy` is lie center. */
-export function drawLieMarker(g: PixelGfx, cx: number, cy: number) {
+/** Pixels above lie center for the LÄGE label (clears a 16px foot-origin sprite). */
+export const LIE_LABEL_OFFSET_Y = 22;
+
+export type LieMarkerOpts = {
+  /** Hide the word when the player already stands on the lie (avoids covering the sprite). */
+  atLie?: boolean;
+};
+
+/**
+ * Ground mini + LÄGE label at the current player's throw spot. `cx,cy` is lie center.
+ * Label sits on an ink plate (cream-on-ink) so mint grass does not wash it out.
+ */
+export function drawLieMarker(g: PixelGfx, cx: number, cy: number, opts: LieMarkerOpts = {}) {
   drawMiniDisc(g, cx - 4, cy - 4, UI.gold);
+  if (opts.atLie) return;
   const label = "LÄGE";
-  const lx = cx - Math.floor(textWidth(label) / 2);
-  const ly = cy - 16;
-  paintText(g, label, lx + 1, ly + 1, UI.ink, 1);
-  paintText(g, label, lx, ly, UI.cream, 1);
+  const tw = textWidth(label);
+  const lx = cx - Math.floor(tw / 2);
+  const ly = cy - LIE_LABEL_OFFSET_Y;
+  g.fillStyle(UI.ink, 1);
+  g.fillRect(lx - 2, ly - 2, tw + 4, 11);
+  paintTextOutlined(g, label, lx, ly, UI.cream, UI.navy, 1);
 }
 
 export function drawMeterWell(g: PixelGfx, x: number, y: number, w: number, h: number) {

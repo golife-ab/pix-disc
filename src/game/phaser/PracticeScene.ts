@@ -1512,8 +1512,14 @@ export class PracticeScene extends Phaser.Scene {
     if (lieSpot && showLie) {
       const mx = this.cmToPx(lieSpot.x);
       const my = this.cmToPx(lieSpot.y);
+      const atLie = canThrowFrom(
+        { x: this.playerX, y: this.playerY },
+        this.discCm,
+        this.obMark,
+        this.obRetrieved,
+      );
       this.worldGfx.setDepth(my);
-      drawLieMarker(this.worldGfx, mx, my);
+      drawLieMarker(this.worldGfx, mx, my, { atLie });
     }
     if (this.mode !== "aim" && this.mode !== "power") return;
     const origin = throwOrigin(this.discCm, this.obMark);
