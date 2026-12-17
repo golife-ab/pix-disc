@@ -94,6 +94,7 @@ import {
   discFlightPose,
   headingFromSamples,
   REST_DISC_VIEW,
+  resetDiscSpriteRotation,
   type DiscView,
 } from "@/game/phaser/discView";
 import {
@@ -284,7 +285,6 @@ export class PracticeScene extends Phaser.Scene {
     const discAdded = this.textures.addCanvas("disc", this.discCanvas);
     if (!discAdded) throw new Error("Discen fick ingen textur.");
     this.discTexture = discAdded;
-    this.applyDiscView(REST_DISC_VIEW);
 
     this.playerShadow = this.add.image(this.layout.tee.x, this.layout.tee.y, "shadow").setOrigin(0.5, 0.5);
     this.player = this.add.image(this.layout.tee.x, this.layout.tee.y, "player").setOrigin(0.5, 1);
@@ -292,6 +292,7 @@ export class PracticeScene extends Phaser.Scene {
     this.disc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
     this.heldShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
     this.heldDisc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
+    this.applyDiscView(REST_DISC_VIEW);
     this.basketSprite = this.add
       .image(this.layout.basket.x, this.layout.basket.y, "basket")
       .setOrigin(0.5, 1)
@@ -498,8 +499,7 @@ export class PracticeScene extends Phaser.Scene {
   private applyDiscView(view: DiscView) {
     const key = `${view.tilt}:${String(view.spin)}:${String(view.headingDeg)}`;
     if (key === this.paintedDiscKey) {
-      this.disc.setRotation(0);
-      this.heldDisc.setRotation(0);
+      resetDiscSpriteRotation(this.disc, this.heldDisc);
       return;
     }
     this.paintedDiscKey = key;
@@ -507,8 +507,7 @@ export class PracticeScene extends Phaser.Scene {
     if (!ctx) return;
     paintDisc(ctx, view);
     this.discTexture.refresh();
-    this.disc.setRotation(0);
-    this.heldDisc.setRotation(0);
+    resetDiscSpriteRotation(this.disc, this.heldDisc);
   }
 
   private resolvePlayerFrame(): PlayerFrame {
@@ -885,6 +884,10 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   applyCloudProfile(profile: Profile) {
+    if (!this.profile) {
+      this.registry.set("profile", profile);
+      return;
+    }
     if (
       this.profile.profileId === profile.profileId &&
       this.profile.updatedAt === profile.updatedAt &&
