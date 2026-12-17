@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { FAIRWAY } from "@/content/discs";
+import { PRACTICE, practiceFieldCm } from "@/content/courses/practice";
+import { discBySlot, type BagDisc } from "@/content/discs";
 import { simulateThrow, type Flight } from "@/game/sim/flight";
 import { cos1024, sin1024 } from "@/game/sim/trig";
 import { recordBasket, recordPenalty, recordThrow, startHole, type HoleState } from "@/game/sim/hole";
@@ -10,19 +11,15 @@ import { saveProfile, type Profile } from "@/profile/profile";
 
 const VIEW_W = 512;
 const VIEW_H = 288;
-const WORLD_W = 1024;
-const WORLD_H = 640;
-const PX_PER_METER = 4;
-const TEE = { x: 160, y: 320 };
-const BASKET = { x: TEE.x + 70 * PX_PER_METER, y: TEE.y };
-const BASKET_RADIUS_CM = 200;
-const BASKET_CATCH_CM = 150;
-const TREE = { x: 300, y: 258 };
-const TREE_R_CM = 150;
-const OB_X = 480;
-/** Vatten i världspixlar: söder om fairway. */
-const WATER = { x: 220, y: 360, w: 120, h: 56 };
-const PRACTICE_PAR = 3;
+const COURSE = PRACTICE;
+const WORLD_W = COURSE.world.w;
+const WORLD_H = COURSE.world.h;
+const PX_PER_METER = COURSE.pxPerMeter;
+const TEE = COURSE.tee;
+const BASKET = COURSE.basket;
+const TREE = COURSE.tree;
+const OB_X = COURSE.obX;
+const WATER = COURSE.water;
 const WALK_CM_PER_SEC = 1400;
 
 const SHIRTS = ["#e8d5a3", "#d64545", "#3d6fd4", "#f0c93a", "#7d4ea3", "#e07a32", "#2b2b2b", "#f4f4f4"];
@@ -61,7 +58,9 @@ export class PracticeScene extends Phaser.Scene {
   private obMark: Point | null = null;
   private obRetrieved = true;
   private previousLie: Point = { x: pxToCm(TEE.x), y: pxToCm(TEE.y) };
-  private hole: HoleState = startHole(PRACTICE_PAR);
+  private hole: HoleState = startHole(COURSE.par);
+  private bagSlot = 2;
+  private selectedDisc: BagDisc = discBySlot(2);
   private hintFlashUntil = 0;
   private korgUntil = 0;
   private waterFlashUntil = 0;
@@ -82,6 +81,9 @@ export class PracticeScene extends Phaser.Scene {
     c: Phaser.Input.Keyboard.Key;
     esc: Phaser.Input.Keyboard.Key;
     enter: Phaser.Input.Keyboard.Key;
+    one: Phaser.Input.Keyboard.Key;
+    two: Phaser.Input.Keyboard.Key;
+    three: Phaser.Input.Keyboard.Key;
   };
 
   constructor() {
@@ -133,8 +135,11 @@ export class PracticeScene extends Phaser.Scene {
       c: Phaser.Input.Keyboard.KeyCodes.C,
       esc: Phaser.Input.Keyboard.KeyCodes.ESC,
       enter: Phaser.Input.Keyboard.KeyCodes.ENTER,
+      one: Phaser.Input.Keyboard.KeyCodes.ONE,
+      two: Phaser.Input.Keyboard.KeyCodes.TWO,
+      three: Phaser.Input.Keyboard.KeyCodes.THREE,
     }) as PracticeScene["keys"];
-    keyboard.addCapture(["UP", "DOWN", "LEFT", "RIGHT", "SPACE", "C", "ESC", "ENTER"]);
+    keyboard.addCapture(["UP", "DOWN", "LEFT", "RIGHT", "SPACE", "C", "ESC", "ENTER", "ONE", "TWO", "THREE"]);
     this.placePlayer();
     this.syncDiscRest();
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
@@ -145,6 +150,7 @@ export class PracticeScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.onEsc();
     if (Phaser.Input.Keyboard.JustDown(this.keys.c) && this.mode === "walk") this.mode = "clothes";
     if (Phaser.Input.Keyboard.JustDown(this.keys.enter) && this.mode === "clothes") this.closeClothes();
+    if (this.mode === "walk") this.pickDisc();
     if (Phaser.Input.Keyboard.JustDown(this.keys.space)) this.onSpace(time);
 
     if (this.mode === "walk") this.walk(dt);
@@ -320,7 +326,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private resetHole() {
-    this.hole = startHole(PRACTICE_PAR);
+    this.hole = startHole(COURSE.par);
     this.discInBasket = false;
     this.obMark = null;
     this.obRetrieved = true;
@@ -333,25 +339,12 @@ export class PracticeScene extends Phaser.Scene {
     this.syncDiscRest();
   }
 
-  private practiceField() {
-    return {
-      trees: [{ x: pxToCm(TREE.x), y: pxToCm(TREE.y), r: TREE_R_CM }],
-      obLineX: pxToCm(OB_X),
-      water: [
-        {
-          x: pxToCm(WATER.x),
-          y: pxToCm(WATER.y),
-          w: pxToCm(WATER.w),
-          h: pxToCm(WATER.h),
-        },
-      ],
-      basket: {
-        x: pxToCm(BASKET.x),
-        y: pxToCm(BASKET.y),
-        r: BASKET_RADIUS_CM,
-        maxZ: BASKET_CATCH_CM,
-      },
-    };
+  private pickDisc() {
+    if (Phaser.Input.Keyboard.JustDown(this.keys.one)) this.bagSlot = 0;
+    else if (Phaser.Input.Keyboard.JustDown(this.keys.two)) this.bagSlot = 1;
+    else if (Phaser.Input.Keyboard.JustDown(this.keys.three)) this.bagSlot = 2;
+    else return;
+    this.selectedDisc = discBySlot(this.bagSlot);
   }
 
   private onEsc() {
@@ -403,9 +396,9 @@ export class PracticeScene extends Phaser.Scene {
       aimDegrees: Math.round(this.aim),
       hyzer: this.hyzer,
       power: this.power,
-      disc: FAIRWAY,
+      disc: this.selectedDisc.stats,
       wind: { x: 0, y: 0 },
-      field: this.practiceField(),
+      field: practiceFieldCm(COURSE),
     });
     this.flightStartedAt = time;
     this.mode = "fly";
@@ -512,6 +505,7 @@ export class PracticeScene extends Phaser.Scene {
 
     const strokes = `SLAG ${this.hole.strokes}`;
     paintText(this.hud, strokes, 8, 8, 0xe7f0c4, 1);
+    paintText(this.hud, this.selectedDisc.name, VIEW_W - 8 - textWidth(this.selectedDisc.name), 8, 0xe7f0c4, 1);
 
     if (time < this.hintFlashUntil) {
       const flash = this.obMark && !this.obRetrieved ? "HÄMTA DISCEN" : "GÅ TILL DISCEN";
@@ -568,13 +562,13 @@ export class PracticeScene extends Phaser.Scene {
   private hint(): string {
     if (this.mode === "aim") return "VÄNSTER HÖGER VINKEL  UPP NER HYZER  SPACE";
     if (this.mode === "power") return "SPACE LÅSER  ESC AVBRYTER";
-    if (this.mode === "fly") return "FAIRWAY";
+    if (this.mode === "fly") return this.selectedDisc.name;
     if (this.mode === "clothes") return "ESC STÄNGER";
     if (this.hole.complete) return "SPACE NYTT HÅL";
     if (this.obMark && !this.obRetrieved) return "GÅ TILL DISCEN  SPACE HÄMTAR";
     if (this.obMark) return "GÅ TILL MARKERINGEN  SPACE KASTAR";
     if (this.discInBasket) return "I KORGEN";
-    return "PILAR GÅR  SPACE SIKTAR  C KLÄDER";
+    return "PILAR GÅR  SPACE SIKTAR  1 2 3 DISC  C KLÄDER";
   }
 }
 
