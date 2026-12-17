@@ -61,7 +61,7 @@ async function shot(page: Page, name: string): Promise<string> {
 }
 
 test.describe("klädmeny", () => {
-  test("öppnas med C och med knappen C KLÄDER, rutor byter färg", async ({ page }) => {
+  test("öppnas med C och med bottenraden KLÄDER, rutor byter färg", async ({ page }) => {
     await page.goto("/");
     await page.waitForSelector("canvas", { state: "visible" });
     await startPractice(page);
@@ -88,7 +88,8 @@ test.describe("klädmeny", () => {
     await tapKey(page, "Escape");
     await expect.poll(async () => readMode(page)).toBe("walk");
 
-    await clickHud(page, layout.openBtn.x + layout.openBtn.w / 2, layout.openBtn.y + layout.openBtn.h / 2);
+    // Bottom-strip KLÄDER chip (x=144..208, y=268) — floating C KLÄDER removed.
+    await clickHud(page, 176, 276);
     await expect.poll(async () => readMode(page)).toBe("clothes");
     await shot(page, "03-clothes-button.png");
 
