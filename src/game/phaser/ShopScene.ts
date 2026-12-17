@@ -252,9 +252,10 @@ export class ShopScene extends Phaser.Scene {
 
   private leaveShop() {
     this.closeInspect();
-    const target = this.launch.returnTo;
-    if (target === "practice") this.scene.start("practice");
-    else this.scene.start("lobby");
+    const target = this.launch.returnTo === "practice" ? "practice" : "lobby";
+    // Stop shop (teardown presence); wake the slept caller so lobby room / hole state survive.
+    this.scene.stop();
+    this.scene.wake(target);
   }
 
   private onPointer(pointer: Phaser.Input.Pointer) {

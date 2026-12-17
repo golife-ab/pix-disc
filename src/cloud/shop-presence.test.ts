@@ -88,6 +88,23 @@ describe("shop-presence", () => {
     expect(shopPresenceFingerprint(draft)).not.toBe(shopPresenceFingerprint({ ...draft, x: 11 }));
   });
 
+  test("publish armar onDisconnect clear", async () => {
+    const client = createMemoryRtdb();
+    const sync = createShopPresenceSync(client, "DROP", { now: () => "t1" });
+    await sync.publishPresence({
+      uid: "u1",
+      x: 10,
+      y: 20,
+      pose: "front",
+      facingLeft: false,
+      frame: "idle",
+      clothes: { hat: 0, hair: 0, shirt: 0, pants: 0, shoes: 0 },
+    });
+    expect(await client.get(roomShopPresencePath("DROP", "u1"))).toMatchObject({ x: 10 });
+    await client.flushDisconnect();
+    expect(await client.get(roomShopPresencePath("DROP", "u1"))).toBeNull();
+  });
+
   test("remoteShopPresenceExcept droppar dig själv", () => {
     const seats = parseShopPresenceMap({
       u1: {

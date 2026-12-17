@@ -2,8 +2,14 @@ import type { RtdbClient } from "@/cloud/lobby-rtdb";
 
 type Tree = Record<string, unknown>;
 
+export type MemoryRtdb = RtdbClient & {
+  root: Tree;
+  /** Test helper: run queued onDisconnect clears. */
+  flushDisconnect(): Promise<void>;
+};
+
 /** In-memory RTDB with nested paths + `on()` — mirrors Firebase merge semantics. */
-export function createMemoryRtdb(): RtdbClient & { root: Tree } {
+export function createMemoryRtdb(): MemoryRtdb {
   const root: Tree = {};
   const listeners = new Map<string, Set<(value: unknown) => void>>();
 
@@ -48,6 +54,8 @@ export function createMemoryRtdb(): RtdbClient & { root: Tree } {
     }
   }
 
+  const disconnectClears = new Set<string>();
+
   return {
     root,
     async get(path) {
@@ -69,6 +77,16 @@ export function createMemoryRtdb(): RtdbClient & { root: Tree } {
         set!.delete(cb);
         if (set!.size === 0) listeners.delete(path);
       };
+    },
+    async onDisconnectClear(path) {
+      disconnectClears.add(path);
+    },
+    async flushDisconnect() {
+      for (const path of [...disconnectClears]) {
+        setAt(path, null);
+        notify(path);
+      }
+      disconnectClears.clear();
     },
   };
 }

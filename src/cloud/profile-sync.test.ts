@@ -115,3 +115,28 @@ test("nyare remote kläder behåller lokal bättre personbästa", () => {
   expect(resolved?.profile.bests?.practice?.total).toBe(16);
   expect(resolved?.push).toBe(true);
 });
+
+test("hydrate slår ihop klirr/owned även när remote kläder vinner", () => {
+  const local: Profile = {
+    ...base,
+    klirr: 40,
+    owned: ["approach"],
+    bagSlots: 5,
+    updatedAt: "2026-12-17T10:00:00.000Z",
+  };
+  const remote: Profile = {
+    ...base,
+    profileId: "uid-9",
+    shirt: 7,
+    klirr: 90,
+    owned: ["driver"],
+    bagSlots: 10,
+    updatedAt: "2026-12-17T13:00:00.000Z",
+  };
+  const resolved = resolveCloudProfile(local, remote, "uid-9");
+  expect(resolved?.profile.shirt).toBe(7);
+  expect(resolved?.profile.klirr).toBe(90);
+  expect(resolved?.profile.owned).toEqual(["approach", "driver"]);
+  expect(resolved?.profile.bagSlots).toBe(10);
+  expect(resolved?.push).toBe(true);
+});

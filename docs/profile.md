@@ -42,7 +42,7 @@ type Profile = {
 
 Regler: bara ägaren får läsa och skriva sitt dokument. Ingen delete. `bests` är valfritt så gamla klienter fortfarande kan spara. `klirr` / `owned` / `bagSlots` krävs vid skrivning (klienten fyller defaults). Prototype-regler — granska innan spelet delas brett.
 
-Butik: scen `"shop"`, öppnas med **K** / BUTIK från lobby eller övning. Launch: `shopLaunch = { roomCode, returnTo }`. Online-rum delar `shopPresence` så ni ser varandra gå.
+Butik: scen `"shop"`, öppnas med **K** / BUTIK från lobby eller övning. Launch: `shopLaunch = { roomCode, returnTo }`. Öppning **sover** lobby/övning (inte `scene.start`) så rum-watch och hål/scorecard överlever; lämna väcker anroparen. Online-rum delar `shopPresence` (onDisconnect + leave clear). Klirr tjänas vid avslutad scorerunda (övning = 0; par 25, under +10/slag tak 80, över 15, ess +20) — klientstub tills fas 4. Hydrate slår ihop `klirr`/`owned`/`bagSlots` mellan cache och Firestore.
 
 Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pixdisc/rooms/{kod}`. En gäst skriver bara sin egen sits. Ingen öppen matchning.
 

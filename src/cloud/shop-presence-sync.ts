@@ -21,14 +21,20 @@ export function createShopPresenceSync(
   options: { now: () => string },
 ): ShopPresenceSync {
   let lastFingerprint: string | null = null;
+  const disconnectArmed = new Set<string>();
   return {
     async publishPresence(draft) {
       const fingerprint = shopPresenceFingerprint(draft);
       const at = options.now();
       const record = shopPresenceRecord(draft, at);
+      const path = roomShopPresencePath(code, draft.uid);
       if (fingerprint !== lastFingerprint) {
         lastFingerprint = fingerprint;
-        await client.set(roomShopPresencePath(code, draft.uid), record);
+        await client.set(path, record);
+      }
+      if (!disconnectArmed.has(draft.uid) && client.onDisconnectClear) {
+        disconnectArmed.add(draft.uid);
+        await client.onDisconnectClear(path);
       }
       return {
         uid: draft.uid,
@@ -48,6 +54,7 @@ export function createShopPresenceSync(
     },
     async clearPresence(uid) {
       lastFingerprint = null;
+      disconnectArmed.delete(uid);
       await client.set(roomShopPresencePath(code, uid), null);
     },
   };

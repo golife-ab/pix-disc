@@ -22,14 +22,20 @@ export function createPresenceSync(
   options: { now: () => string },
 ): PresenceSync {
   let lastFingerprint: string | null = null;
+  const disconnectArmed = new Set<string>();
   return {
     async publishPresence(draft) {
       const fingerprint = presenceFingerprint(draft);
       const at = options.now();
       const record = roomPresenceRecord(draft, at);
+      const path = roomPresencePath(code, draft.uid);
       if (fingerprint !== lastFingerprint) {
         lastFingerprint = fingerprint;
-        await client.set(roomPresencePath(code, draft.uid), record);
+        await client.set(path, record);
+      }
+      if (!disconnectArmed.has(draft.uid) && client.onDisconnectClear) {
+        disconnectArmed.add(draft.uid);
+        await client.onDisconnectClear(path);
       }
       return {
         uid: draft.uid,
@@ -53,6 +59,7 @@ export function createPresenceSync(
     },
     async clearPresence(uid) {
       lastFingerprint = null;
+      disconnectArmed.delete(uid);
       await client.set(roomPresencePath(code, uid), null);
     },
   };

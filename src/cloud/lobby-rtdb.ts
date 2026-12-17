@@ -17,6 +17,8 @@ export type RtdbClient = {
   set(path: string, value: unknown): Promise<void>;
   /** Subscribe to path; callback gets current value (null if missing). */
   on(path: string, cb: (value: unknown) => void): () => void;
+  /** Clear path when the client disconnects (tab close / network drop). Optional for memory stubs. */
+  onDisconnectClear?(path: string): Promise<void>;
 };
 
 export function createRtdbLobbyBackend(
