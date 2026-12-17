@@ -7,7 +7,7 @@ import {
   lobbyRoomButtons,
   playActionButtons,
 } from "@/game/phaser/hudButtons";
-import { dpadHit, hitBagSlot } from "@/game/phaser/pixelUi";
+import { dpadHit, hitBagSlot, prefersOnScreenDpad } from "@/game/phaser/pixelUi";
 import { hitThrowHud, throwHudRows } from "@/game/phaser/throwHud";
 import { createHostRoom, createLobbyState, enterRoom } from "@/game/sim/lobby";
 
@@ -107,6 +107,7 @@ describe("klickbara knappar", () => {
     expect(dpadHit(30, 205)).toBe("up");
     expect(dpadHit(12, 222)).toBe("left");
     expect(dpadHit(200, 200)).toBeNull();
+    expect(prefersOnScreenDpad({ matches: false })).toBe(false);
   });
 
   test("kast-HUD klickar samma som pilar och W/S", () => {

@@ -178,6 +178,7 @@ export function klirrChipLabel(balance: number): string {
  * One readable turn/score block:
  * hole → strokes(+disc) → TUR only when multi → round → Klirr.
  * Solo drops the SPELARE/TUR echo (nameplate covers identity).
+ * Guest seats use compact Spelare-XXXX → S-XXXX (same as world plates).
  */
 export function scorePlateRows(score: ScoreHud): ScorePlateRow[] {
   const rows: ScorePlateRow[] = [{ text: score.hole, color: UI.ink }];
@@ -186,12 +187,13 @@ export function scorePlateRows(score: ScoreHud): ScorePlateRow[] {
 
   const turnLabel = score.turn?.trim() || null;
   if (turnLabel) {
-    const activeUpper = score.active.trim().toUpperCase();
-    const turnIsEcho = turnLabel === activeUpper || turnLabel === `TUR ${activeUpper}`;
-    if (turnIsEcho) {
-      rows.push({ text: activeUpper, color: UI.navy });
+    const activeCompact = compactDisplayName(score.active);
+    const turnBody = turnLabel.startsWith("TUR ") ? turnLabel.slice(4).trim() : turnLabel;
+    const turnCompact = compactDisplayName(turnBody);
+    if (turnCompact === activeCompact) {
+      rows.push({ text: activeCompact, color: UI.navy });
     } else {
-      rows.push({ text: turnLabel, color: UI.rust });
+      rows.push({ text: `TUR ${turnCompact}`, color: UI.rust });
     }
   }
 
@@ -440,6 +442,19 @@ export function dpadHit(px: number, py: number): DpadDir | null {
     if (px >= cell.x && px < cell.x + cell.w && py >= cell.y && py < cell.y + cell.h) return cell.dir;
   }
   return null;
+}
+
+/**
+ * Show on-screen d-pad only when the primary pointer is coarse (phone/tablet).
+ * Desktop mouse/keyboard hides it — arrows still move. Injectable for tests.
+ */
+export function prefersOnScreenDpad(
+  media: Pick<MediaQueryList, "matches"> | null =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(pointer: coarse)")
+      : null,
+): boolean {
+  return media?.matches === true;
 }
 
 export function drawDpad(g: PixelGfx, held: DpadDir | null) {

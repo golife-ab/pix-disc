@@ -17,6 +17,7 @@ import {
   hexColor,
   holeInfoLine,
   klirrChipLabel,
+  prefersOnScreenDpad,
   scorePlateRows,
   scorePlateSize,
   windowNineSlicePixels,
@@ -113,6 +114,31 @@ describe("pixel-UI", () => {
     expect(rows.some((row) => row.text.startsWith("TUR "))).toBe(false);
   });
 
+  test("scorePlate kompakterar Spelare-XXXX som världsplåtar", () => {
+    const echo = scorePlateRows({
+      hole: "H1  PAR3  70M",
+      strokes: "SLAG 1",
+      active: "Spelare-JXI2",
+      turn: "TUR Spelare-JXI2",
+      round: null,
+      disc: null,
+      klirr: 50,
+    });
+    expect(echo.map((row) => row.text)).toEqual(["H1  PAR3  70M", "SLAG 1", "S-JXI2", "50 KLIRR"]);
+
+    const away = scorePlateRows({
+      hole: "H1  PAR3  70M",
+      strokes: "SLAG 1",
+      active: "Spelare-JXI2",
+      turn: "TUR Spelare-ABCD",
+      round: null,
+      disc: null,
+      klirr: 50,
+    });
+    expect(away.map((row) => row.text)).toContain("TUR S-ABCD");
+    expect(away.some((row) => row.text.includes("SPELARE-"))).toBe(false);
+  });
+
   test("Klirr i scoreplåt — kursknappar under utan klipp", () => {
     const score = {
       hole: "H1  PAR3  70M",
@@ -155,6 +181,12 @@ describe("pixel-UI", () => {
     const { gfx, rects } = mockGfx();
     drawNameplate(gfx, "Spelare-JXI2", 40, 80, { you: false });
     expect(rects.some((rect) => rect.color === UI.navy && rect.h === 1)).toBe(true);
+  });
+
+  test("d-pad bara på coarse pointer (touch), inte desktop-mus", () => {
+    expect(prefersOnScreenDpad({ matches: true })).toBe(true);
+    expect(prefersOnScreenDpad({ matches: false })).toBe(false);
+    expect(prefersOnScreenDpad(null)).toBe(false);
   });
 
   test("hårdhetsmätare fyller innermått", () => {
