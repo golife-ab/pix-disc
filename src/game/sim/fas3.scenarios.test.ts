@@ -61,6 +61,7 @@ describe("Fas 3 scenarier", () => {
     let state = createGroup(["Ada"], TEE, BASKET, 3);
     for (let i = 0; i < 6; i += 1) {
       state = recordPlayerThrow(state, "p0");
+      state = updateLie(state, "p0", { x: 1000, y: 0 });
       expect(state.players[0]!.complete).toBe(false);
     }
     state = recordPlayerThrow(state, "p0");
@@ -82,6 +83,19 @@ describe("Fas 3 scenarier", () => {
     expect(JARVA_FRONT9.holes[1]!.obX).not.toBeNull();
     expect(JARVA_FRONT9.holes[2]!.obX).not.toBeNull();
     expect(JARVA_FRONT9.holes[3]!.water.length).toBeGreaterThan(0);
+  });
+
+  test("tre spelare: away börjar först när alla slagit ut", () => {
+    let state = createGroup(["Ada", "Bo", "Cia"], TEE, BASKET, 3);
+    state = recordPlayerThrow(state, "p0");
+    state = updateLie(state, "p0", { x: 100, y: 0 });
+    expect(turnPlayerId(state)).toBe("p1");
+    state = recordPlayerThrow(state, "p1");
+    state = updateLie(state, "p1", { x: 200, y: 0 });
+    expect(turnPlayerId(state)).toBe("p2");
+    state = recordPlayerThrow(state, "p2");
+    state = updateLie(state, "p2", { x: 9000, y: 0 });
+    expect(turnPlayerId(state)).toBe("p0");
   });
 
   test("multi-hål: createGroup med samma namn resetar till nästa tee/korg", () => {

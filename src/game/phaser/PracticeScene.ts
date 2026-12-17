@@ -685,6 +685,7 @@ export class PracticeScene extends Phaser.Scene {
       basketCm,
       this.layout.par,
       previousActive,
+      teleport ? undefined : this.group,
     );
     this.runtimes = freshRuntimesForGroup(this.group, teeCm, this.bag.slot);
     if (keepWalk) {
@@ -893,7 +894,7 @@ export class PracticeScene extends Phaser.Scene {
         this.discCm = { ...this.previousLie };
         this.obMark = null;
         this.obRetrieved = true;
-        this.group = recordPlayerPenalty(this.group, playerId);
+        this.group = recordPlayerPenalty(this.group, playerId, { sameLie: true });
         this.persistActiveRuntime();
         this.syncActiveLie();
         this.syncHoleFromGroup();
