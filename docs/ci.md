@@ -7,26 +7,19 @@ PixDisc mirrors **`plan-web-test` / `zendy-web-test`** (not plan/zendy prod):
 | **Vercel ↔ GitHub** | Stay linked. Do **not** `vercel git disconnect`. |
 | **PR / non-`main`** | No Vercel builds (no previews). |
 | **`main` push** | Vercel **Git integration** builds **production**. |
-| **Actions on `main`** | [`deploy-vercel.yml`](../.github/workflows/deploy-vercel.yml) waits on that Vercel commit status (same as plan/zendy test). |
+| **Actions on `main`** | None required for deploy — previews-off + Git integration is enough. Do **not** add a `deploy-vercel` poll/hook workflow. |
 | **PR confidence** | [`pix-disc-pr.yml`](../.github/workflows/pix-disc-pr.yml) only — merge on **CI passed**, ignore Vercel on PRs. |
 
 Prod projects (`plan-web`, `zendy-web`) use manual Actions `vercel deploy` / Ignored Build Step `exit 0` — **not** the PixDisc model.
 
-## Deploy path (like plan/zendy test)
+## Deploy path
 
 ```
 push to main
     → Vercel Git integration builds production (pix-disc)
-    → Actions "Deploy (Vercel)" polls commit status until success
-
-workflow_dispatch (Actions → Deploy (Vercel))
-    → POST deploy hook (GitHub environment `vercel`, secret `VERCEL_DEPLOY_HOOK`)
-    → same wait job
 ```
 
-`deploy-vercel.yml` is **`push.branches: [main]` only** — it must not run (or red-check) feature/PR branches. Actions expressions in that file use **single quotes** (`github.event_name == 'workflow_dispatch'`); double quotes invalidate the workflow and GitHub then fails the check on every push.
-
-Optional one-time setup for manual redeploy: create a Vercel Deploy Hook for production on project `pix-disc`, add GitHub Environment `vercel` with secret `VERCEL_DEPLOY_HOOK`.
+No Actions deploy-hook / status-poller. Previews stay off via project settings + `vercel.json` below.
 
 ## Vercel project settings (already applied)
 
@@ -61,5 +54,7 @@ Zendy test shape:
 | **CI passed** | Aggregate gate |
 
 Friends gate (`e2e/friends-firebase-smoke.spec.ts`): host sees joiner → shared hole → avatars → synced throw. CI copies `.env.example` → `.env.local` so the Next build inlines **FIREBASE RUM**. If the lobby shows **LOKALT RUM**, the smoke **fails** with a clear message (does not skip in CI). Local-only: `npm run test:e2e:friends`.
+
+**Fas 3:** one shared feature branch `cursor/fas3-friends-ready` → one PR to `main`. Workers push commits there; do not open separate PRs.
 
 Manual: Actions → **pix-disc-pr** → Run workflow.
