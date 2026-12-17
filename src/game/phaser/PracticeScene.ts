@@ -96,7 +96,6 @@ import {
   drawBagPanel,
   drawBanner,
   drawDpad,
-  drawKlirrChip,
   drawLieMarker,
   drawMessageBar,
   drawNameplate,
@@ -1916,7 +1915,6 @@ export class PracticeScene extends Phaser.Scene {
 
     const score = this.scoreHud();
     drawScorePlate(this.hud, score);
-    drawKlirrChip(this.hud, this.profile.klirr, score);
 
     if (time < this.hintFlashUntil) {
       const flash =
@@ -2018,6 +2016,7 @@ export class PracticeScene extends Phaser.Scene {
           : this.bag.holding
             ? this.selectedDisc.name
             : `TOM ${this.selectedDisc.name}`,
+      klirr: this.profile.klirr,
     };
   }
 
