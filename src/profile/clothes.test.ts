@@ -57,10 +57,8 @@ describe("kläder", () => {
 
   test("klick på C KLÄDER, rutor, pilar, SPARA och STÄNG", () => {
     const layout = clothesLayout();
-    expect(hitClothes(layout.openBtn.x + 1, layout.openBtn.y + 1, false)).toEqual({
-      type: "open",
-    });
-    expect(hitClothes(layout.openBtn.x + 1, layout.openBtn.y + 1, true)).toBeNull();
+    // Floating open chip removed — open via bottom strip / C key only.
+    expect(hitClothes(400, 20, false)).toBeNull();
 
     const hair = layout.rows[1]!;
     expect(hitClothes(hair.row.x + 2, hair.row.y + 2, true, "hat")).toEqual({

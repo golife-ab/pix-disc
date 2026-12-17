@@ -8,7 +8,6 @@ import {
   CLOTHES_HELP_SAVE,
   clothesLayout,
   hexColor,
-  OPEN_LABEL,
   SAVE_LABEL,
   SLOT_LABELS,
   slotCount,
@@ -27,12 +26,6 @@ type HudG = {
 function fillRect(hud: HudG, rect: UiRect, color: number) {
   hud.fillStyle(color, 1);
   hud.fillRect(rect.x, rect.y, rect.w, rect.h);
-}
-
-export function drawClothesOpenButton(hud: HudG) {
-  const { openBtn } = clothesLayout();
-  paintPixelButton(hud, openBtn.x, openBtn.y, openBtn.w, openBtn.h, false);
-  paintText(hud, OPEN_LABEL, openBtn.x + 6, openBtn.y + 3, UI.ink, 1);
 }
 
 export function drawClothesPanel(

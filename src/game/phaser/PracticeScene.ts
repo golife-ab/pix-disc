@@ -119,7 +119,7 @@ import {
   type Point,
 } from "@/game/sim/throwgate";
 import { ensureAudio, playBasket, playBirdie, playThrow } from "@/game/audio/sfx";
-import { drawClothesOpenButton, drawClothesPanel } from "@/game/phaser/clothesHud";
+import { drawClothesPanel } from "@/game/phaser/clothesHud";
 import { paintTextOutlined } from "@/game/phaser/font";
 import {
   courseButtons,
@@ -664,6 +664,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private switchCourse() {
+    if (this.online) return;
     const pick =
       Phaser.Input.Keyboard.JustDown(this.keys.b)
         ? "jarva-front9"
@@ -1386,17 +1387,19 @@ export class PracticeScene extends Phaser.Scene {
       this.startThrowReplay(this.time.now);
       return;
     }
-    const courseId = hitHudButton(this.courseHudButtons(), at.x, at.y);
-    const courseMap: Record<string, string> = {
-      practice: "practice",
-      jarva: "jarva-front9",
-      skog: "skogsbana",
-      back18: "jarva-back18",
-    };
-    if (courseId && courseMap[courseId]) {
-      this.registry.set("courseId", courseMap[courseId]);
-      this.scene.restart();
-      return;
+    if (!this.online) {
+      const courseId = hitHudButton(this.courseHudButtons(), at.x, at.y);
+      const courseMap: Record<string, string> = {
+        practice: "practice",
+        jarva: "jarva-front9",
+        skog: "skogsbana",
+        back18: "jarva-back18",
+      };
+      if (courseId && courseMap[courseId]) {
+        this.registry.set("courseId", courseMap[courseId]);
+        this.scene.restart();
+        return;
+      }
     }
     this.onHudPointer(pointer);
   }
@@ -1419,6 +1422,7 @@ export class PracticeScene extends Phaser.Scene {
     return playActionButtons({
       mode: this.mode,
       twoPlayers: !this.online && this.group.players.length > 1,
+      hotSeat: !this.online,
       bagOpen: this.mode === "bag",
       spaceLabel: walkSpace,
       spaceEnabled: this.canPressWalkSpace(),
@@ -2275,9 +2279,6 @@ export class PracticeScene extends Phaser.Scene {
       drawToast(this.hud, `${this.activePlayer().name.toUpperCase()} KLAR`);
     }
 
-    if (this.mode === "walk") {
-      drawClothesOpenButton(this.hud);
-    }
     if (this.mode === "clothes") {
       drawClothesPanel(
         this.hud,
@@ -2294,7 +2295,8 @@ export class PracticeScene extends Phaser.Scene {
     drawButtons(this.hud, this.playButtons());
     if (this.mode === "walk") {
       const y = courseSwitcherY(this.scoreHud());
-      drawButtons(this.hud, this.courseHudButtons());
+      // Online: lobby already chose the course — hide mode chips that fight the score plate.
+      if (!this.online) drawButtons(this.hud, this.courseHudButtons());
       drawButtons(this.hud, [replayButton(Boolean(this.lastThrowReplay), y)]);
     }
     if (time < this.achievementFlashUntil && this.achievementFlashLabel) {

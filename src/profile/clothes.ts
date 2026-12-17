@@ -73,7 +73,6 @@ export const SLOT_LABELS: Record<ClothesSlot, string> = {
   shoes: "SKOR",
 };
 
-export const OPEN_LABEL = "C KLÄDER";
 export const SAVE_LABEL = "ENTER SPARA";
 export const CLOSE_LABEL = "ESC STÄNG";
 export const CLOTHES_HELP_ROW = "UPP NER RAD";
@@ -99,7 +98,6 @@ export type ClothesRowLayout = {
 };
 
 export type ClothesLayout = {
-  openBtn: UiRect;
   panel: UiRect;
   rows: ClothesRowLayout[];
   swatches: { index: number; rect: UiRect }[];
@@ -251,8 +249,6 @@ export function slotByDelta(slot: ClothesSlot, delta: number): ClothesSlot {
 
 export function clothesLayout(): ClothesLayout {
   const panel: UiRect = { x: 312, y: 8, w: 192, h: 252 };
-  const openW = labelWidth(OPEN_LABEL) + 12;
-  const openBtn: UiRect = { x: GAME_VIEW.w - 8 - openW, y: 20, w: openW, h: 13 };
   const rows: ClothesRowLayout[] = CLOTHES_SLOTS.map((slot, i) => {
     const y = panel.y + 22 + i * 16;
     return {
@@ -280,7 +276,7 @@ export function clothesLayout(): ClothesLayout {
     w: labelWidth(CLOSE_LABEL) + 12,
     h: 13,
   };
-  return { openBtn, panel, rows, swatches, saveBtn, closeBtn };
+  return { panel, rows, swatches, saveBtn, closeBtn };
 }
 
 export function pointInRect(x: number, y: number, rect: UiRect): boolean {
@@ -294,9 +290,8 @@ export function hitClothes(
   cursor: ClothesSlot = "hat",
 ): ClothesHit | null {
   const layout = clothesLayout();
-  if (!open) {
-    return pointInRect(x, y, layout.openBtn) ? { type: "open" } : null;
-  }
+  // Open via bottom-strip KLÄDER / C — floating open chip removed to declutter course chrome.
+  if (!open) return null;
   if (pointInRect(x, y, layout.saveBtn)) return { type: "save" };
   if (pointInRect(x, y, layout.closeBtn)) return { type: "close" };
   const visible = slotCount(cursor);
