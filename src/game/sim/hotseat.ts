@@ -94,6 +94,19 @@ export function namesFromGroup(group: GroupHoleState): string[] {
   return group.players.map((player) => player.name);
 }
 
+export function renameGroupPlayer(
+  group: GroupHoleState,
+  playerId: string,
+  name: string,
+): GroupHoleState {
+  return {
+    ...group,
+    players: group.players.map((player) =>
+      player.id === playerId ? { ...player, name } : player,
+    ),
+  };
+}
+
 /** Fresh hole state for the same roster; keeps active seat by index when possible. */
 export function recreateGroupAtTee(
   names: string[],
