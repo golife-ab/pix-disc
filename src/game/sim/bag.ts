@@ -89,7 +89,15 @@ export function canSwapDisc(mode: PlayMode): boolean {
   return mode !== "fly";
 }
 
-/** Full VÄSKA panel is a menu overlay — closed on walk so arrows still move. */
+/**
+ * Full VÄSKA panel may open during walk / aim / power.
+ * Blocked while the disc is flying, and while clothes overlay owns input.
+ */
+export function canOpenBag(mode: PlayMode): boolean {
+  return mode === "walk" || mode === "aim" || mode === "power";
+}
+
+/** Full VÄSKA panel is a menu overlay — closed so walk/aim arrows still move. */
 export function bagMenuActive(mode: PlayMode): boolean {
   return mode === "bag";
 }

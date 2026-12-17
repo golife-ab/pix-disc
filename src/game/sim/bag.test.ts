@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   bagMenuActive,
   bagMenuRows,
+  canOpenBag,
   canSwapDisc,
   closeBag,
   moveBagCursor,
@@ -95,6 +96,15 @@ describe("väska", () => {
     expect(canSwapDisc("bag")).toBe(true);
     expect(canSwapDisc("clothes")).toBe(true);
     expect(canSwapDisc("fly")).toBe(false);
+  });
+
+  test("väska öppnas i walk/aim/power, inte i luften eller kläder", () => {
+    expect(canOpenBag("walk")).toBe(true);
+    expect(canOpenBag("aim")).toBe(true);
+    expect(canOpenBag("power")).toBe(true);
+    expect(canOpenBag("fly")).toBe(false);
+    expect(canOpenBag("clothes")).toBe(false);
+    expect(canOpenBag("bag")).toBe(false);
   });
 
   test("stäng utan val lämnar slot orörd", () => {
