@@ -8,6 +8,7 @@ function throwFrom(partial: Partial<ThrowInput> & { power?: number }): ThrowInpu
     y: 0,
     aimDegrees: 0,
     hyzer: 0,
+    nose: 0,
     power: 80,
     disc: FAIRWAY,
     wind: { x: 0, y: 0 },
