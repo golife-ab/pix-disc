@@ -101,6 +101,7 @@ export type PlayHudKind =
   | "space"
   | "bag"
   | "clothes"
+  | "shop"
   | "guest"
   | "turn"
   | "lobby"
@@ -125,17 +126,18 @@ export function playActionButtons(input: {
       id: "space",
       x: 4,
       y,
-      w: 88,
+      w: 72,
       h: 16,
       label: input.spaceLabel ?? "KAST",
       shortcut: input.bagOpen ? "ENTER" : "SPACE",
       enabled: input.mode === "bag" ? true : (input.spaceEnabled ?? true),
     },
-    { id: "bag", x: 94, y, w: 80, h: 16, label: "VÄSKA", shortcut: "V", enabled: true, selected: input.bagOpen },
-    { id: "clothes", x: 176, y, w: 80, h: 16, label: "KLÄDER", shortcut: "C", enabled: true },
-    { id: "guest", x: 258, y, w: 80, h: 16, label: "GÄST", shortcut: "H", enabled: true },
-    { id: "turn", x: 340, y, w: 72, h: 16, label: "TUR", shortcut: "T", enabled: input.twoPlayers },
-    { id: "lobby", x: 414, y, w: 94, h: 16, label: "LOBBY", shortcut: "L", enabled: true },
+    { id: "bag", x: 78, y, w: 64, h: 16, label: "VÄSKA", shortcut: "V", enabled: true, selected: input.bagOpen },
+    { id: "clothes", x: 144, y, w: 64, h: 16, label: "KLÄDER", shortcut: "C", enabled: true },
+    { id: "shop", x: 210, y, w: 64, h: 16, label: "BUTIK", shortcut: "K", enabled: true },
+    { id: "guest", x: 276, y, w: 56, h: 16, label: "GÄST", shortcut: "H", enabled: true },
+    { id: "turn", x: 334, y, w: 56, h: 16, label: "TUR", shortcut: "T", enabled: input.twoPlayers },
+    { id: "lobby", x: 392, y, w: 116, h: 16, label: "LOBBY", shortcut: "L", enabled: true },
   ];
   switch (input.mode) {
     case "walk":

@@ -15,6 +15,11 @@
               ".write": "auth != null && auth.uid === $uid"
             }
           },
+          "shopPresence": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid"
+            }
+          },
           "throws": {
             "$id": {
               ".write": "auth != null && data.parent().parent().child('seats').hasChild(auth.uid) && !data.exists() && newData.child('uid').val() === auth.uid"

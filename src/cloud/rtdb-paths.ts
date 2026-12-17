@@ -25,6 +25,15 @@ export function roomPresencePath(code: string, uid: string): string {
   return `${roomPresenceRootPath(code)}/${uid}`;
 }
 
+/** Walkable butik — separate from course presence so worlds do not collide. */
+export function roomShopPresenceRootPath(code: string): string {
+  return `${roomPath(code)}/shopPresence`;
+}
+
+export function roomShopPresencePath(code: string, uid: string): string {
+  return `${roomShopPresenceRootPath(code)}/${uid}`;
+}
+
 /** Append-only throws for fas 7. Lobby does not write here yet. */
 export function roomThrowsPath(code: string): string {
   return `${roomPath(code)}/throws`;

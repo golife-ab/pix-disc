@@ -22,6 +22,11 @@ export const PIXDISC_RTDB_RULES = {
               ".write": "auth != null && auth.uid === $uid",
             },
           },
+          shopPresence: {
+            $uid: {
+              ".write": "auth != null && auth.uid === $uid",
+            },
+          },
           throws: {
             $id: {
               ".write":
