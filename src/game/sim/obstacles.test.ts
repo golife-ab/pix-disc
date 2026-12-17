@@ -98,6 +98,38 @@ describe("hinder i bestämd flykt", () => {
     expect(flight.obCrossing).toBeUndefined();
   });
 
+  test("kast från OB-markeringen inåt är inte nytt OB", () => {
+    const flight = simulateThrow(
+      throwFrom({
+        x: 5100,
+        y: 0,
+        aimDegrees: 180,
+        power: 100,
+        field: { obLineX: 5000 },
+      }),
+    );
+
+    expect(flight.outcome).toBe("ground");
+    expect(flight.obCrossing).toBeUndefined();
+    expect(flight.landing.x).toBeLessThan(5000);
+  });
+
+  test("kast från OB-markeringen som stannar ute är fortfarande OB", () => {
+    const flight = simulateThrow(
+      throwFrom({
+        x: 5100,
+        y: 0,
+        aimDegrees: 0,
+        power: 80,
+        field: { obLineX: 5000 },
+      }),
+    );
+
+    expect(flight.outcome).toBe("ob");
+    expect(flight.obCrossing).toEqual({ x: 5100, y: 0 });
+    expect(flight.landing.x).toBeGreaterThan(5100);
+  });
+
   test("obstacleen påverkar inte determinismen", () => {
     const input = throwFrom({
       power: 90,

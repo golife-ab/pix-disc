@@ -45,3 +45,18 @@ export function canThrowFrom(
 export function throwOrigin(disc: Point, obCrossing: Point | null): Point {
   return obCrossing ?? disc;
 }
+
+/**
+ * When a throw from the OB mark starts, clear pending OB so the marker vanishes
+ * immediately. Origin is captured before the clear.
+ */
+export function beginThrowFromOb(
+  disc: Point,
+  obCrossing: Point | null,
+): { origin: Point; obCrossing: null; retrieved: true } {
+  return {
+    origin: throwOrigin(disc, obCrossing),
+    obCrossing: null,
+    retrieved: true,
+  };
+}
