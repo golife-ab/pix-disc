@@ -17,7 +17,7 @@ import {
   wrapAccountCursor,
 } from "@/game/phaser/accountHud";
 import type { ShopLaunch } from "@/game/phaser/shopHud";
-import { paintText, textWidth } from "@/game/phaser/font";
+import { paintText, paintTextOutlined, textWidth } from "@/game/phaser/font";
 import {
   drawButtons,
   hitHudButton,
@@ -37,6 +37,7 @@ import {
   seatChromeLines,
   seatLineY,
 } from "@/game/phaser/seatChrome";
+import { paintLobbyTown } from "@/game/phaser/worldArt";
 import {
   HOME_ITEMS,
   ROOM_ITEMS,
@@ -103,6 +104,7 @@ export class LobbyScene extends Phaser.Scene {
     this.backend = getLobbyBackend();
     this.state = createLobbyState(this.profile.name || "Spelare", this.profile.profileId);
     this.cameras.main.setRoundPixels(true);
+    this.bakeLobbyTown();
     this.gfx = this.add.graphics().setScrollFactor(0).setDepth(1);
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error("Tangentbordet saknas.");
@@ -609,23 +611,56 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
+  private bakeLobbyTown() {
+    if (this.textures.exists("lobby-town")) this.textures.remove("lobby-town");
+    const canvas = document.createElement("canvas");
+    canvas.width = VIEW_W;
+    canvas.height = VIEW_H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Lobbytorget fick ingen rityta.");
+    paintLobbyTown(ctx, VIEW_W, VIEW_H);
+    this.textures.addCanvas("lobby-town", canvas);
+    this.add.image(0, 0, "lobby-town").setOrigin(0, 0).setScrollFactor(0).setDepth(0);
+  }
+
   private draw() {
     this.gfx.clear();
-    this.gfx.fillStyle(UI.ink, 1);
-    this.gfx.fillRect(0, 0, VIEW_W, VIEW_H);
-    this.paintGround();
-    if (this.state.screen === "home" && !this.accountOpen) this.paintClubhouse();
-    paintText(this.gfx, "PIXDISC", Math.round((VIEW_W - textWidth("PIXDISC", 2)) / 2), 10, UI.gold, 2);
-    paintText(this.gfx, "BARA VÄNNER", Math.round((VIEW_W - textWidth("BARA VÄNNER")) / 2), 30, UI.cream, 1);
+    paintTextOutlined(
+      this.gfx,
+      "PIXDISC",
+      Math.round((VIEW_W - textWidth("PIXDISC", 2)) / 2),
+      10,
+      UI.gold,
+      UI.ink,
+      2,
+    );
+    paintTextOutlined(
+      this.gfx,
+      "BARA VÄNNER",
+      Math.round((VIEW_W - textWidth("BARA VÄNNER")) / 2),
+      30,
+      UI.cream,
+      UI.ink,
+      1,
+    );
     const name = this.state.playerName.toUpperCase();
-    paintText(this.gfx, name, Math.round((VIEW_W - textWidth(name)) / 2), 44, UI.paper, 1);
+    paintTextOutlined(
+      this.gfx,
+      name,
+      Math.round((VIEW_W - textWidth(name)) / 2),
+      44,
+      UI.paper,
+      UI.ink,
+      1,
+    );
     const status = accountStatusLine(this.account);
-    paintText(
+    paintTextOutlined(
       this.gfx,
       status,
       Math.round((VIEW_W - textWidth(status)) / 2),
       54,
       this.account.durable ? UI.gold : UI.rust,
+      UI.ink,
       1,
     );
 
@@ -670,9 +705,17 @@ export class LobbyScene extends Phaser.Scene {
 
     drawButtons(this.gfx, this.buttons());
     const klirr = `${this.profile.klirr} KLIRR`;
-    paintText(this.gfx, klirr, 8, VIEW_H - 18, UI.gold, 1);
+    paintTextOutlined(this.gfx, klirr, 8, VIEW_H - 18, UI.gold, UI.ink, 1);
     const net = lobbyNetworkLabel();
-    paintText(this.gfx, net, Math.round((VIEW_W - textWidth(net)) / 2), VIEW_H - 18, UI.cream, 1);
+    paintTextOutlined(
+      this.gfx,
+      net,
+      Math.round((VIEW_W - textWidth(net)) / 2),
+      VIEW_H - 18,
+      UI.cream,
+      UI.ink,
+      1,
+    );
   }
 
   private paintAccount() {
@@ -687,34 +730,4 @@ export class LobbyScene extends Phaser.Scene {
       paintText(this.gfx, this.accountMsg, 128, 152, UI.rust, 1);
     }
   }
-
-  private paintGround() {
-    this.gfx.fillStyle(0x14331c, 1);
-    this.gfx.fillRect(0, 200, VIEW_W, 88);
-    this.gfx.fillStyle(0x1c4a24, 1);
-    for (let x = 0; x < VIEW_W; x += 8) {
-      for (let y = 200; y < VIEW_H; y += 8) {
-        if (((x + y) / 8) % 2 === 0) this.gfx.fillRect(x, y, 8, 8);
-      }
-    }
-  }
-
-  private paintClubhouse() {
-    paintHouse(this.gfx, 16);
-    paintHouse(this.gfx, 424);
-  }
-}
-
-function paintHouse(g: Phaser.GameObjects.Graphics, x: number) {
-  g.fillStyle(0x6b4428, 1);
-  g.fillRect(x, 148, 72, 52);
-  g.fillStyle(0x8a5a32, 1);
-  g.fillRect(x - 4, 140, 80, 12);
-  g.fillStyle(UI.ink, 1);
-  g.fillRect(x + 28, 168, 16, 32);
-  g.fillStyle(UI.gold, 1);
-  g.fillRect(x + 38, 182, 2, 2);
-  g.fillStyle(0x3f8fbf, 1);
-  g.fillRect(x + 8, 160, 14, 10);
-  g.fillRect(x + 50, 160, 14, 10);
 }
