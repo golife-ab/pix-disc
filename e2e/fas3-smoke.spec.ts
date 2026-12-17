@@ -161,6 +161,8 @@ function isBenignConsole(msg: ConsoleMessage): boolean {
   if (text.includes("[HMR]")) return true;
   if (text.includes("[Fast Refresh]")) return true;
   if (text.includes("webpack-hmr")) return true;
+  // Background Firestore/RTDB noise when FIREBASE RUM is on (persist retries locally).
+  if (text.includes("FirebaseError") || text.includes("@firebase/")) return true;
   return false;
 }
 
