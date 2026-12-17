@@ -1,0 +1,83 @@
+import { describe, expect, test } from "vitest";
+import { FAIRWAY } from "@/content/discs";
+import { simulateThrow, type ThrowInput } from "@/game/sim/flight";
+
+const NEUTRAL = { speed: 7, glide: 5, turn: 0, fade: 0 };
+
+function throwFrom(partial: Partial<ThrowInput> & Pick<ThrowInput, "aimDegrees" | "power" | "disc">): ThrowInput {
+  return {
+    x: 0,
+    y: 0,
+    hyzer: 0,
+    wind: { x: 0, y: 0 },
+    ...partial,
+  };
+}
+
+function distance(x: number, y: number): number {
+  return Math.hypot(x, y);
+}
+
+describe("kast", () => {
+  test("platt kast med neutral disc landar längs siktet", () => {
+    const cases = [
+      { aimDegrees: 0, axis: "y" as const, forward: "x" as const, sign: 1 },
+      { aimDegrees: 90, axis: "x" as const, forward: "y" as const, sign: 1 },
+      { aimDegrees: 180, axis: "y" as const, forward: "x" as const, sign: -1 },
+      { aimDegrees: 270, axis: "x" as const, forward: "y" as const, sign: -1 },
+    ];
+
+    for (const item of cases) {
+      const flight = simulateThrow(
+        throwFrom({ aimDegrees: item.aimDegrees, power: 80, disc: NEUTRAL }),
+      );
+      expect(flight.landing[item.axis]).toBe(0);
+      expect(flight.landing[item.forward] * item.sign).toBeGreaterThan(0);
+    }
+  });
+
+  test("hyzer och anhyzer böjer åt varsitt håll", () => {
+    const base = { aimDegrees: 0, power: 80, disc: FAIRWAY };
+    const hyzer = simulateThrow(throwFrom({ ...base, hyzer: 1 }));
+    const anhyzer = simulateThrow(throwFrom({ ...base, hyzer: -1 }));
+
+    expect(hyzer.landing.y).toBeLessThan(0);
+    expect(anhyzer.landing.y).toBeGreaterThan(0);
+    expect(hyzer.landing.x).toBeGreaterThan(0);
+    expect(anhyzer.landing.x).toBeGreaterThan(0);
+  });
+
+  test("hårdhet 100 går längre än hårdhet 20", () => {
+    const hard = simulateThrow(throwFrom({ aimDegrees: 0, power: 100, disc: FAIRWAY }));
+    const soft = simulateThrow(throwFrom({ aimDegrees: 0, power: 20, disc: FAIRWAY }));
+
+    expect(distance(hard.landing.x, hard.landing.y)).toBeGreaterThan(
+      distance(soft.landing.x, soft.landing.y),
+    );
+  });
+
+  test("samma indata ger samma landning två gånger", () => {
+    const input = throwFrom({
+      x: 1200,
+      y: -400,
+      aimDegrees: 37,
+      hyzer: -0.4,
+      power: 73,
+      disc: FAIRWAY,
+    });
+
+    expect(simulateThrow(input)).toEqual(simulateThrow(input));
+  });
+
+  test("höjden börjar över noll och landningen är på marken", () => {
+    const flight = simulateThrow(throwFrom({ aimDegrees: 0, power: 70, disc: FAIRWAY }));
+
+    expect(flight.samples[0]?.z).toBeGreaterThan(0);
+    expect(flight.samples.at(-1)?.z).toBe(0);
+    expect(flight.landing).toEqual({
+      x: flight.samples.at(-1)?.x,
+      y: flight.samples.at(-1)?.y,
+    });
+    expect(flight.samples.some((sample) => sample.z > 0)).toBe(true);
+  });
+});

@@ -1,0 +1,261 @@
+# PixDisc
+
+Pixeldiscgolf i Game Boy Color-stil. Top-down, egna sprites, inte Nintendo-figurer. Spelet heter **PixDisc**. Valutan heter **Klirr**.
+
+Nästa agent läser det här dokumentet och börjar med fas 0. Bygg inte Firebase, butik eller multiplayer förrän den fasen säger det. Varje fas ska gå att spela lokalt med `npm run dev` innan nästa fas börjar.
+
+Committa och deploya inte förrän Anton ber om det. Håll appen körbar lokalt hela tiden.
+
+Planen styr vad som byggs. Kommer det planering under tiden skrivs den in här, i den fas den hör hemma, innan den byggs.
+
+## Mål för första spelbara versionen
+
+En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: först vinkel, sedan en mätare för hårdhet. Hyzer och anhyzer finns. Klädfärg byts och sparas i `localStorage`. Det ska gå att installera som PWA.
+
+## Låsta beslut
+
+- **Next.js** App Router, TypeScript, deployas senare på Vercel Hobby.
+- **Phaser 3** ritar spelet, bara i webbläsaren (`ssr: false`). Flykt, scoring och rating är rena TypeScript-moduler som Phaser anropar. De testas med Vitest, utan Phaser.
+- **Upplösning:** 512×288 logiska pixlar, heltalsskalad, `image-rendering: pixelated`. Närmaste-granne, ingen blur. Dubbelt mot 256×144 så mer av hålet syns. Världen får vara större än skärmen. Kameran följer spelaren.
+- **Stil:** Link's Awakening DX. Begränsad palett, 16×16 tiles, dialogrutor i pixeltypsnitt. Discens höjd är skugga plus sprite som lyfts. Ingen 3D-motor.
+- **Kontroller i v1 är tangentbord.** Rimliga och kompletta. Touch kommer inte i fas 0.
+- **PWA** från start: manifest, ikoner, service worker, `display: standalone`. Serwist.
+- **Konto på enheten:** `localStorage` för namn, tröjfärg, mössfärg, senast valda disc, inställningar.
+- **Ekonomi och lager, från fas 4:** Firestore i Firebase Spark. Saldo, väska, discar och butikslager skrivs bara från en Route Handler på servern med Firebase Admin. Klienten får läsa.
+- **Närvaro, från fas 6:** Firebase Realtime Database. Positioner skrivs inte till Firestore. Spark klarar ungefär 20 000 Firestore-skrivningar per dag, och gång äter upp det.
+- **Kast är deterministiska.** Fast tidssteg, egen heltals-trigonometri. Samma indata ger samma landning. Online-läget skickar kastet, inte positioner längs flykten.
+- **Svensk UI.**
+- **Inga riktiga pengar.** Ingen Stripe.
+- **Banor** är JSON i repot, inte i databasen.
+
+## Kontroller
+
+Gång, när kastläget är av:
+
+- Pilar: gå upp, ner, vänster, höger. Åtta riktningar om två pilar hålls inne.
+- `C`: kläder. Vänster och höger byter tröjfärg. Upp och ner byter mössfärg. Enter stänger och sparar.
+- `Esc`: stäng meny, eller avbryt kast.
+
+Kast, tre steg. Spelaren står still under kastet.
+
+1. **Space** öppnar siktet. En pil visar riktning.
+2. **Vänster och höger** vrider vinkeln. **Upp** ökar hyzer. **Ner** ökar anhyzer. Discen på skärmen lutar. Mittläget är platt.
+3. **Space** startar hårdhetsmätaren. Den åker mellan 0 och 100. **Space** igen låser värdet och kastar. **Esc** före låsning avbryter och återgår till gång.
+
+Mätaren loopar. Den stannar inte själv. För tidigt eller för sent på toppen är en del av kastet.
+
+Hyzer böjer discen åt ena hållet i slutet av flykten. Anhyzer böjer åt det andra och är lösare i början. Platt kast följer siktet, plus discens egna turn och fade.
+
+Positiv hyzer böjer åt vänster om kastriktningen, mot slutet. Negativ hyzer är anhyzer och böjer åt höger, och mer i början. Vänster är moturs från siktet. I sim och på skärmen ökar y nedåt. Negativ turn drar åt höger tidigt. Fade drar åt vänster sent.
+
+## Gång, tur och hål
+
+Spelaren går. Efter ett kast går man fram till discen. Mellan hål går man den stig banan har. Man skickas inte till liggläget eller nästa tee.
+
+Första banan är Järva DiscgolfPark, hål 1–9, i den ordning och form som klubbens bankarta visar. Tee, fairway, korg och gångstig kommer från den kartan och från OpenStreetMap. Banan ritas inte som en påhittad park. Källa anges i spelet. Hål 10–27 är en senare slinga.
+
+Flera spelare kan kasta samtidigt. Kastet är inte låst till den som har turen. Ett kast från någon annan är giltigt. I hot-seat styr man en spelare i taget och kan byta utan att vänta. Online får flera discar vara i luften.
+
+Turmarkeringen visar vems tur det är: den som är längst från korgen, bland dem som inte är klara med hålet. Vid lika avstånd visas den som står först i gruppens ordning.
+
+Ett nytt hål kan inte påbörjas förrän alla är klara med det pågående. Klar betyder att discen ligger i korgen. Man får gå mot nästa tee, men utkastet där är stängt tills alla är klara.
+
+## Kastmodell
+
+Ren funktion, ingen Phaser.
+
+Indata:
+
+- position `x`, `y`
+- siktvinkel i grader
+- hyzer −1…1 (negativt är anhyzer)
+- hårdhet 0…100
+- disc: speed, glide, turn, fade
+- vind: `x`, `y` (0 i fas 0–1)
+
+Simulering i fast steg, 60 steg per sekund, max några sekunder flygtid. Position, höjd och hastighet i heltal med fast skala så att webbläsare inte glider isär.
+
+Höjd börjar över noll, faller mot slutet. Skuggan ligger på marken. Spriten ritas ovanför skuggan i proportion till höjden. Landning är när höjden når noll. Trä som discen träffar i plan stoppar den. Vatten och OB kommer i fas 2.
+
+Första discarna, flykttal i samma anda som riktiga discar men förenklade:
+
+| Disc | Roll | Speed | Glide | Turn | Fade |
+| --- | --- | --- | --- | --- | --- |
+| Putter | start | 2 | 3 | 0 | 1 |
+| Mid | start | 5 | 4 | −1 | 1 |
+| Fairway | start | 7 | 5 | −1 | 2 |
+
+Distance drivers och fler formar finns bara i butiken senare. Startväskan har de tre ovan.
+
+## Kläder
+
+Åtta tröjfärger och åtta mössfärger ur en låst palett. Byt färg genom palettbyte på spriten, inte genom nya bilder per färg. Spara i `localStorage` under nyckeln `pixdisc.profile`.
+
+```ts
+type Profile = {
+  profileId: string
+  name: string
+  shirt: number
+  hat: number
+  updatedAt: string
+}
+```
+
+Saknas profil vid start: skapa ett id, namn "Spelare", tröja 0, mössa 1.
+
+## PWA
+
+- Namn: PixDisc. Kort namn: PixDisc.
+- `display: standalone`, porträtt inte tvingat. Spelet är landskap.
+- Ikoner 192 och 512, enkel pixel-disc på mörkgrön botten `#0f380f`.
+- Service worker via Serwist så den går att installera på skrivbordet.
+- Offline behöver inte köra hela spelet i fas 0. Manifest plus worker räcker för installation. Cacha skalet när det är enkelt.
+
+## Arkitektur
+
+```
+src/app                sidor och layout
+src/game/sim           flykt, kollision, scoring, rating
+src/game/phaser        scener, kamera, input, sprites
+src/content/courses    hål och tilemaps
+src/profile            localStorage
+src/cloud              Firebase, tomt tills fas 4
+public                 ikoner, tiles, manifest
+```
+
+Phaser-instansen skapas i `useEffect` och förstörs vid unmount. Den läggs inte i React-state.
+
+Firestore används inte som positionsström. Realtidsdatabasen används inte som plånbok.
+
+## Ekonomi (fas 4 och framåt)
+
+Start: **60 Klirr**, tygpåse med **5 platser**, putter, mid och fairway.
+
+| Sak | Plats eller roll | Pris |
+| --- | --- | --- |
+| Tygpåse | 5 | start |
+| Rundväska | 10 | 180 Klirr |
+| Tourväska | 16 | 420 Klirr |
+| Discar | sidogrades, inte rena upgrades | 35–100 Klirr |
+
+Väskan ger bara fler platser. Den syns på gubben.
+
+En klarad runda som servern räknat om från kastloggen:
+
+- par ger 25 Klirr
+- varje slag under par ger +10, tak 80
+- sämre än par ger ändå 15 om rundan gås klart
+- ess ger +20 extra
+
+Övning offline ger inget. Klienten skickar inte "jag sköt −8".
+
+Butiken är ett rum med **hyllor**. Varje form ligger i fyra färger, tre exemplar per färg. Gå fram till hyllan och tryck Space för att läsa: namn, flykttal, färg, pris, antal kvar. Space igen köper om väskan har plats och Klirr räcker. Köpet tar bort exemplaret för alla. Full väska: titta går, köp går inte.
+
+Påfyllning: varje morgon 06:00 Europe/Stockholm sätts lagret till max, via en Vercel Cron som anropar en admin-route. En klarad runda lägger också tillbaka en disc på en slumpad tom plats, tak maxlagret.
+
+Köp sker i en transaktion: autentiserad användare, pris från katalogen, lager minst 1, saldo minst pris, väskan inte full. Annars händer ingenting.
+
+## Rating
+
+- Bana 1 har bas 900. Par på den banan är rating 900.
+- `rundrating = clamp(bas + (par − slag) × 16, 600, 1100)`
+- Under 3 rundor: Orankad.
+- Annars snittet av de senaste 8 rundratingarna, avrundat.
+
+## Lobby och andra spelare (fas 6–7)
+
+Klubbhuset är ett golv att gå på.
+
+- Dörr in till butiken.
+- **Anslagstavla.** Gå fram till den och tryck Space. Den visar topplistan: namn, rating, bästa runda per bana. Ingen separat sida som ersätter tavlan. En ruta i spelet räcker.
+- Redo-yta för gruppen.
+
+Alla i huset syns, med namn, tröja och väska. Närvaro skrivs till Realtime Database och tas bort när fliken stängs.
+
+På banan, i en grupp, syns de andra vid sitt liggläge. Deras disc simuleras lokalt från kastet de skickat.
+
+Rum: kort kod, värden väljer bana, turordning slumpas, kast är append-only.
+
+Hot-seat, samma tangentbord, två namn, inget nät: fas 3.
+
+## Scoring på banan
+
+- Slag räknas per kast.
+- Vatten och OB: slag + 1, nästa kast från förra liggläget, eller från dropzone om hålet har en.
+- Korg när discen överlappar korgen och höjden är låg.
+- Max per hål: par + 4.
+- Ess: hål i ett kast.
+
+## Faserna
+
+Varje fas slutar med att `npm run dev` och `npm test` går, och att det som listas går att göra i webbläsaren.
+
+### Fas 0 — Gubbe, kläder, kastkänsla
+
+Det här byggs först, och inget annat.
+
+- Next.js, TypeScript, Phaser, Vitest, Serwist, PWA-manifest och ikoner.
+- En gräsyta, pixelgubbe, skugga.
+- Pilar går.
+- `C` byter tröja och mössa. Färgen finns kvar efter omladdning.
+- Kastloopen: Space, vinkel, hyzer och anhyzer, hårdhetsmätare, kast. Discen flyger och landar. Skuggan stannar på marken.
+- En tee och en korg så kastet har ett mål. Träff i korgen får räcka som en enkel överlappning. Inget scorekort än.
+- Sim-tester: platt kast landar längs siktet, hyzer och anhyzer böjer åt varsitt håll, hårdhet 100 går längre än hårdhet 20, samma indata ger samma landning två gånger.
+
+### Fas 1 — Hålet tar slut
+
+- Gå till liggläget efter landning. Hela vägen, till fots. Inte en förflyttning som hoppar dit.
+- Nytt kast därifrån.
+- Hålet är klart när discen ligger i korgen.
+- Slagräknare på skärmen.
+
+### Fas 2 — Hinder
+
+- Träd stoppar.
+- Vatten och OB straffar och flyttar tillbaka.
+- Tester på straff och max-slag.
+
+### Fas 3 — Nio hål
+
+- Järva DiscgolfPark, hål 1–9, par per hål, gångstig mellan hålen som på kartan.
+- Efter korg går man till nästa tee. Man skickas inte dit.
+- Scorekort, mot par, personbästa i `localStorage`.
+- Hot-seat. Turmarkering enligt regeln längst från korgen. Kast är inte låsta. Man kan byta spelare och kasta utan att vänta.
+- Nästa hål öppnar inte förrän alla är klara med hålet.
+- Korta chiptune-signaler via Web Audio för kast, korg och birdie.
+
+### Fas 4 — Klirr
+
+- Anonym Firebase-inloggning, sparad lokalt av SDK:t.
+- Startpaket på servern.
+- Route Handler räknar om kastloggen och betalar Klirr.
+- Praxis utan nät ger noll.
+
+### Fas 5 — Butik
+
+- Hyllrum, titta, köp, lager minskar, väskor, full väska.
+- Morgonpåfyllning.
+
+### Fas 6 — Klubbhus
+
+- Gå omkring. Se andra. Anslagstavla med topplista.
+
+### Fas 7 — Online-runda
+
+- Rum med kod. Gruppen syns på hålet. Samma flykt hos alla.
+- Samma turmarkering och hålspärr som på plats. Flera kast kan vara i luften.
+
+### Fas 8 — Mer bana
+
+- Skogsbana, vind, achievements, omspelning av ett kast.
+- Järva hål 10–27 som egen slinga, samma gång och samma turregler.
+
+## Antaganden
+
+- Gemensam butik för alla spelare, inte ett lager per grupp.
+- Öppen topplista med visningsnamnet, plus privata rum.
+- Fem platser i startpåsen, så två discar får köpas innan en större väska behövs.
+- 60 Klirr från start, nog till en billig disc, inte till en väska.
+- Första banan är Järvas hål 1–9, efter klubbens karta och OpenStreetMap, inte en egen park.
+- Tur visas. Den tvingar inte vem som får kasta.
+- Skärmen är 512×288. Banan är större, och kameran följer den som går.
