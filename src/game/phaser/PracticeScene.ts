@@ -24,6 +24,10 @@ import { type BagDisc } from "@/content/discs";
 import { resolveFlightRest } from "@/game/sim/flight-resolve";
 import { walkBoundsFromWorld } from "@/game/sim/walkbounds";
 import {
+  cameraFollowTarget,
+  type CameraFollowTarget,
+} from "@/game/sim/camera-follow";
+import {
   bagMenuActive,
   canOpenBag,
   canSwapDisc,
@@ -216,6 +220,7 @@ export class PracticeScene extends Phaser.Scene {
   private powerStartedAt = 0;
   private flight: Flight | null = null;
   private flightStartedAt = 0;
+  private cameraFollow: CameraFollowTarget = "player";
   private pose: Pose = "front";
   private facingLeft = false;
   private walkPose: Pose = "front";
@@ -379,6 +384,7 @@ export class PracticeScene extends Phaser.Scene {
 
     this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
     this.cameras.main.setRoundPixels(true);
+    this.cameraFollow = "player";
     this.cameras.main.startFollow(this.player, true, 1, 1);
 
     const keyboard = this.input.keyboard;
@@ -1773,6 +1779,20 @@ export class PracticeScene extends Phaser.Scene {
     this.flight = null;
     this.syncDiscRest();
     this.mode = "walk";
+    this.syncCameraFollow(this.discCm);
+  }
+
+  private syncCameraFollow(discCm: Point = this.discCm) {
+    const next = cameraFollowTarget({
+      localDiscInFlight: this.mode === "fly",
+      player: { x: this.playerX, y: this.playerY },
+      disc: discCm,
+      followingDisc: this.cameraFollow === "disc",
+    });
+    if (next === this.cameraFollow) return;
+    this.cameraFollow = next;
+    const target = next === "disc" ? this.disc : this.player;
+    this.cameras.main.startFollow(target, true, 1, 1);
   }
 
   private syncDiscRest() {
@@ -1827,6 +1847,7 @@ export class PracticeScene extends Phaser.Scene {
         tick: index,
       }),
     );
+    this.syncCameraFollow({ x: sample.x, y: sample.y });
   }
 
   /** Default sikte mot korgen när kastet startar. */
