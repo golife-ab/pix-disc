@@ -43,6 +43,13 @@ describe("klickbara knappar", () => {
     expect(buttons.map((btn) => btn.id)).toEqual(["space", "bag", "clothes", "guest", "turn", "lobby"]);
     expect(hitHudButton(buttons, 100, 276)).toBe("bag");
     expect(hitHudButton(buttons, 10, 276)).toBe("space");
+    expect(buttons.find((btn) => btn.id === "bag")?.selected).toBeFalsy();
+  });
+
+  test("VÄSKA är markerad när menyn är öppen", () => {
+    const buttons = playActionButtons({ mode: "bag", twoPlayers: false, bagOpen: true });
+    expect(buttons.find((btn) => btn.id === "bag")?.selected).toBe(true);
+    expect(hitHudButton(buttons, 100, 276)).toBe("bag");
   });
 
   test("väskpanel träffar slot 0", () => {
