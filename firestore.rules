@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: profiles
+    // Document ID: Firebase Auth uid (anonymous guest for friends play)
+    // Fields:
+    //   - profileId: string (required, immutable, must equal uid)
+    //   - name: string (required, 1–24 chars)
+    //   - hat: int (required, 0–8; 8 = no hat)
+    //   - hair: int (required, 0–7)
+    //   - shirt: int (required, 0–7)
+    //   - pants: int (required, 0–7)
+    //   - shoes: int (required, 0–7)
+    //   - discSlot: int (required, 0–2)
+    //   - updatedAt: string (required, ISO-8601, 20–40 chars)
+    //
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function isIntIn(value, lo, hi) {
+      return value is int && value >= lo && value <= hi;
+    }
+
+    function isValidProfile() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['profileId', 'name', 'hat', 'hair', 'shirt', 'pants', 'shoes', 'discSlot', 'updatedAt'])
+        && data.profileId is string
+        && data.profileId == request.auth.uid
+        && data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 24
+        && isIntIn(data.hat, 0, 8)
+        && isIntIn(data.hair, 0, 7)
+        && isIntIn(data.shirt, 0, 7)
+        && isIntIn(data.pants, 0, 7)
+        && isIntIn(data.shoes, 0, 7)
+        && isIntIn(data.discSlot, 0, 2)
+        && data.updatedAt is string
+        && data.updatedAt.size() >= 20
+        && data.updatedAt.size() <= 40;
+    }
+
+    match /profiles/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isValidProfile();
+      allow delete: if false;
+    }
+  }
+}

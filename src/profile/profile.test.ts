@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { loadProfile, PROFILE_KEY, saveProfile, type ProfileStore } from "@/profile/profile";
+import {
+  loadProfile,
+  PROFILE_KEY,
+  readStoredProfile,
+  saveProfile,
+  type ProfileStore,
+} from "@/profile/profile";
 
 function memoryStore(): ProfileStore & { raw: Map<string, string> } {
   const raw = new Map<string, string>();
@@ -76,4 +82,8 @@ test("gammal profil utan discSlot får fairway", () => {
   expect(loaded.pants).toBe(0);
   expect(loaded.shoes).toBe(0);
   expect(loaded.profileId).toBe("id-1");
+});
+
+test("readStoredProfile är null när cachen saknas", () => {
+  expect(readStoredProfile(memoryStore())).toBeNull();
 });

@@ -10,7 +10,7 @@ Planen styr vad som byggs. Kommer det planering under tiden skrivs den in här, 
 
 ## Mål för första spelbara versionen
 
-En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: sikte, hyzer, nosvinkel och en mätare för hårdhet. Allt syns i HUD med svenska genvägar. Klädfärg byts och sparas i `localStorage`. Det ska gå att installera som PWA.
+En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: sikte, hyzer, nosvinkel och en mätare för hårdhet. Allt syns i HUD med svenska genvägar. Klädfärg byts och sparas i Firebase (Firestore) med `localStorage` som offline-cache. Det ska gå att installera som PWA.
 
 ## Låsta beslut
 
@@ -20,7 +20,7 @@ En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: sikt
 - **Stil:** Link's Awakening DX. Begränsad palett, 16×16 tiles, dialogrutor i pixeltypsnitt. Discens höjd är skugga plus sprite som lyfts. Ingen 3D-motor.
 - **Kontroller i v1 är tangentbord.** Rimliga och kompletta. Touch kommer inte i fas 0.
 - **PWA** från start: manifest, ikoner, service worker, `display: standalone`. Serwist.
-- **Konto på enheten:** `localStorage` för namn, tröjfärg, mössfärg, senast valda disc, inställningar.
+- **Konto:** anonym Firebase Auth. Kläder (mössa, hår, tröja, byxor, skor), namn och discval ligger i Firestore `profiles/{uid}`. `localStorage` (`pixdisc.profile`) är bara cache. Dedicated project `pixdisc-golife` — återanvänd inte andra appar.
 - **Ekonomi och lager, från fas 4:** Firestore i Firebase Spark. Saldo, väska, discar och butikslager skrivs bara från en Route Handler på servern med Firebase Admin. Klienten får läsa.
 - **Närvaro, från fas 6:** Firebase Realtime Database. Positioner skrivs inte till Firestore. Spark klarar ungefär 20 000 Firestore-skrivningar per dag, och gång äter upp det.
 - **Kast är deterministiska.** Fast tidssteg, egen heltals-trigonometri. Samma indata ger samma landning. Online-läget skickar kastet, inte positioner längs flykten.
@@ -100,7 +100,7 @@ Distance drivers och fler formar finns bara i butiken senare. Startväskan har d
 
 ## Kläder
 
-Åtta färger vardera för mössa, hår, tröja, byxor och skor, ur en låst palett. Mössa har nio val: åtta färger plus **INGEN** (mösspixelna tar hårfärgen). Byt färg genom palettbyte på spriten, inte genom nya bilder per färg. Palettnycklar: `h` mössa, `a` hår, `t` tröja, `n` byxor, `b` skor. Spara i `localStorage` under nyckeln `pixdisc.profile`.
+Åtta färger vardera för mössa, hår, tröja, byxor och skor, ur en låst palett. Mössa har nio val: åtta färger plus **INGEN** (mösspixelna tar hårfärgen). Byt färg genom palettbyte på spriten, inte genom nya bilder per färg. Palettnycklar: `h` mössa, `a` hår, `t` tröja, `n` byxor, `b` skor. Spara i Firestore `profiles/{uid}` och cacha i `localStorage` under nyckeln `pixdisc.profile`. Se `docs/profile.md`.
 
 Klädmenyn har både knappar på skärmen och tangentbindningar. Samma handlingar: öppna, välja rad, byta färg, spara, stänga.
 
@@ -134,8 +134,8 @@ src/app                sidor och layout
 src/game/sim           flykt, kollision, scoring, rating
 src/game/phaser        scener, kamera, input, sprites
 src/content/courses    hål och tilemaps
-src/profile            localStorage
-src/cloud              Firebase, tomt tills fas 4
+src/profile            localStorage-cache för kläder
+src/cloud              Firebase Auth + Firestore-profil (RTDB-regler redo för lobby)
 public                 ikoner, tiles, manifest
 ```
 
@@ -192,7 +192,7 @@ På banan, i en grupp, syns de andra vid sitt liggläge. Deras disc simuleras lo
 
 Rum: kort kod, värden väljer bana, turordning slumpas, kast är append-only.
 
-Lobby (fas 6–7, bygg inte Firebase nu): redo-ytan ger `{ playerIds, names, firstTeeOrder, courseId }`. `createGroup(names, tee, basket, par, { playerIds, teeOrder: firstTeeOrder })`. Klienten skickar kastet (sikt, hyzer, hårdhet, disc), inte positioner längs flykten och inte tur-id. Alla replayar flykten, anropar `resolvePlayerThrow` när discen stannat, och läser `turnPlayerId` / `canStartNextHole` ur samma state. Realtime Database för närvaro och append-only kastlogg, Firestore för ekonomi — oförändrat mot arkitekturen ovan.
+Lobby (fas 6–7): samma Firebase-projekt `pixdisc-golife`. Anonym Auth + Firestore-profil är redan inkopplad. Redo-ytan ger `{ playerIds, names, firstTeeOrder, courseId }`. `createGroup(names, tee, basket, par, { playerIds, teeOrder: firstTeeOrder })`. Klienten skickar kastet (sikt, hyzer, hårdhet, disc), inte positioner längs flykten och inte tur-id. Alla replayar flykten, anropar `resolvePlayerThrow` när discen stannat, och läser `turnPlayerId` / `canStartNextHole` ur samma state. Realtime Database för rum, närvaro och append-only kastlogg (`database.rules.json` är deployad). Firestore för profil och senare ekonomi. Återanvänd `NEXT_PUBLIC_FIREBASE_*` och `src/cloud/config.ts`.
 
 Hot-seat, samma tangentbord, två namn, inget nät: fas 3.
 

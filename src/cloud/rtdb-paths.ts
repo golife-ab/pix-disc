@@ -1,0 +1,27 @@
+/** Firebase Realtime Database layout for friends-only rooms (Spark). */
+export const RTDB_ROOT = "pixdisc";
+
+export function roomPath(code: string): string {
+  return `${RTDB_ROOT}/rooms/${code}`;
+}
+
+export function roomMetaPath(code: string): string {
+  return `${roomPath(code)}/meta`;
+}
+
+export function roomSeatsPath(code: string): string {
+  return `${roomPath(code)}/seats`;
+}
+
+export function roomSeatPath(code: string, uid: string): string {
+  return `${roomSeatsPath(code)}/${uid}`;
+}
+
+export function roomPresencePath(code: string, uid: string): string {
+  return `${roomPath(code)}/presence/${uid}`;
+}
+
+/** Append-only throws for fas 7. Lobby does not write here yet. */
+export function roomThrowsPath(code: string): string {
+  return `${roomPath(code)}/throws`;
+}

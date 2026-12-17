@@ -1,0 +1,74 @@
+import { expect, test } from "vitest";
+import { PROFILE_COLLECTION, profileDocPath } from "@/cloud/firestore-paths";
+import {
+  bindProfileId,
+  parseRemoteProfile,
+  pickNewerProfile,
+  profileRecord,
+  resolveCloudProfile,
+} from "@/cloud/profile-sync";
+import type { Profile } from "@/profile/profile";
+
+const base: Profile = {
+  profileId: "local-1",
+  name: "Spelare",
+  hat: 1,
+  hair: 2,
+  shirt: 3,
+  pants: 4,
+  shoes: 5,
+  discSlot: 1,
+  updatedAt: "2026-12-17T12:00:00.000Z",
+};
+
+test("Firestore-sökväg är profiles/uid", () => {
+  expect(PROFILE_COLLECTION).toBe("profiles");
+  expect(profileDocPath("u1")).toBe("profiles/u1");
+});
+
+test("uid binds utan att radera kläder", () => {
+  expect(bindProfileId(base, "uid-9")).toEqual({ ...base, profileId: "uid-9" });
+});
+
+test("nyare remote vinner", () => {
+  const remote = { ...base, shirt: 7, updatedAt: "2026-12-17T13:00:00.000Z" };
+  expect(pickNewerProfile(base, remote).shirt).toBe(7);
+});
+
+test("lokal cache vinner om den är nyare, och ska skrivas upp", () => {
+  const remote = { ...base, profileId: "uid-9", shirt: 0, updatedAt: "2026-12-17T11:00:00.000Z" };
+  const resolved = resolveCloudProfile(base, remote, "uid-9");
+  expect(resolved?.profile.shirt).toBe(3);
+  expect(resolved?.profile.profileId).toBe("uid-9");
+  expect(resolved?.push).toBe(true);
+});
+
+test("saknad cache tar remote", () => {
+  const remote = { ...base, profileId: "uid-9", updatedAt: "2026-12-17T11:00:00.000Z" };
+  const resolved = resolveCloudProfile(null, remote, "uid-9");
+  expect(resolved?.profile.profileId).toBe("uid-9");
+  expect(resolved?.push).toBe(false);
+});
+
+test("saknad remote tar cache och pushar", () => {
+  const resolved = resolveCloudProfile(base, null, "uid-9");
+  expect(resolved?.profile.hair).toBe(2);
+  expect(resolved?.push).toBe(true);
+});
+
+test("gammal remote utan hår får 0", () => {
+  const parsed = parseRemoteProfile({
+    profileId: "uid-9",
+    name: "Kim",
+    shirt: 2,
+    hat: 3,
+    updatedAt: "2026-12-17T00:00:00.000Z",
+  });
+  expect(parsed).toMatchObject({ hair: 0, pants: 0, shoes: 0, discSlot: 2, profileId: "uid-9" });
+});
+
+test("profileRecord tvingar uid och klipper namn", () => {
+  const record = profileRecord({ ...base, name: "ABCDEFGHIJKLMNOPQRSTUVWXYZ" }, "uid-9");
+  expect(record.profileId).toBe("uid-9");
+  expect(record.name).toBe("ABCDEFGHIJKLMNOPQRSTUVWX");
+});
