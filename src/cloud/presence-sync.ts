@@ -1,0 +1,53 @@
+import type { RtdbClient } from "@/cloud/lobby-rtdb";
+import { roomPresencePath, roomPresenceRootPath } from "@/cloud/rtdb-paths";
+import {
+  parseRoomPresenceMap,
+  presenceFingerprint,
+  roomPresenceRecord,
+  type RoomPresence,
+  type RoomPresenceDraft,
+} from "@/cloud/room-presence";
+import { wrapLook } from "@/profile/clothes";
+
+export type PresenceSync = {
+  publishPresence(draft: RoomPresenceDraft): Promise<RoomPresence>;
+  watchPresence(onPresence: (seats: RoomPresence[]) => void): () => void;
+};
+
+export function createPresenceSync(
+  client: RtdbClient,
+  code: string,
+  options: { now: () => string },
+): PresenceSync {
+  let lastFingerprint: string | null = null;
+  return {
+    async publishPresence(draft) {
+      const fingerprint = presenceFingerprint(draft);
+      const at = options.now();
+      const record = roomPresenceRecord(draft, at);
+      if (fingerprint !== lastFingerprint) {
+        lastFingerprint = fingerprint;
+        await client.set(roomPresencePath(code, draft.uid), record);
+      }
+      return {
+        uid: draft.uid,
+        x: record.x,
+        y: record.y,
+        pose: record.pose,
+        facingLeft: record.facingLeft,
+        frame: record.frame,
+        clothes: wrapLook(draft.clothes),
+        holding: record.holding,
+        lieX: record.lieX,
+        lieY: record.lieY,
+        discInBasket: record.discInBasket,
+        at: record.at,
+      };
+    },
+    watchPresence(onPresence) {
+      return client.on(roomPresenceRootPath(code), (raw) => {
+        onPresence(parseRoomPresenceMap(raw));
+      });
+    },
+  };
+}
