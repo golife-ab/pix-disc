@@ -1,5 +1,6 @@
 import type { DiscStats } from "@/content/discs";
 import { overlapsBasket } from "@/game/sim/basket";
+import { findTreeHit, lieOutsideTree } from "@/game/sim/trees";
 import { cos1024, sin1024 } from "@/game/sim/trig";
 
 export type ThrowInput = {
@@ -151,20 +152,17 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
     }
   }
 
+  let treeLanding: { x: number; y: number } | undefined;
   if (outcome !== "basket" && field?.trees) {
-    for (let i = 0; i < samples.length; i += 1) {
-      const sample = samples[i];
-      if (!sample) continue;
-      for (const tree of field.trees) {
-        const dx = sample.x - tree.x;
-        const dy = sample.y - tree.y;
-        if (dx * dx + dy * dy <= tree.r * tree.r) {
-          kept = samples.slice(0, i + 1);
-          outcome = "tree";
-          break;
-        }
-      }
-      if (outcome === "tree") break;
+    const hit = findTreeHit(samples, field.trees);
+    if (hit) {
+      kept = samples.slice(0, hit.sampleIndex + 1);
+      outcome = "tree";
+      // Drop just outside the canopy so the next throw is not born inside the same tree.
+      treeLanding = lieOutsideTree(
+        { x: kept.at(-1)?.x ?? hit.tree.x, y: kept.at(-1)?.y ?? hit.tree.y },
+        hit.tree,
+      );
     }
   }
 
@@ -187,7 +185,7 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
   const landing = kept.at(-1) ?? { x: 0, y: 0, z: 0 };
   const flight: Flight = {
     samples: kept,
-    landing: { x: landing.x, y: landing.y },
+    landing: treeLanding ?? { x: landing.x, y: landing.y },
     outcome,
   };
   if (obCrossing && outcome === "ob") flight.obCrossing = obCrossing;
