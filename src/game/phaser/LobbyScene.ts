@@ -175,6 +175,31 @@ export class LobbyScene extends Phaser.Scene {
     this.draw();
   }
 
+  /** Playwright / debug — serializable lobby + network label. */
+  e2eSnap() {
+    const room = this.state.room;
+    return {
+      networkLabel: lobbyNetworkLabel(),
+      backend: this.backend.kind,
+      hydrating: this.hydrating,
+      screen: this.state.screen,
+      playerUid: this.state.playerUid,
+      playerName: this.state.playerName,
+      joinCode: this.state.joinCode,
+      joinError: this.state.joinError,
+      roomCode: room?.code ?? null,
+      roomNetwork: room?.network ?? null,
+      roomHost: room?.host ?? null,
+      roomStatus: room?.status ?? null,
+      seats: (room?.seats ?? []).map((seat) => ({
+        uid: seat.uid,
+        name: seat.name,
+        empty: seat.empty,
+        you: seat.you,
+      })),
+    };
+  }
+
   private async hydrate() {
     this.hydrating = true;
     try {

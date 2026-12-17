@@ -54,8 +54,13 @@ Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pix
 4. Sparning från kläder (`Enter` / Esc), discval eller avslutad runda skriver cache **och** Firestore.
 5. **KONTO**: länk om Google/e-post är ledigt (samma uid). Finns kontot redan: byt uid, slå ihop båda profilerna, skriv till det varaktiga uid. Default-kläder skriver inte över en custom look.
 6. Lobby hydrerar samma uid innan SKAPA RUM / GÅ MED. Utan env: `LOKALT RUM` i fliken.
+7. Prod (Vercel `pix-disc`) måste alltid visa **FIREBASE RUM** — samma `NEXT_PUBLIC_FIREBASE_*` som i `.env.example`, satta för Production + Preview + Development.
 
-Env:
+Env (kopiera till lokal fil):
+
+```bash
+cp .env.example .env.local
+```
 
 ```
 NEXT_PUBLIC_FIREBASE_API_KEY
@@ -64,6 +69,8 @@ NEXT_PUBLIC_FIREBASE_PROJECT_ID
 NEXT_PUBLIC_FIREBASE_APP_ID
 NEXT_PUBLIC_FIREBASE_DATABASE_URL=https://pixdisc-golife-default-rtdb.firebaseio.com
 ```
+
+Vercel: `vercel env ls` på `go-life-ab/pix-disc` ska lista alla fem nycklar. Playwright `e2e/friends-firebase-smoke.spec.ts` kör två webbläsare mot riktig RTDB när nycklarna finns (via `.env.local` / `.env.example` / CI); annars skip med tydlig orsak.
 
 CLI: `npx firebase-tools@latest login` som **anton@golife.se**, sedan `npx firebase-tools@latest use pixdisc-golife`.
 Deploy: `npx firebase-tools@latest deploy --only firestore,database,auth --project pixdisc-golife`.

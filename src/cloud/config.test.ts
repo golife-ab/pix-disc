@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import {
@@ -9,6 +10,8 @@ import {
   readFirebaseProfileConfig,
   readFirebaseWebConfig,
 } from "@/cloud/config";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 const profileEnv = {
   NEXT_PUBLIC_FIREBASE_API_KEY: "key",
@@ -53,4 +56,26 @@ test("lobby kräver DATABASE_URL", () => {
   };
   expect(isFirebaseConfigured(env)).toBe(true);
   expect(readFirebaseWebConfig(env)?.databaseURL).toContain("firebaseio.com");
+});
+
+test(".env.example har alla FIREBASE-nycklar för pixdisc-golife", () => {
+  const raw = readFileSync(join(repoRoot, ".env.example"), "utf8");
+  const env: Record<string, string> = {};
+  for (const line of raw.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq < 0) continue;
+    env[trimmed.slice(0, eq)] = trimmed.slice(eq + 1);
+  }
+  for (const key of FIREBASE_PUBLIC_ENV_KEYS) {
+    expect(env[key], key).toBeTruthy();
+  }
+  expect(env.NEXT_PUBLIC_FIREBASE_PROJECT_ID).toBe("pixdisc-golife");
+  expect(env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN).toBe("pixdisc-golife.firebaseapp.com");
+  expect(env.NEXT_PUBLIC_FIREBASE_DATABASE_URL).toBe(
+    "https://pixdisc-golife-default-rtdb.firebaseio.com",
+  );
+  expect(env.NEXT_PUBLIC_FIREBASE_APP_ID).toContain("727991738117");
+  expect(isFirebaseConfigured(env)).toBe(true);
 });
