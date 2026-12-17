@@ -88,3 +88,8 @@ export type PlayMode = "walk" | "aim" | "power" | "fly" | "clothes" | "bag";
 export function canSwapDisc(mode: PlayMode): boolean {
   return mode !== "fly";
 }
+
+/** Full VÄSKA panel is a menu overlay — closed on walk so arrows still move. */
+export function bagMenuActive(mode: PlayMode): boolean {
+  return mode === "bag";
+}
