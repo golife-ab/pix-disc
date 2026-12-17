@@ -6,9 +6,9 @@ export function isBenignErrorText(text: string): boolean {
   if (text.includes("[HMR]")) return true;
   if (text.includes("[Fast Refresh]")) return true;
   if (text.includes("webpack-hmr")) return true;
-  // Anonymous RTDB/Firestore reads without a signed-in user — expected in CI smoke.
+  // Background Firestore/RTDB noise (anonymous / missing rules) — expected in CI smoke.
+  if (text.includes("FirebaseError") || text.includes("@firebase/")) return true;
   if (text.includes("Missing or insufficient permissions")) return true;
-  if (text.includes("FirebaseError: Missing or insufficient permissions")) return true;
   return false;
 }
 

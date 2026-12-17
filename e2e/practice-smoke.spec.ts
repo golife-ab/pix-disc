@@ -30,7 +30,10 @@ async function waitForLobby(page: Page): Promise<void> {
 async function startPractice(page: Page): Promise<void> {
   await waitForLobby(page);
   await focusGame(page);
-  await tapView(page, 256, 89);
+  // Esc back to home if a prior lobby tap opened join/room; 1 = SPELA ÖVNING.
+  await tapKey(page, "Escape");
+  await page.waitForTimeout(80);
+  await tapKey(page, "1");
   await waitForPix(page);
 }
 
@@ -116,9 +119,12 @@ test.describe("practice / Front9 smoke", () => {
     await waitForLobby(page);
     await focusGame(page);
     await page.screenshot({ path: `${LOBBY_SHOT_DIR}/01-lobby-home.png`, fullPage: true });
-    await tapView(page, 256, 129);
+    // Room shot via keys (canvas hit-tests drift when FIREBASE RUM is on).
+    await tapKey(page, "3");
+    await page.waitForTimeout(400);
     await page.screenshot({ path: `${LOBBY_SHOT_DIR}/02-lobby-room.png`, fullPage: true });
-    await tapView(page, 192, 177);
+    await tapKey(page, "Escape");
+    await page.waitForTimeout(200);
     await startPractice(page);
     await focusGame(page);
 

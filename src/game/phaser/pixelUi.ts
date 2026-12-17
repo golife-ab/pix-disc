@@ -153,9 +153,43 @@ export type ScoreHud = {
   turn: string | null;
   round: string | null;
   disc: string | null;
-  /** Klirr balance, e.g. "60 KLIRR". */
-  klirr: string | null;
 };
+
+export const SCORE_PLATE_ORIGIN = { x: 4, y: 4 } as const;
+export const KLIRR_CHIP_H = 16;
+export const HUD_STACK_GAP = 2;
+
+export type ScorePlateRow = {
+  text: string;
+  color: number;
+};
+
+/**
+ * One readable turn/score block: merge strokes+disc, drop solo TUR echo.
+ * Klirr stays on its own chip under the plate.
+ */
+export function scorePlateRows(score: ScoreHud): ScorePlateRow[] {
+  const rows: ScorePlateRow[] = [{ text: score.hole, color: UI.ink }];
+  const strokeLine = score.disc ? `${score.strokes}  ${score.disc}` : score.strokes;
+  rows.push({ text: strokeLine, color: UI.ink });
+
+  const turnLabel = score.turn?.trim() || null;
+  const activeUpper = score.active.trim().toUpperCase();
+  const turnIsEcho =
+    !turnLabel ||
+    turnLabel === activeUpper ||
+    turnLabel === `TUR ${activeUpper}`;
+  if (turnIsEcho) {
+    rows.push({ text: activeUpper, color: UI.navy });
+  } else {
+    rows.push({ text: turnLabel, color: UI.rust });
+  }
+
+  if (score.round) {
+    rows.push({ text: score.round, color: UI.ink });
+  }
+  return rows;
+}
 
 /** Kort hålinfo för scoreplåten — en rad, ingen clutter. */
 export function holeInfoLine(input: {
@@ -167,40 +201,64 @@ export function holeInfoLine(input: {
 }
 
 export function scorePlateSize(score: ScoreHud): { w: number; h: number } {
-  const lines = [score.hole, score.strokes, score.active];
-  if (score.turn) lines.push(score.turn);
-  if (score.round) lines.push(score.round);
-  if (score.disc) lines.push(score.disc);
-  if (score.klirr) lines.push(score.klirr);
-  const widest = Math.max(...lines.map((line) => textWidth(line)));
-  return { w: Math.max(108, widest + 16), h: 10 + lines.length * 11 };
+  const rows = scorePlateRows(score);
+  const widest = Math.max(...rows.map((row) => textWidth(row.text)));
+  return { w: Math.max(108, widest + 16), h: 10 + rows.length * 11 };
+}
+
+/** Own chip so Klirr stays readable (score plate + course buttons used to clip it). */
+export function klirrChipLabel(balance: number): string {
+  const amount =
+    typeof balance === "number" && Number.isFinite(balance) ? Math.max(0, Math.floor(balance)) : 0;
+  return `${amount} KLIRR`;
+}
+
+export function klirrChipSize(balance: number): { w: number; h: number } {
+  return { w: Math.max(72, textWidth(klirrChipLabel(balance)) + 16), h: KLIRR_CHIP_H };
+}
+
+/** Y of the Klirr chip under the score plate. */
+export function klirrChipY(score: ScoreHud): number {
+  return SCORE_PLATE_ORIGIN.y + scorePlateSize(score).h + HUD_STACK_GAP;
+}
+
+/** Y of course switcher under score plate + Klirr chip. */
+export function courseSwitcherY(score: ScoreHud): number {
+  return klirrChipY(score) + KLIRR_CHIP_H + HUD_STACK_GAP;
 }
 
 export function drawScorePlate(g: PixelGfx, score: ScoreHud) {
+  const rows = scorePlateRows(score);
   const { w, h } = scorePlateSize(score);
-  drawWindow(g, 4, 4, w, h);
+  drawWindow(g, SCORE_PLATE_ORIGIN.x, SCORE_PLATE_ORIGIN.y, w, h);
   let y = 10;
-  paintText(g, score.hole, 12, y, UI.ink, 1);
-  y += 11;
-  paintText(g, score.strokes, 12, y, UI.ink, 1);
-  y += 11;
-  paintText(g, score.active, 12, y, UI.navy, 1);
-  y += 11;
-  if (score.turn) {
-    paintText(g, score.turn, 12, y, UI.rust, 1);
+  for (const row of rows) {
+    paintText(g, row.text, 12, y, row.color, 1);
     y += 11;
   }
-  if (score.round) {
-    paintText(g, score.round, 12, y, UI.ink, 1);
-    y += 11;
-  }
-  if (score.disc) {
-    paintText(g, score.disc, 12, y, UI.navy, 1);
-    y += 11;
-  }
-  if (score.klirr) {
-    paintText(g, score.klirr, 12, y, UI.gold, 1);
-  }
+}
+
+/** Pixels above sprite feet for on-course nameplates. */
+export const NAMEPLATE_OFFSET_Y = 20;
+
+export function drawNameplate(g: PixelGfx, name: string, cx: number, footY: number) {
+  const raw = name.trim().toUpperCase() || "SPELARE";
+  const label = raw.length > 8 ? `${raw.slice(0, 7)}.` : raw;
+  const tw = textWidth(label);
+  const lx = cx - Math.floor(tw / 2);
+  const ly = footY - NAMEPLATE_OFFSET_Y;
+  g.fillStyle(UI.ink, 1);
+  g.fillRect(lx - 2, ly - 2, tw + 4, 11);
+  paintText(g, label, lx, ly, UI.cream, 1);
+}
+
+export function drawKlirrChip(g: PixelGfx, balance: number, score: ScoreHud) {
+  const label = klirrChipLabel(balance);
+  const { w, h } = klirrChipSize(balance);
+  const x = SCORE_PLATE_ORIGIN.x;
+  const y = klirrChipY(score);
+  drawWindow(g, x, y, w, h);
+  paintText(g, label, x + 8, y + 5, UI.gold, 1);
 }
 
 export function drawMessageBar(g: PixelGfx, lines: string[]) {

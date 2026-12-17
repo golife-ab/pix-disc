@@ -91,11 +91,14 @@ import { paintTextOutlined } from "@/game/phaser/font";
 import { courseButtons, drawButtons, hitHudButton, playActionButtons } from "@/game/phaser/hudButtons";
 import type { ShopLaunch } from "@/game/phaser/shopHud";
 import {
+  courseSwitcherY,
   drawBagPanel,
   drawBanner,
   drawDpad,
+  drawKlirrChip,
   drawLieMarker,
   drawMessageBar,
+  drawNameplate,
   drawScorePlate,
   drawThrowPanel,
   drawToast,
@@ -103,6 +106,7 @@ import {
   hitBagSlot,
   holeInfoLine,
   type DpadDir,
+  type ScoreHud,
 } from "@/game/phaser/pixelUi";
 import { pointerInView } from "@/game/phaser/pointer";
 import { hitThrowHud, throwHudRows, type ThrowHudAction } from "@/game/phaser/throwHud";
@@ -464,6 +468,27 @@ export class PracticeScene extends Phaser.Scene {
       this.publishLocalPresence(true);
     });
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
+  }
+
+  /** Playwright / debug — online hole + remote seats/throws. */
+  e2eOnlineSnap() {
+    const launch = this.registry.get("launch") as LaunchConfig | undefined;
+    return {
+      online: this.online,
+      courseId: this.course.id,
+      mode: this.mode,
+      youUid: this.youUid,
+      roomCode: launch?.roomCode ?? null,
+      rosterIds: this.rosterIds,
+      rosterNames: this.rosterNames,
+      activePlayerId: this.group?.activePlayerId ?? null,
+      remoteSeatUids: [...this.remoteSeats.keys()],
+      remoteFlightCount: this.remoteFlights.length,
+      seenThrowCount: this.seenThrowIds.size,
+      strokesByUid: Object.fromEntries(
+        (this.group?.players ?? []).map((player) => [player.id, player.strokes]),
+      ),
+    };
   }
 
   private ensureTextures() {
@@ -1207,7 +1232,7 @@ export class PracticeScene extends Phaser.Scene {
       this.clickPlay(id);
       return;
     }
-    const courseId = hitHudButton(courseButtons(this.course.id), at.x, at.y);
+    const courseId = hitHudButton(this.courseHudButtons(), at.x, at.y);
     if (courseId === "practice" || courseId === "jarva") {
       this.registry.set("courseId", courseId === "jarva" ? "jarva-front9" : "practice");
       this.scene.restart();
@@ -1789,6 +1814,20 @@ export class PracticeScene extends Phaser.Scene {
     }
   }
 
+  private drawNameplates() {
+    const localName = this.rosterNameFor(this.youUid ?? this.group.activePlayerId);
+    drawNameplate(this.worldGfx, localName, this.playerX, this.playerY);
+    for (const visual of this.remoteSeats.values()) {
+      const name = this.rosterNameFor(visual.uid);
+      drawNameplate(
+        this.worldGfx,
+        name,
+        this.cmToPx(visual.presence.x),
+        this.cmToPx(visual.presence.y),
+      );
+    }
+  }
+
   private drawAim() {
     this.worldGfx.clear();
     this.drawMandoMarkers();
@@ -1827,6 +1866,7 @@ export class PracticeScene extends Phaser.Scene {
       this.worldGfx.setDepth(my);
       drawLieMarker(this.worldGfx, mx, my, { atLie });
     }
+    this.drawNameplates();
     if (this.mode !== "aim" && this.mode !== "power") return;
     const origin = throwOrigin(this.discCm, this.obMark);
     const x = this.cmToPx(origin.x);
@@ -1844,34 +1884,23 @@ export class PracticeScene extends Phaser.Scene {
     this.applyDiscView(discFlightPose({ headingDeg: this.aim, hyzer: this.hyzer, tick: 0 }));
   }
 
+  private rosterNameFor(uid: string | null | undefined): string {
+    if (!uid) return this.profile.name || "Spelare";
+    if (this.rosterIds) {
+      const idx = this.rosterIds.indexOf(uid);
+      if (idx >= 0) return this.rosterNames[idx] ?? "Spelare";
+    }
+    const player = this.group.players.find((entry) => entry.id === uid);
+    return player?.name ?? this.profile.name ?? "Spelare";
+  }
+
   private drawHud(time: number) {
     this.hud.clear();
     drawMessageBar(this.hud, this.hintLines());
 
-    const turnId = turnPlayerId(this.group);
-    const turn = turnId ? this.group.players.find((player) => player.id === turnId) : undefined;
-    const throwing = this.mode === "aim" || this.mode === "power";
-    drawScorePlate(this.hud, {
-      hole: holeInfoLine({
-        number: this.layout.number,
-        par: this.layout.par,
-        lengthM: this.layout.lengthM,
-      }),
-      strokes: `SLAG ${this.hole.strokes}`,
-      active: this.activePlayer().name.toUpperCase(),
-      turn: turn ? `TUR ${turn.name.toUpperCase()}` : null,
-      round:
-        this.scorecard.holes.length > 0
-          ? `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`
-          : null,
-      disc:
-        throwing || this.mode === "bag" || this.mode === "clothes"
-          ? null
-          : this.bag.holding
-            ? this.selectedDisc.name
-            : `TOM ${this.selectedDisc.name}`,
-      klirr: `${this.profile.klirr} KLIRR`,
-    });
+    const score = this.scoreHud();
+    drawScorePlate(this.hud, score);
+    drawKlirrChip(this.hud, this.profile.klirr, score);
 
     if (time < this.hintFlashUntil) {
       const flash =
@@ -1946,7 +1975,38 @@ export class PracticeScene extends Phaser.Scene {
     }
     if (this.padVisible()) drawDpad(this.hud, this.padArmed ? this.padDir : null);
     drawButtons(this.hud, this.playButtons());
-    if (this.mode === "walk") drawButtons(this.hud, courseButtons(this.course.id));
+    if (this.mode === "walk") drawButtons(this.hud, this.courseHudButtons());
+  }
+
+  private scoreHud(): ScoreHud {
+    const turnId = turnPlayerId(this.group);
+    const turn = turnId ? this.group.players.find((player) => player.id === turnId) : undefined;
+    const throwing = this.mode === "aim" || this.mode === "power";
+    const multi = this.group.players.length > 1;
+    return {
+      hole: holeInfoLine({
+        number: this.layout.number,
+        par: this.layout.par,
+        lengthM: this.layout.lengthM,
+      }),
+      strokes: `SLAG ${this.hole.strokes}`,
+      active: this.activePlayer().name.toUpperCase(),
+      turn: multi && turn ? `TUR ${turn.name.toUpperCase()}` : null,
+      round:
+        this.scorecard.holes.length > 0
+          ? `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`
+          : null,
+      disc:
+        throwing || this.mode === "bag" || this.mode === "clothes"
+          ? null
+          : this.bag.holding
+            ? this.selectedDisc.name
+            : `TOM ${this.selectedDisc.name}`,
+    };
+  }
+
+  private courseHudButtons() {
+    return courseButtons(this.course.id, courseSwitcherY(this.scoreHud()));
   }
 
   private hintLines(): string[] {
