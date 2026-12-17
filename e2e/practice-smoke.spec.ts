@@ -139,14 +139,31 @@ test.describe("practice / Front9 smoke", () => {
     expect(loaded.course.id).toBe("practice");
     expect(loaded.group.players.length).toBe(1);
     expect(loaded.bag.holding).toBe(true);
+    expect(loaded.bag.open).toBe(false);
     expect(loaded.selectedDisc.id).toBe("fairway");
     const shotLoaded = await shot(page, "01-app-loaded.png");
-    await page.screenshot({ path: `${LOBBY_SHOT_DIR}/03-bag-panel.png`, fullPage: true });
 
     await tapView(page, 400, 30);
+    expect((await readPix(page)).selectedDisc.id).toBe("fairway");
+    expect((await readPix(page)).mode).toBe("walk");
+    expect((await readPix(page)).bag.open).toBe(false);
+
+    await tapKey(page, "1");
     await expect.poll(async () => (await readPix(page)).selectedDisc.id).toBe("putter");
     await tapKey(page, "3");
     await expect.poll(async () => (await readPix(page)).selectedDisc.id).toBe("fairway");
+
+    await tapKey(page, "v");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("bag");
+    expect((await readPix(page)).bag.open).toBe(true);
+    await tapKey(page, "v");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("walk");
+    expect((await readPix(page)).bag.open).toBe(false);
+
+    await tapView(page, 100, 276);
+    await expect.poll(async () => (await readPix(page)).mode).toBe("bag");
+    await tapView(page, 100, 276);
+    await expect.poll(async () => (await readPix(page)).mode).toBe("walk");
 
     await tapView(page, 24, 276);
     await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
@@ -157,6 +174,7 @@ test.describe("practice / Front9 smoke", () => {
     await tapKey(page, "v");
     await expect.poll(async () => (await readPix(page)).mode).toBe("bag");
     const shotBagHold = await shot(page, "09-bag-holding.png");
+    await page.screenshot({ path: `${LOBBY_SHOT_DIR}/03-bag-panel.png`, fullPage: true });
     await tapKey(page, "ArrowDown");
     await tapKey(page, "Enter");
     await expect.poll(async () => (await readPix(page)).mode).toBe("walk");
