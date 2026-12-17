@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { throwHudRows } from "@/game/phaser/throwHud";
+import { hitThrowHud, throwHudRows } from "@/game/phaser/throwHud";
 
 const FONT_OK = /^[A-ZÅÄÖ0-9 \->]*$/;
 
@@ -63,5 +63,17 @@ describe("kast-HUD", () => {
     expect(rows.find((row) => row.kind === "nose")?.valueLabel).toBe("NER");
     expect(rows.find((row) => row.kind === "hyzer")?.fill).toBe(1);
     expect(rows.find((row) => row.kind === "nose")?.fill).toBe(-1);
+  });
+
+  test("klick på vänster halva sänker, höger höjer", () => {
+    const rows = throwHudRows({
+      mode: "aim",
+      aimDegrees: 0,
+      hyzer: 0,
+      nose: 0,
+      power: 0,
+    });
+    expect(hitThrowHud(150, 14, rows)).toBe("aimLeft");
+    expect(hitThrowHud(400, 42, rows)).toBe("noseUp");
   });
 });

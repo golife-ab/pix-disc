@@ -5,6 +5,8 @@ import path from "node:path";
 /** Project Agent Store media folder (absolute). */
 const SCREENSHOT_DIR =
   "/Users/anton/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-cd6a0407-b373-4644-b00c-4b0f0b1e57ca/files/media/playwright-smoke";
+const LOBBY_SHOT_DIR =
+  "/Users/anton/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-cd6a0407-b373-4644-b00c-4b0f0b1e57ca/files/media/lobby-bag";
 
 type PixScene = {
   mode: string;
@@ -20,6 +22,20 @@ type PixScene = {
 };
 
 type PixWindow = Window & { __pix?: PixScene };
+
+async function waitForLobby(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const lobby = (window as unknown as { __lobby?: { hydrating?: boolean } }).__lobby;
+    return Boolean(lobby) && lobby?.hydrating !== true;
+  });
+}
+
+async function startPractice(page: Page): Promise<void> {
+  await waitForLobby(page);
+  await focusGame(page);
+  await tapView(page, 256, 89);
+  await waitForPix(page);
+}
 
 async function waitForPix(page: Page): Promise<void> {
   await page.waitForFunction(() => {
@@ -55,8 +71,21 @@ async function tapKey(page: Page, key: string, holdMs = 80): Promise<void> {
   await page.waitForTimeout(40);
 }
 
+async function tapView(page: Page, x: number, y: number): Promise<void> {
+  const canvas = page.locator("canvas");
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("ingen canvas");
+  await canvas.click({
+    position: {
+      x: (x + 0.5) * (box.width / 512),
+      y: (y + 0.5) * (box.height / 288),
+    },
+    force: true,
+  });
+}
+
 async function focusGame(page: Page): Promise<void> {
-  await page.locator("canvas").click({ force: true });
+  await tapView(page, 16, 12);
   await page.evaluate(() => {
     const canvas = document.querySelector("canvas");
     if (canvas) {
@@ -95,7 +124,14 @@ test.describe("practice / Front9 smoke", () => {
 
     await page.goto("/");
     await page.waitForSelector("canvas", { state: "visible" });
-    await waitForPix(page);
+    await waitForLobby(page);
+    await focusGame(page);
+    mkdirSync(LOBBY_SHOT_DIR, { recursive: true });
+    await page.screenshot({ path: `${LOBBY_SHOT_DIR}/01-lobby-home.png`, fullPage: true });
+    await tapView(page, 256, 129);
+    await page.screenshot({ path: `${LOBBY_SHOT_DIR}/02-lobby-room.png`, fullPage: true });
+    await tapView(page, 192, 177);
+    await startPractice(page);
     await focusGame(page);
 
     const loaded = await readPix(page);
@@ -105,6 +141,17 @@ test.describe("practice / Front9 smoke", () => {
     expect(loaded.bag.holding).toBe(true);
     expect(loaded.selectedDisc.id).toBe("fairway");
     const shotLoaded = await shot(page, "01-app-loaded.png");
+    await page.screenshot({ path: `${LOBBY_SHOT_DIR}/03-bag-panel.png`, fullPage: true });
+
+    await tapView(page, 400, 30);
+    await expect.poll(async () => (await readPix(page)).selectedDisc.id).toBe("putter");
+    await tapKey(page, "3");
+    await expect.poll(async () => (await readPix(page)).selectedDisc.id).toBe("fairway");
+
+    await tapView(page, 24, 276);
+    await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
+    await tapKey(page, "Escape");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("walk");
 
     // Väska while holding (tee): V opens menu, select putter
     await tapKey(page, "v");

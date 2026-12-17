@@ -1,18 +1,19 @@
-# Profil och kläder
+# Profil, kläder och vänrum
 
-Kläder (mössa, hår, tröja, byxor, skor), namn och senast valda disc ligger i **Firebase**, inte bara i webbläsaren.
+Kläder (mössa, hår, tröja, byxor, skor), namn och senast valda disc ligger i **Firebase**, inte bara i webbläsaren. Vänrum använder samma inloggning.
 
 ## Var
 
 | Lager | Plats | Roll |
 | --- | --- | --- |
-| Databas | Firestore `profiles/{uid}` i projektet **pixdisc-golife** | Källa till sanning |
-| Auth | Firebase Auth, **anonym** | `uid` är dokument-id. Samma gäst på samma enhet tills IndexedDB rensas |
+| Databas | Firestore `profiles/{uid}` i projektet **pixdisc-golife** | Källa till sanning för kläder |
+| Rum | Realtime Database `pixdisc/rooms/{kod}` | Vänner-bara lobby |
+| Auth | Firebase Auth, **anonym** | `uid` är dokument-id och sits-id |
 | Cache | `localStorage` nyckel `pixdisc.profile` | Startar spelet offline, fylls i från Firestore |
 
 Projektet är Spark (gratis) och dedikerat till PixDisc. Återanvänd inte capfor, staff, LokkedIn eller zendy.
 
-Realtime Database i samma projekt är för vänrum (lobby-WIP), inte för kläder.
+CLI: inloggad som **anton@golife.se**, `firebase use pixdisc-golife`.
 
 ## Dokument
 
@@ -32,14 +33,17 @@ type Profile = {
 
 Regler: bara ägaren får läsa och skriva sitt dokument. Ingen delete. Prototype-regler — granska innan spelet delas brett.
 
+Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pixdisc/rooms/{kod}`. En gäst skriver bara sin egen sits. Ingen öppen matchning.
+
 ## Synk
 
 1. Spelet läser cachen och ritar gubben direkt.
 2. Anonym inloggning om `NEXT_PUBLIC_FIREBASE_*` är satt (apiKey, authDomain, projectId, appId).
 3. Firestore-dokumentet jämförs med cachen via `updatedAt`. Nyare vinner. Finns bara cache skrivs den upp. Finns bara moln fylls cachen.
 4. Sparning från kläder (`Enter` / Esc) eller discval skriver cache **och** Firestore. Utan nät ligger cachen kvar; nästa lyckade synk pushar.
+5. Lobby hydrerar samma uid innan SKAPA RUM / GÅ MED. Utan env: `LOKALT RUM` i fliken.
 
-Lobby ska använda samma `uid` i rummens `seats`. Env:
+Env:
 
 ```
 NEXT_PUBLIC_FIREBASE_API_KEY
@@ -50,3 +54,4 @@ NEXT_PUBLIC_FIREBASE_DATABASE_URL=https://pixdisc-golife-default-rtdb.firebaseio
 ```
 
 CLI: `npx firebase-tools@latest login` som **anton@golife.se**, sedan `npx firebase-tools@latest use pixdisc-golife`.
+Deploy: `npx firebase-tools@latest deploy --only firestore,database --project pixdisc-golife`.

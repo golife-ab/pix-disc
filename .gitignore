@@ -6,6 +6,7 @@ public/sw*
 public/swe-worker*
 .vercel
 .env*
+!.env.example
 /test-results/
 /playwright-report/
 /blob-report/

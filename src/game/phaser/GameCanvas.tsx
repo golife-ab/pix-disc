@@ -48,6 +48,7 @@ export function GameCanvas() {
       host.querySelector("canvas")?.focus();
       const synced = await hydrateCloudProfile(window.localStorage, now, () => crypto.randomUUID());
       if (dead) return;
+      game.scene.getScene("lobby")?.applyCloudProfile?.(synced);
       game.scene.getScene("practice")?.applyCloudProfile?.(synced);
     })();
 

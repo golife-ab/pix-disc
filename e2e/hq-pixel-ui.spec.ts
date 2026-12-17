@@ -7,6 +7,23 @@ const SCREENSHOT_DIR =
 
 type PixWindow = Window & { __pix?: { mode: string } };
 
+async function waitForLobby(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const lobby = (window as unknown as { __lobby?: { hydrating?: boolean } }).__lobby;
+    return Boolean(lobby) && lobby?.hydrating !== true;
+  });
+}
+
+async function startPractice(page: Page): Promise<void> {
+  await waitForLobby(page);
+  const canvas = page.locator("canvas");
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("canvas saknar box");
+  const zoom = box.width / 512;
+  await canvas.click({ position: { x: 256 * zoom, y: 89 * zoom }, force: true });
+  await waitForPix(page);
+}
+
 async function waitForPix(page: Page): Promise<void> {
   await page.waitForFunction(() => {
     const pix = (window as unknown as PixWindow).__pix;
@@ -43,7 +60,7 @@ test.describe("HQ pixel UI", () => {
   test("walk, bag, clothes, throw HUD", async ({ page }) => {
     await page.goto("/");
     await page.waitForSelector("canvas", { state: "visible" });
-    await waitForPix(page);
+    await startPractice(page);
     await focusGame(page);
 
     const walk = await shot(page, "01-walk-hud.png");
