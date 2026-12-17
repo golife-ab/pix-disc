@@ -70,8 +70,8 @@ export class ShopScene extends Phaser.Scene {
   private playerCanvas!: HTMLCanvasElement;
   private playerTexture!: Phaser.Textures.CanvasTexture;
   private paintedKey = "";
-  private playerX = SHOP_SPAWN.x;
-  private playerY = SHOP_SPAWN.y;
+  private playerX: number = SHOP_SPAWN.x;
+  private playerY: number = SHOP_SPAWN.y;
   private pose: Pose = "front";
   private facingLeft = false;
   private walkClock = 0;

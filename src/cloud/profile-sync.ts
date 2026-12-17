@@ -164,7 +164,7 @@ export function profileRecord(profile: Profile, uid: string): Profile {
 
 function parseOwned(value: unknown): ShopItemId[] {
   if (!Array.isArray(value)) return [];
-  return normalizeWallet({ owned: value as string[] }).owned as ShopItemId[];
+  return [...normalizeWallet({ owned: value.map(String) }).owned];
 }
 
 export function parseRemoteProfile(value: unknown): Profile | null {

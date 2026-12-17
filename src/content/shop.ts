@@ -118,7 +118,9 @@ function uniqueOwned(ids: readonly string[]): ShopItemId[] {
   return out;
 }
 
-export function normalizeWallet(input: Partial<ShopWallet> | null | undefined): ShopWallet {
+export function normalizeWallet(
+  input: { klirr?: number; owned?: readonly string[]; bagSlots?: number } | null | undefined,
+): ShopWallet {
   const base = defaultWallet();
   if (!input) return base;
   const klirr =
