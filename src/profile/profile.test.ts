@@ -23,6 +23,7 @@ test("saknad profil blir Spelare med tröja 0 och mössa 1", () => {
     name: "Spelare",
     shirt: 0,
     hat: 1,
+    discSlot: 2,
     updatedAt: "2026-12-17T00:00:00.000Z",
   });
   expect(store.getItem(PROFILE_KEY)).toBe(JSON.stringify(profile));
@@ -44,4 +45,23 @@ test("tröja och mössa finns kvar efter sparning", () => {
   expect(loaded.shirt).toBe(3);
   expect(loaded.hat).toBe(6);
   expect(loaded.name).toBe("Spelare");
+  expect(loaded.discSlot).toBe(2);
+});
+
+test("gammal profil utan discSlot får fairway", () => {
+  const store = memoryStore();
+  store.setItem(
+    PROFILE_KEY,
+    JSON.stringify({
+      profileId: "id-1",
+      name: "Spelare",
+      shirt: 0,
+      hat: 1,
+      updatedAt: "2026-12-17T00:00:00.000Z",
+    }),
+  );
+
+  const loaded = loadProfile(store, "2026-12-17T02:00:00.000Z", () => "annat-id");
+  expect(loaded.discSlot).toBe(2);
+  expect(loaded.profileId).toBe("id-1");
 });
