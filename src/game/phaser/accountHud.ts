@@ -1,12 +1,13 @@
 import { type HudButton } from "@/game/phaser/hudButtons";
 import { type AccountSnapshot } from "@/cloud/account";
 
+/** Full-width KONTO — kept for tests; home screen uses nameHud + shop split. */
 export function lobbyAccountButton(): HudButton {
   return {
     id: "account",
     x: 128,
     y: 178,
-    w: 124,
+    w: 256,
     h: 18,
     label: "KONTO",
     shortcut: "A",
@@ -14,12 +15,13 @@ export function lobbyAccountButton(): HudButton {
   };
 }
 
+/** Home bottom row third slot after NAMN + KONTO. */
 export function lobbyShopButton(): HudButton {
   return {
     id: "shop",
-    x: 260,
+    x: 304,
     y: 178,
-    w: 124,
+    w: 80,
     h: 18,
     label: "BUTIK",
     shortcut: "K",

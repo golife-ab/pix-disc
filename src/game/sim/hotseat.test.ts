@@ -8,6 +8,7 @@ import {
   lieFromRuntime,
   namesFromGroup,
   recreateGroupAtTee,
+  renameGroupPlayer,
   shouldAllowAdvance,
   toggleGuestNames,
 } from "@/game/sim/hotseat";
@@ -115,5 +116,12 @@ describe("hotseat advance och gäst", () => {
     expect(next.activePlayerId).toBe("p0");
     expect(next.players[0]!.lie).toEqual(nextTee);
     expect(next.basket).toEqual(nextBasket);
+  });
+
+  test("renameGroupPlayer byter bara vald id", () => {
+    const group = createGroup(["Ada", "Bo"], TEE, BASKET, 3);
+    const next = renameGroupPlayer(group, "p0", "Kim");
+    expect(namesFromGroup(next)).toEqual(["Kim", "Bo"]);
+    expect(next.activePlayerId).toBe(group.activePlayerId);
   });
 });
