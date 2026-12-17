@@ -104,6 +104,9 @@ test("nyare Firestore vinner över cache", async () => {
     pants: 5,
     shoes: 4,
     discSlot: 1,
+    klirr: 60,
+    owned: [],
+    bagSlots: 5,
     updatedAt: "2026-12-17T11:00:00.000Z",
   });
   const profile = await hydrateProfile({
@@ -133,6 +136,9 @@ test("push skriver uid som dokument-id", async () => {
       pants: 5,
       shoes: 6,
       discSlot: 2,
+      klirr: 60,
+      owned: [],
+      bagSlots: 5,
       updatedAt: now,
     },
   );
@@ -207,6 +213,9 @@ test("byte av uid slår ihop kläder och personbästa utan att nolla dest", asyn
     pants: 3,
     shoes: 4,
     discSlot: 1,
+    klirr: 60,
+    owned: [],
+    bagSlots: 5,
     updatedAt: "2026-12-16T00:00:00.000Z",
     bests: { "jarva-front9": { total: 32, toPar: 5, finishedAt: "2026-12-16T00:00:00.000Z" } },
   });
@@ -219,6 +228,9 @@ test("byte av uid slår ihop kläder och personbästa utan att nolla dest", asyn
     pants: 0,
     shoes: 1,
     discSlot: 0,
+    klirr: 40,
+    owned: ["approach"],
+    bagSlots: 5,
     updatedAt: "2026-12-17T12:00:00.000Z",
     bests: { practice: { total: 18, toPar: -3, finishedAt: "2026-12-17T11:00:00.000Z" } },
   };

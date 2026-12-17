@@ -1,3 +1,4 @@
+import { normalizeWallet, type ShopItemId } from "@/content/shop";
 import { lookFromProfile } from "@/profile/clothes";
 import { BEST_PREFIX } from "@/game/sim/scorecard";
 import {
@@ -106,6 +107,14 @@ export function absorbBests(profile: Profile, extra?: ProfileBests): Profile {
   return { ...profile, bests };
 }
 
+function walletChanged(a: Profile, b: Profile): boolean {
+  return (
+    a.klirr !== b.klirr ||
+    a.bagSlots !== b.bagSlots ||
+    JSON.stringify(a.owned) !== JSON.stringify(b.owned)
+  );
+}
+
 export function resolveCloudProfile(
   stored: Profile | null,
   remote: Profile | null,
@@ -121,7 +130,8 @@ export function resolveCloudProfile(
     const push =
       clothes.updatedAt > remote.updatedAt ||
       profile.profileId !== remote.profileId ||
-      bestsChanged;
+      bestsChanged ||
+      walletChanged(profile, remote);
     return { profile, push };
   }
   if (remote) {
@@ -134,19 +144,32 @@ export function resolveCloudProfile(
 
 export function profileRecord(profile: Profile, uid: string): Profile {
   const look = lookFromProfile(profile);
+  const wallet = normalizeWallet({
+    klirr: profile.klirr,
+    owned: profile.owned,
+    bagSlots: profile.bagSlots,
+  });
   return {
     profileId: uid,
     name: profile.name.slice(0, 24) || "Spelare",
     ...look,
     discSlot: ((profile.discSlot % 3) + 3) % 3,
+    klirr: wallet.klirr,
+    owned: [...wallet.owned],
+    bagSlots: wallet.bagSlots,
     updatedAt: profile.updatedAt,
     bests: parseBests(profile.bests ?? {}),
   };
 }
 
+function parseOwned(value: unknown): ShopItemId[] {
+  if (!Array.isArray(value)) return [];
+  return [...normalizeWallet({ owned: value.map(String) }).owned];
+}
+
 export function parseRemoteProfile(value: unknown): Profile | null {
   if (!value || typeof value !== "object") return null;
-  const data = value as Partial<Profile> & { bests?: unknown };
+  const data = value as Partial<Profile> & { bests?: unknown; owned?: unknown };
   if (
     typeof data.profileId !== "string" ||
     typeof data.name !== "string" ||
@@ -156,6 +179,11 @@ export function parseRemoteProfile(value: unknown): Profile | null {
   ) {
     return null;
   }
+  const wallet = normalizeWallet({
+    klirr: typeof data.klirr === "number" ? data.klirr : undefined,
+    owned: parseOwned(data.owned),
+    bagSlots: typeof data.bagSlots === "number" ? data.bagSlots : undefined,
+  });
   return profileRecord(
     {
       profileId: data.profileId,
@@ -166,6 +194,9 @@ export function parseRemoteProfile(value: unknown): Profile | null {
       pants: typeof data.pants === "number" ? data.pants : 0,
       shoes: typeof data.shoes === "number" ? data.shoes : 0,
       discSlot: typeof data.discSlot === "number" ? data.discSlot : 2,
+      klirr: wallet.klirr,
+      owned: [...wallet.owned],
+      bagSlots: wallet.bagSlots,
       updatedAt: data.updatedAt,
       bests: parseBests(data.bests),
     },

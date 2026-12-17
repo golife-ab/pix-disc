@@ -18,6 +18,9 @@ const base: Profile = {
   pants: 4,
   shoes: 5,
   discSlot: 1,
+  klirr: 60,
+  owned: [],
+  bagSlots: 5,
   updatedAt: "2026-12-17T12:00:00.000Z",
 };
 
@@ -64,7 +67,16 @@ test("gammal remote utan hår får 0", () => {
     hat: 3,
     updatedAt: "2026-12-17T00:00:00.000Z",
   });
-  expect(parsed).toMatchObject({ hair: 0, pants: 0, shoes: 0, discSlot: 2, profileId: "uid-9" });
+  expect(parsed).toMatchObject({
+    hair: 0,
+    pants: 0,
+    shoes: 0,
+    discSlot: 2,
+    klirr: 60,
+    owned: [],
+    bagSlots: 5,
+    profileId: "uid-9",
+  });
 });
 
 test("profileRecord tvingar uid och klipper namn", () => {
@@ -72,6 +84,18 @@ test("profileRecord tvingar uid och klipper namn", () => {
   expect(record.profileId).toBe("uid-9");
   expect(record.name).toBe("ABCDEFGHIJKLMNOPQRSTUVWX");
   expect(record.bests).toEqual({});
+  expect(record.klirr).toBe(60);
+});
+
+test("remote med klirr och owned parsas", () => {
+  const parsed = parseRemoteProfile({
+    ...base,
+    profileId: "uid-9",
+    klirr: 25,
+    owned: ["approach", "driver"],
+    bagSlots: 10,
+  });
+  expect(parsed).toMatchObject({ klirr: 25, owned: ["approach", "driver"], bagSlots: 10 });
 });
 
 test("nyare remote kläder behåller lokal bättre personbästa", () => {

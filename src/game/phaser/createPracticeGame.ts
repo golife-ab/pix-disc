@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { LobbyScene } from "@/game/phaser/LobbyScene";
 import { PracticeScene } from "@/game/phaser/PracticeScene";
+import { ShopScene } from "@/game/phaser/ShopScene";
 import type { Profile } from "@/profile/profile";
 
 export function createPracticeGame(parent: HTMLElement, profile: Profile) {
@@ -19,7 +20,7 @@ export function createPracticeGame(parent: HTMLElement, profile: Profile) {
       width: 512,
       height: 288,
     },
-    scene: [LobbyScene, PracticeScene],
+    scene: [LobbyScene, PracticeScene, ShopScene],
     callbacks: {
       preBoot: (game) => {
         game.registry.set("profile", profile);

@@ -36,6 +36,7 @@ Gång, när kastläget är av:
 - `C` eller knappen KLÄDER: kläder. Upp och ner (eller klick på rad) väljer mössa, hår, tröja, byxor eller skor. Vänster och höger, knapparna `<` `>` eller färgrutorna byter färg. Mössa har också **INGEN**. Enter eller SPARA sparar. Esc, `C` eller STÄNG stänger och sparar.
 - `V` eller knappen VÄSKA: öppnar markören i väskpanelen till höger. Klick på en disc eller `1`–`3` byter direkt, även under siktet, men inte medan discen är i luften. Enter byter den markerade. Esc eller `V` stänger markören.
 - `L` eller knappen LOBBY: tillbaka till lobbyn.
+- `K` eller knappen BUTIK: öppnar butiken (gå till hylla, Space titta/köp, Esc/K lämna). Online-rum delar närvaro i butiken.
 - `H` eller GÄST, `T` eller TUR, `B`/`O` eller JÄRVA/ÖVNING: samma som knapparna.
 - `Esc`: stäng meny, eller avbryt kast. Knappen AVBRYT gör samma sak.
 - Space eller knappen KAST / HÅRDHET / LÅS: kastloopen.

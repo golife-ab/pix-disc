@@ -6,10 +6,23 @@ export function lobbyAccountButton(): HudButton {
     id: "account",
     x: 128,
     y: 178,
-    w: 256,
+    w: 124,
     h: 18,
     label: "KONTO",
     shortcut: "A",
+    enabled: true,
+  };
+}
+
+export function lobbyShopButton(): HudButton {
+  return {
+    id: "shop",
+    x: 260,
+    y: 178,
+    w: 124,
+    h: 18,
+    label: "BUTIK",
+    shortcut: "K",
     enabled: true,
   };
 }

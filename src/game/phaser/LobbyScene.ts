@@ -12,8 +12,10 @@ import {
   accountPanelButtons,
   accountStatusLine,
   lobbyAccountButton,
+  lobbyShopButton,
   wrapAccountCursor,
 } from "@/game/phaser/accountHud";
+import type { ShopLaunch } from "@/game/phaser/shopHud";
 import { paintText, textWidth } from "@/game/phaser/font";
 import {
   drawButtons,
@@ -70,6 +72,7 @@ export class LobbyScene extends Phaser.Scene {
     e: Phaser.Input.Keyboard.Key;
     b: Phaser.Input.Keyboard.Key;
     g: Phaser.Input.Keyboard.Key;
+    k: Phaser.Input.Keyboard.Key;
   };
 
   constructor() {
@@ -106,6 +109,7 @@ export class LobbyScene extends Phaser.Scene {
       e: Phaser.Input.Keyboard.KeyCodes.E,
       b: Phaser.Input.Keyboard.KeyCodes.B,
       g: Phaser.Input.Keyboard.KeyCodes.G,
+      k: Phaser.Input.Keyboard.KeyCodes.K,
     }) as LobbyScene["keys"];
     keyboard.addCapture([
       "UP",
@@ -123,6 +127,7 @@ export class LobbyScene extends Phaser.Scene {
       "A",
       "E",
       "G",
+      "K",
     ]);
     keyboard.on("keydown", this.onKey, this);
     this.input.on("pointerdown", this.onPointer, this);
@@ -179,6 +184,13 @@ export class LobbyScene extends Phaser.Scene {
     }
     if (this.state.screen === "home" && Phaser.Input.Keyboard.JustDown(this.keys.a)) {
       this.openAccount();
+      return;
+    }
+    if (
+      (this.state.screen === "home" || this.state.screen === "room") &&
+      Phaser.Input.Keyboard.JustDown(this.keys.k)
+    ) {
+      this.openShop();
       return;
     }
     if (Phaser.Input.Keyboard.JustDown(this.keys.up)) this.move(-1);
@@ -404,7 +416,20 @@ export class LobbyScene extends Phaser.Scene {
     this.click(id);
   }
 
+  private openShop() {
+    const launch: ShopLaunch = {
+      roomCode: this.state.room?.network === "rtdb" ? this.state.room.code : null,
+      returnTo: "lobby",
+    };
+    this.registry.set("shopLaunch", launch);
+    this.scene.start("shop");
+  }
+
   private click(id: string) {
+    if (id === "shop") {
+      this.openShop();
+      return;
+    }
     if (id === "account") {
       this.openAccount();
       return;
@@ -464,11 +489,11 @@ export class LobbyScene extends Phaser.Scene {
     if (this.accountOpen) return accountPanelButtons(this.accountCursor, this.accountBusy);
     switch (this.state.screen) {
       case "home":
-        return [...lobbyHomeButtons(this.state), lobbyAccountButton()];
+        return [...lobbyHomeButtons(this.state), lobbyAccountButton(), lobbyShopButton()];
       case "join":
         return [...lobbyJoinSlots(this.state), ...lobbyJoinButtons()];
       case "room":
-        return lobbyRoomButtons(this.state);
+        return [...lobbyRoomButtons(this.state), lobbyShopButton()];
       default: {
         const _exhaustive: never = this.state.screen;
         throw new Error(`Okänd lobby: ${_exhaustive}`);

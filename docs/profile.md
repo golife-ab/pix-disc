@@ -8,8 +8,8 @@ Gäst (anonym Auth) räcker på **en** enhet. För att behålla datan: **KONTO**
 
 | Lager | Plats | Roll |
 | --- | --- | --- |
-| Databas | Firestore `profiles/{uid}` i projektet **pixdisc-golife** | Källa till sanning för kläder och personbästa |
-| Rum | Realtime Database `pixdisc/rooms/{kod}` | Vänner-bara lobby |
+| Databas | Firestore `profiles/{uid}` i projektet **pixdisc-golife** | Källa till sanning för kläder, Klirr och personbästa |
+| Rum | Realtime Database `pixdisc/rooms/{kod}` | Vänner-bara lobby + butiksnärvaro (`shopPresence/{uid}`) |
 | Auth | Firebase Auth: **anonym** + **Google** + **e-post/lösen** | `uid` är dokument-id och sits-id. Länka gäst → Google/e-post så uid består. |
 | Cache | `localStorage` `pixdisc.profile` och `pixdisc.best.{bana}` | Startar spelet offline, fylls i från Firestore |
 
@@ -29,6 +29,9 @@ type Profile = {
   pants: number     // 0–7
   shoes: number     // 0–7
   discSlot: number  // 0 putter, 1 mid, 2 fairway
+  klirr: number     // saldo; saknas → 60
+  owned: string[]   // köpta butiks-id (approach, driver, …)
+  bagSlots: number  // 5 / 10 / 16
   updatedAt: string // ISO-8601
   bests?: {         // personbästa; saknas på gamla dokument
     practice?: { total: number; toPar: number; finishedAt: string }
@@ -37,7 +40,9 @@ type Profile = {
 }
 ```
 
-Regler: bara ägaren får läsa och skriva sitt dokument. Ingen delete. `bests` är valfritt så gamla klienter fortfarande kan spara. Prototype-regler — granska innan spelet delas brett.
+Regler: bara ägaren får läsa och skriva sitt dokument. Ingen delete. `bests` är valfritt så gamla klienter fortfarande kan spara. `klirr` / `owned` / `bagSlots` krävs vid skrivning (klienten fyller defaults). Prototype-regler — granska innan spelet delas brett.
+
+Butik: scen `"shop"`, öppnas med **K** / BUTIK från lobby eller övning. Launch: `shopLaunch = { roomCode, returnTo }`. Online-rum delar `shopPresence` så ni ser varandra gå.
 
 Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pixdisc/rooms/{kod}`. En gäst skriver bara sin egen sits. Ingen öppen matchning.
 
