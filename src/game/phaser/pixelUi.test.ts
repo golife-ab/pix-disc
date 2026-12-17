@@ -9,6 +9,7 @@ import {
   drawBagPanel,
   drawLieMarker,
   drawNameplate,
+  nameplateLabel,
   drawScorePlate,
   drawThrowFill,
   drawToast,
@@ -141,9 +142,19 @@ describe("pixel-UI", () => {
 
   test("nameplate ritar ink-platta ovanför sprite", () => {
     const { gfx, rects } = mockGfx();
-    drawNameplate(gfx, "Anton", 40, 80);
-    expect(rects.some((rect) => rect.color === UI.ink && rect.h === 11)).toBe(true);
+    drawNameplate(gfx, "Anton", 40, 80, { you: true });
+    expect(rects.some((rect) => rect.color === UI.ink && rect.h === 13)).toBe(true);
+    expect(rects.some((rect) => rect.color === UI.sky && rect.h === 1)).toBe(true);
     expect(rects.some((rect) => rect.color === UI.cream)).toBe(true);
+  });
+
+  test("nameplate behåller Spelare-XXXX-suffix och skiljer DU", () => {
+    expect(nameplateLabel("Spelare-JXI2")).toBe("S-JXI2");
+    expect(nameplateLabel("Spelare-ABCD")).toBe("S-ABCD");
+    expect(nameplateLabel("Anton")).toBe("ANTON");
+    const { gfx, rects } = mockGfx();
+    drawNameplate(gfx, "Spelare-JXI2", 40, 80, { you: false });
+    expect(rects.some((rect) => rect.color === UI.navy && rect.h === 1)).toBe(true);
   });
 
   test("hårdhetsmätare fyller innermått", () => {

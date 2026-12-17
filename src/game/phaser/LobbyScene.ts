@@ -45,6 +45,7 @@ import {
   confirmLobby,
   createLobbyState,
   cycleJoinSlot,
+  homeItemAt,
   launchFromRoom,
   moveLobbyCursor,
   renameLobbyPlayer,
@@ -55,7 +56,11 @@ import {
   type LobbyState,
   type LaunchConfig,
 } from "@/game/sim/lobby";
-import { normalizeDisplayName } from "@/profile/display-name";
+import {
+  friendsConfirmNeedsDisplayName,
+  friendsFallbackName,
+  normalizeDisplayName,
+} from "@/profile/display-name";
 import { type Profile } from "@/profile/profile";
 
 export class LobbyScene extends Phaser.Scene {
@@ -451,6 +456,9 @@ export class LobbyScene extends Phaser.Scene {
     if (this.hydrating || this.confirming || this.accountOpen || this.renaming) return;
     this.confirming = true;
     try {
+      // SKAPA RUM / join-submit: auto Spelare-XXXX so keys never wait on NAMN modal.
+      // Opening GÅ MED (home→join) stays free. Players can still rename with N.
+      await this.ensureFriendsFallbackName();
       const result = await confirmLobby(this.state, Math.random, this.backend);
       this.state = result.state;
       if (result.type === "launch") {
@@ -467,6 +475,18 @@ export class LobbyScene extends Phaser.Scene {
     } finally {
       this.confirming = false;
     }
+  }
+
+  /**
+   * Distinct seat label before create / join-submit. Never opens the NAMN overlay
+   * (modal blocked lobby keys `3`/`4` and broke e2e). Skip when opening GÅ MED.
+   */
+  private async ensureFriendsFallbackName(): Promise<void> {
+    const homeItem = this.state.screen === "home" ? homeItemAt(this.state.cursor) : null;
+    if (!friendsConfirmNeedsDisplayName(this.state.screen, homeItem, this.state.playerName)) {
+      return;
+    }
+    await this.applyDisplayName(friendsFallbackName(this.state.playerUid));
   }
 
   private startRoomWatch() {
@@ -708,17 +728,13 @@ export class LobbyScene extends Phaser.Scene {
 
     drawButtons(this.gfx, this.buttons());
     const klirr = `${this.profile.klirr} KLIRR`;
-    paintTextOutlined(this.gfx, klirr, 8, VIEW_H - 18, UI.gold, UI.ink, 1);
     const net = lobbyNetworkLabel();
-    paintTextOutlined(
-      this.gfx,
-      net,
-      Math.round((VIEW_W - textWidth(net)) / 2),
-      VIEW_H - 18,
-      UI.cream,
-      UI.ink,
-      1,
-    );
+    const klirrW = textWidth(klirr) + 10;
+    const netW = textWidth(net) + 10;
+    drawWindow(this.gfx, 4, VIEW_H - 24, klirrW, 18);
+    paintText(this.gfx, klirr, 9, VIEW_H - 19, UI.gold, 1);
+    drawWindow(this.gfx, Math.round((VIEW_W - netW) / 2), VIEW_H - 24, netW, 18);
+    paintText(this.gfx, net, Math.round((VIEW_W - textWidth(net)) / 2), VIEW_H - 19, UI.cream, 1);
   }
 
   private paintAccount() {

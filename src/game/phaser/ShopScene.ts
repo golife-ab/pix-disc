@@ -13,6 +13,7 @@ import {
   SHOP_SPAWN,
   SHOP_WORLD,
   nearestShelf,
+  shelfLabelMaxWidth,
   shopShelves,
   type ShopShelf,
 } from "@/content/shop-floor";
@@ -23,6 +24,9 @@ import {
   drawShelfHint,
   drawShelfInspect,
   drawShopChrome,
+  fitShelfLabel,
+  paintShopRoom,
+  paintShopShelf,
   shopActionButtons,
   type ShopLaunch,
 } from "@/game/phaser/shopHud";
@@ -431,25 +435,10 @@ export class ShopScene extends Phaser.Scene {
 
   private drawWorld() {
     this.gfx.clear();
-    // Floor
-    this.gfx.fillStyle(0x6b4a2e, 1);
-    this.gfx.fillRect(0, 0, SHOP_WORLD.w, SHOP_WORLD.h);
-    this.gfx.fillStyle(0x7a5636, 1);
-    for (let y = 96; y < SHOP_WORLD.h; y += 16) {
-      for (let x = 0; x < SHOP_WORLD.w; x += 16) {
-        if (((x + y) / 16) % 2 === 0) this.gfx.fillRect(x, y, 16, 16);
-      }
-    }
-    // Back wall
-    this.gfx.fillStyle(0x3a2a1c, 1);
-    this.gfx.fillRect(0, 0, SHOP_WORLD.w, 88);
-    this.gfx.fillStyle(0x4a3624, 1);
-    this.gfx.fillRect(0, 80, SHOP_WORLD.w, 8);
-
+    paintShopRoom(this.gfx, SHOP_WORLD.w, SHOP_WORLD.h);
     for (const shelf of this.shelves) {
       this.paintShelf(shelf);
     }
-
     const near = this.atShelf();
     if (near && !this.inspectId) {
       drawShelfHint(this.gfx, near.label, near.x + near.w / 2, near.y + near.h + 8);
@@ -457,16 +446,9 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private paintShelf(shelf: ShopShelf) {
-    this.gfx.fillStyle(UI.ink, 1);
-    this.gfx.fillRect(shelf.x, shelf.y, shelf.w, shelf.h);
-    this.gfx.fillStyle(0x8a5a32, 1);
-    this.gfx.fillRect(shelf.x + 2, shelf.y + 2, shelf.w - 4, shelf.h - 4);
-    this.gfx.fillStyle(UI.cream, 1);
-    this.gfx.fillRect(shelf.x + 6, shelf.y + 8, shelf.w - 12, 10);
-    this.gfx.fillStyle(UI.gold, 1);
-    this.gfx.fillRect(shelf.x + 10, shelf.y + 22, 12, 8);
-    this.gfx.fillRect(shelf.x + shelf.w - 22, shelf.y + 22, 12, 8);
-    paintText(this.gfx, shelf.label.slice(0, 7), shelf.x + 4, shelf.y + shelf.h - 12, UI.ink, 1);
+    paintShopShelf(this.gfx, shelf);
+    const label = fitShelfLabel(shelf.label, shelfLabelMaxWidth(shelf.w));
+    paintText(this.gfx, label, shelf.x + 6, shelf.y + shelf.h - 12, UI.ink, 1);
   }
 
   private drawHud() {

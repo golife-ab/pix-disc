@@ -3,6 +3,7 @@ import { type BagState, bagMenuRows } from "@/game/sim/bag";
 import { discColorsFor, type DiscMoldId } from "@/game/phaser/discView";
 import { paintText, paintTextOutlined, textWidth } from "@/game/phaser/font";
 import { THROW_HUD_PANEL, type ThrowHudRow } from "@/game/phaser/throwHud";
+import { compactDisplayName } from "@/profile/display-name";
 
 export const VIEW_W = 512;
 export const VIEW_H = 288;
@@ -236,14 +237,38 @@ export function drawScorePlate(g: PixelGfx, score: ScoreHud) {
 /** Pixels above sprite feet for on-course nameplates. */
 export const NAMEPLATE_OFFSET_Y = 20;
 
-export function drawNameplate(g: PixelGfx, name: string, cx: number, footY: number) {
-  const raw = name.trim().toUpperCase() || "SPELARE";
-  const label = raw.length > 8 ? `${raw.slice(0, 7)}.` : raw;
+/** Max glyphs on a course nameplate (pixel budget above sprite). */
+export const NAMEPLATE_MAX_CHARS = 10;
+
+export type NameplateOpts = {
+  /** Local seat — sky lip so you ≠ remotes. */
+  you?: boolean;
+};
+
+/** On-course label: Spelare-XXXX → S-XXXX; else trim with ellipsis. */
+export function nameplateLabel(name: string, maxChars = NAMEPLATE_MAX_CHARS): string {
+  const base = compactDisplayName(name);
+  if (base.length <= maxChars) return base;
+  if (maxChars < 2) return base.slice(0, maxChars);
+  return `${base.slice(0, maxChars - 1)}.`;
+}
+
+export function drawNameplate(
+  g: PixelGfx,
+  name: string,
+  cx: number,
+  footY: number,
+  opts: NameplateOpts = {},
+) {
+  const label = nameplateLabel(name);
   const tw = textWidth(label);
   const lx = cx - Math.floor(tw / 2);
   const ly = footY - NAMEPLATE_OFFSET_Y;
+  // Ink plate + colored top lip (sky = you, navy = friend).
   g.fillStyle(UI.ink, 1);
-  g.fillRect(lx - 2, ly - 2, tw + 4, 11);
+  g.fillRect(lx - 3, ly - 3, tw + 6, 13);
+  g.fillStyle(opts.you ? UI.sky : UI.navy, 1);
+  g.fillRect(lx - 2, ly - 2, tw + 4, 1);
   paintText(g, label, lx, ly, UI.cream, 1);
 }
 
@@ -372,10 +397,11 @@ export const BAG_PANEL = {
   slotH: 40,
 } as const;
 
+/** Compact corner pad — less muddy over the fairway than the old 22px cells. */
 export const DPAD = {
   x: 8,
-  y: 186,
-  cell: 22,
+  y: 200,
+  cell: 18,
 } as const;
 
 export type DpadDir = "up" | "down" | "left" | "right";
@@ -421,10 +447,17 @@ export function drawDpad(g: PixelGfx, held: DpadDir | null) {
     const on = held === cell.dir;
     g.fillStyle(UI.ink, 1);
     g.fillRect(cell.x, cell.y, cell.w, cell.h);
-    g.fillStyle(on ? UI.gold : UI.cream, 1);
-    g.fillRect(cell.x, cell.y, cell.w, 1);
-    g.fillRect(cell.x, cell.y, 1, cell.h);
-    drawPadArrow(g, cell.dir, cell.x + Math.floor(cell.w / 2), cell.y + Math.floor(cell.h / 2), on ? UI.gold : UI.paper);
+    g.fillStyle(on ? UI.gold : UI.navy, 1);
+    g.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2);
+    g.fillStyle(on ? UI.paper : UI.cream, 1);
+    g.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, 1);
+    drawPadArrow(
+      g,
+      cell.dir,
+      cell.x + Math.floor(cell.w / 2),
+      cell.y + Math.floor(cell.h / 2),
+      on ? UI.gold : UI.muted,
+    );
   }
 }
 
