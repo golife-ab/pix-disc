@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { persistProfile } from "@/cloud/firebase-client";
+import { getIdToken, persistProfile } from "@/cloud/firebase-client";
 import { getShopPresenceSync } from "@/cloud/shop-presence-client";
 import {
   remoteShopPresenceExcept,
@@ -8,6 +8,7 @@ import {
   type ShopPresencePose,
 } from "@/cloud/shop-presence";
 import type { ShopPresenceSync } from "@/cloud/shop-presence-sync";
+import { buyServerShopItem } from "@/cloud/wallet-api";
 import { shopItemById, type ShopItemId } from "@/content/shop";
 import {
   SHOP_SPAWN,
@@ -46,6 +47,7 @@ import {
   canBuyItem,
   closedShop,
   openShop,
+  type ShopBuyResult,
   type ShopState,
 } from "@/game/sim/shop";
 import { lookFromProfile, resolveClothes } from "@/profile/clothes";
@@ -83,6 +85,8 @@ export class ShopScene extends Phaser.Scene {
   private shop: ShopState = closedShop();
   private inspectId: ShopItemId | null = null;
   private message: string | null = null;
+  /** Blocks double Space while Admin buy is in flight. */
+  private buying = false;
   /** Set before stop/wake so mid-update does not touch destroyed sprites. */
   private leaving = false;
   private presenceSync: ShopPresenceSync | null = null;
@@ -232,20 +236,10 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private onSpace() {
+    if (this.buying || this.leaving) return;
     const wallet = walletFromProfile(this.profile);
     if (this.inspectId) {
-      const result = buyShopItem(wallet, this.inspectId);
-      this.message = result.message;
-      if (result.ok) {
-        let next = withWallet(this.profile, result.wallet);
-        const cosmetic = applyCosmetic(result.wallet, result.item);
-        if (cosmetic.hat !== undefined) next = { ...next, hat: cosmetic.hat };
-        next = { ...next, updatedAt: new Date().toISOString() };
-        this.profile = next;
-        persistProfile(window.localStorage, this.profile);
-        this.registry.set("profile", this.profile);
-        this.paintLocalPlayer();
-      }
+      void this.purchaseInspect(this.inspectId, wallet);
       return;
     }
     const shelf = this.atShelf();
@@ -253,6 +247,63 @@ export class ShopScene extends Phaser.Scene {
     this.inspectId = shelf.id;
     this.shop = openShop();
     this.message = null;
+  }
+
+  private async purchaseInspect(itemId: ShopItemId, wallet: ReturnType<typeof walletFromProfile>) {
+    this.buying = true;
+    this.message = "…";
+    try {
+      const remote = await buyServerShopItem(getIdToken, itemId);
+      if (remote.ok) {
+        const item = shopItemById(itemId);
+        if (!item) {
+          this.message = "SAKNAS";
+          return;
+        }
+        this.applyBuy({
+          ok: true,
+          wallet: remote.wallet,
+          item,
+          message: remote.message ?? `KÖPT ${item.name}`,
+        });
+        return;
+      }
+
+      // Soft-fail without Admin / auth: keep local stub so offline/CI still plays.
+      if (
+        remote.error === "admin_unavailable" ||
+        remote.error === "no_token" ||
+        remote.error === "network"
+      ) {
+        this.applyBuy(buyShopItem(wallet, itemId));
+        return;
+      }
+
+      this.message = remote.message ?? remote.error;
+      if (remote.wallet) {
+        this.profile = {
+          ...withWallet(this.profile, remote.wallet),
+          updatedAt: new Date().toISOString(),
+        };
+        persistProfile(window.localStorage, this.profile);
+        this.registry.set("profile", this.profile);
+      }
+    } finally {
+      this.buying = false;
+    }
+  }
+
+  private applyBuy(result: ShopBuyResult) {
+    this.message = result.message;
+    if (!result.ok) return;
+    let next = withWallet(this.profile, result.wallet);
+    const cosmetic = applyCosmetic(result.wallet, result.item);
+    if (cosmetic.hat !== undefined) next = { ...next, hat: cosmetic.hat };
+    next = { ...next, updatedAt: new Date().toISOString() };
+    this.profile = next;
+    persistProfile(window.localStorage, this.profile);
+    this.registry.set("profile", this.profile);
+    this.paintLocalPlayer();
   }
 
   private closeInspect() {

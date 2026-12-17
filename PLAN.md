@@ -264,12 +264,15 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 - [x] Route Handler räknar om slagloggen mot banans par och betalar Klirr (`POST /api/wallet/settle`, ledger per `roundId`).
 - [x] Praxis utan nät ger noll (övning / `practice` avvisas; klientstubben betalar 0).
 - [x] Klient får inte längre skriva `klirr`/`owned`/`bagSlots` (Firestore-regler + clothes-only merge). Deploy `firestore.rules` required for prod.
-- [ ] Butiksköp via Admin (Fas 5) — lokal butik fungerar; molnsaldo uppdateras inte av köp förrän Admin-buy finns.
-- [ ] Butikslager via Admin hör till fas 5.
+- [x] Butiksköp via Admin (Fas 5 batch 1) — `POST /api/shop/buy`; lokal stub när Admin saknas.
+- [ ] Butikslager via Admin hör till fas 5 (senare batch på samma PR).
 
 ### Fas 5 — Butik
 
-- Hyllrum, titta, köp, lager minskar, väskor, full väska.
+- [x] Hyllrum, titta, köp (klient + Admin-buy batch 1).
+- [x] Full väska blockerar disc-köp (starter 3 + ägda discar vs `bagSlots`).
+- [ ] Lager minskar för alla (shared stock).
+- [ ] Väskor via Admin (ingår i buy; stock/cron kvar).
 - Morgonpåfyllning.
 
 ### Fas 6 — Klubbhus

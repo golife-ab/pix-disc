@@ -1,3 +1,4 @@
+import { STARTER_BAG } from "@/content/discs";
 import {
   SHOP_CATALOG,
   defaultWallet,
@@ -63,6 +64,16 @@ export function ownsItem(wallet: ShopWallet, id: ShopItemId): boolean {
   return wallet.owned.includes(id);
 }
 
+/** Starter discs + owned shop discs fill bag slots (PLAN: 3+2 at start). */
+export function usedBagSlots(wallet: ShopWallet): number {
+  const ownedDiscs = wallet.owned.filter((id) => shopItemById(id)?.kind === "disc").length;
+  return STARTER_BAG.length + ownedDiscs;
+}
+
+export function bagHasRoom(wallet: ShopWallet): boolean {
+  return usedBagSlots(wallet) < wallet.bagSlots;
+}
+
 export function canBuyItem(wallet: ShopWallet, item: ShopItem): boolean {
   if (ownsItem(wallet, item.id)) return false;
   if (wallet.klirr < item.price) return false;
@@ -70,6 +81,7 @@ export function canBuyItem(wallet: ShopWallet, item: ShopItem): boolean {
     const slots = item.bagSlots ?? 0;
     if (slots <= wallet.bagSlots) return false;
   }
+  if (item.kind === "disc" && !bagHasRoom(wallet)) return false;
   return true;
 }
 
@@ -77,6 +89,7 @@ export function buyReason(wallet: ShopWallet, item: ShopItem): string {
   if (ownsItem(wallet, item.id)) return "ÄGD";
   if (item.kind === "bag" && (item.bagSlots ?? 0) <= wallet.bagSlots) return "HAR BÄTTRE";
   if (wallet.klirr < item.price) return "FÖR DYR";
+  if (item.kind === "disc" && !bagHasRoom(wallet)) return "FULL";
   return "KÖP";
 }
 

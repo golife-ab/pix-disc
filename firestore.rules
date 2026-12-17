@@ -82,7 +82,7 @@ service cloud.firestore {
         );
     }
 
-    /** Client updates must not change wallet fields (Admin settle/ensure/buy only). */
+    /** Client updates must not change wallet fields (Admin ensure/settle/shop-buy only). */
     function walletUnchanged() {
       let before = resource.data;
       let after = request.resource.data;

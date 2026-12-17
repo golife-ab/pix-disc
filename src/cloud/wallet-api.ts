@@ -1,10 +1,19 @@
-import type { ShopWallet } from "@/content/shop";
+import type { ShopItemId, ShopWallet } from "@/content/shop";
 import { normalizeWallet } from "@/content/shop";
 import type { RoundScorecard } from "@/game/sim/scorecard";
 
 export type WalletApiResult =
-  | { ok: true; wallet: ShopWallet; amount?: number; duplicate?: boolean; seeded?: boolean }
-  | { ok: false; error: string; status: number };
+  | {
+      ok: true;
+      wallet: ShopWallet;
+      amount?: number;
+      duplicate?: boolean;
+      seeded?: boolean;
+      itemId?: ShopItemId;
+      price?: number;
+      message?: string;
+    }
+  | { ok: false; error: string; status: number; message?: string; wallet?: ShopWallet };
 
 export type IdTokenProvider = () => Promise<string | null>;
 
@@ -37,19 +46,19 @@ async function postWallet(
   const data = json as Record<string, unknown>;
   if (!response.ok || data.ok !== true) {
     const error = typeof data.error === "string" ? data.error : "request_failed";
-    return { ok: false, error, status: response.status };
+    return {
+      ok: false,
+      error,
+      status: response.status,
+      message: typeof data.message === "string" ? data.message : undefined,
+      wallet: parseOptionalWallet(data.wallet),
+    };
   }
 
-  const rawWallet = data.wallet;
-  if (!rawWallet || typeof rawWallet !== "object") {
+  const wallet = parseOptionalWallet(data.wallet);
+  if (!wallet) {
     return { ok: false, error: "bad_wallet", status: response.status };
   }
-  const walletFields = rawWallet as Record<string, unknown>;
-  const wallet = normalizeWallet({
-    klirr: typeof walletFields.klirr === "number" ? walletFields.klirr : undefined,
-    owned: Array.isArray(walletFields.owned) ? walletFields.owned.map(String) : undefined,
-    bagSlots: typeof walletFields.bagSlots === "number" ? walletFields.bagSlots : undefined,
-  });
 
   return {
     ok: true,
@@ -57,7 +66,20 @@ async function postWallet(
     amount: typeof data.amount === "number" ? data.amount : undefined,
     duplicate: data.duplicate === true,
     seeded: data.seeded === true,
+    itemId: typeof data.itemId === "string" ? (data.itemId as ShopItemId) : undefined,
+    price: typeof data.price === "number" ? data.price : undefined,
+    message: typeof data.message === "string" ? data.message : undefined,
   };
+}
+
+function parseOptionalWallet(rawWallet: unknown): ShopWallet | undefined {
+  if (!rawWallet || typeof rawWallet !== "object") return undefined;
+  const walletFields = rawWallet as Record<string, unknown>;
+  return normalizeWallet({
+    klirr: typeof walletFields.klirr === "number" ? walletFields.klirr : undefined,
+    owned: Array.isArray(walletFields.owned) ? walletFields.owned.map(String) : undefined,
+    bagSlots: typeof walletFields.bagSlots === "number" ? walletFields.bagSlots : undefined,
+  });
 }
 
 /** Seed start package on the server (60 Klirr / 5 slots). No-op soft-fail without Admin. */
@@ -94,4 +116,16 @@ export function makeRoundId(courseId: string, finishedAt: string, uid: string): 
   const course = courseId.replace(/[^0-9A-Za-z_-]/g, "").slice(0, 24);
   const who = uid.slice(0, 12);
   return `${course}_${stamp}_${who}`.slice(0, 64);
+}
+
+/**
+ * Ask Admin to buy a catalog item (Fas 5). Soft-fails with admin_unavailable without secrets.
+ */
+export async function buyServerShopItem(
+  getToken: IdTokenProvider,
+  itemId: ShopItemId,
+): Promise<WalletApiResult> {
+  const token = await getToken();
+  if (!token) return { ok: false, error: "no_token", status: 401 };
+  return postWallet("/api/shop/buy", token, { itemId });
 }
