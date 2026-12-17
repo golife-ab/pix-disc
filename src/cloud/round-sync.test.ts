@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { createMemoryRtdb } from "@/cloud/memory-rtdb";
 import { createRtdbLobbyBackend } from "@/cloud/lobby-rtdb";
-import { roomMetaPath, roomThrowsPath } from "@/cloud/rtdb-paths";
-import { createRoundSync, newThrowsSince } from "@/cloud/round-sync";
+import { roomMetaPath, roomRoundPath, roomThrowsPath } from "@/cloud/rtdb-paths";
+import { createRoundSync, newThrowsSince, parseRoomRound } from "@/cloud/round-sync";
 import { parseRoomThrow } from "@/cloud/room-throw";
 
 describe("round-sync", () => {
@@ -75,6 +75,65 @@ describe("round-sync", () => {
 
     stop();
     stopGuest();
+  });
+
+  test("publishHoleIndex + watchRound shares hole pointer", async () => {
+    const client = createMemoryRtdb();
+    const lobby = createRtdbLobbyBackend(client, () => "t0");
+    await lobby.create({
+      hostUid: "u1",
+      hostName: "Anton",
+      courseId: "jarva-front9",
+      code: "HOLE",
+    });
+    await lobby.join({ code: "HOLE", uid: "u2", playerName: "Kim" });
+
+    const hostSync = createRoundSync(client, "HOLE", { now: () => "2026-12-17T22:00:00.000Z" });
+    let seen: number | null = null;
+    const stop = hostSync.watchRound((round) => {
+      seen = round?.holeIndex ?? null;
+    });
+    expect(seen).toBeNull();
+
+    const published = await hostSync.publishHoleIndex(2, "u2");
+    expect(published.holeIndex).toBe(2);
+    expect(published.updatedBy).toBe("u2");
+    expect(seen).toBe(2);
+
+    const raw = await client.get(roomRoundPath("HOLE"));
+    expect(parseRoomRound(raw)?.holeIndex).toBe(2);
+    stop();
+  });
+
+  test("publishThrow accepts shared at stamp", async () => {
+    const client = createMemoryRtdb();
+    const lobby = createRtdbLobbyBackend(client, () => "t0");
+    await lobby.create({
+      hostUid: "u1",
+      hostName: "Anton",
+      courseId: "practice",
+      code: "STAMP",
+    });
+    const sync = createRoundSync(client, "STAMP", {
+      now: () => "fallback",
+      nowMs: () => 2,
+      random: () => 0.25,
+    });
+    const published = await sync.publishThrow(
+      {
+        uid: "u1",
+        holeIndex: 0,
+        x: 1,
+        y: 2,
+        aimDegrees: 45,
+        hyzer: 0,
+        nose: 0,
+        power: 40,
+        discId: "putter",
+      },
+      "2026-12-17T22:01:00.000Z",
+    );
+    expect(published.at).toBe("2026-12-17T22:01:00.000Z");
   });
 
   test("newThrowsSince skips already applied ids", () => {

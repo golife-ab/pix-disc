@@ -43,9 +43,14 @@ export function roomClubPresencePath(code: string, uid: string): string {
   return `${roomClubPresenceRootPath(code)}/${uid}`;
 }
 
-/** Append-only throws for fas 7. Lobby does not write here yet. */
+/** Append-only throws for online rounds (Fas 7). */
 export function roomThrowsPath(code: string): string {
   return `${roomPath(code)}/throws`;
+}
+
+/** Shared hole pointer — any seated player may bump when advancing. */
+export function roomRoundPath(code: string): string {
+  return `${roomPath(code)}/round`;
 }
 
 /** Clothes/profile is Firestore `profiles/{uid}`, not RTDB. */

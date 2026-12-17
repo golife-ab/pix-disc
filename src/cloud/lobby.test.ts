@@ -82,6 +82,7 @@ describe("firebase-lobby", () => {
     expect(roomPath("K7PM")).toBe("pixdisc/rooms/K7PM");
     expect(roomThrowsPath("K7PM")).toContain("throws");
     expect(PIXDISC_RTDB_RULES.rules.pixdisc.rooms.$code.seats.$uid[".write"]).toContain("auth.uid");
+    expect(PIXDISC_RTDB_RULES.rules.pixdisc.rooms.$code.round[".write"]).toContain("holeIndex");
   });
 
   test("RTDB-adapter skapar och släpper in vän", async () => {

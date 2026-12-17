@@ -252,6 +252,27 @@ describe("PDGA 802.02 turordning", () => {
     expect(turnPlayerId(state)).toBe("p1");
   });
 
+  test("flera kast kan vara i luften samtidigt (online)", () => {
+    let state = group(["Ada", "Bo"]);
+    state = startPlayerThrow(state, "p0");
+    state = startPlayerThrow(state, "p1");
+    expect(state.players[0]!.inFlight).toBe(true);
+    expect(state.players[1]!.inFlight).toBe(true);
+    expect(state.players[0]!.strokes).toBe(1);
+    expect(state.players[1]!.strokes).toBe(1);
+    // Away still uses tee / previous lie until each disc stops.
+    expect(turnPlayerId(state)).toBe("p0");
+
+    state = resolvePlayerThrow(state, "p0", { x: 2000, y: 0 });
+    expect(state.players[0]!.inFlight).toBe(false);
+    expect(state.players[1]!.inFlight).toBe(true);
+    expect(turnPlayerId(state)).toBe("p1");
+
+    state = resolvePlayerThrow(state, "p1", { x: 8000, y: 0 });
+    expect(state.players.every((player) => !player.inFlight)).toBe(true);
+    expect(turnPlayerId(state)).toBe("p0");
+  });
+
   test("lika avstånd: den vars disc stannade först har turen", () => {
     let state = group(["Ada", "Bo", "Cia"]);
     state = drive(state, "p0", { x: 8000, y: 0 });
