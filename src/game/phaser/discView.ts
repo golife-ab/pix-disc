@@ -227,3 +227,16 @@ export const DISC_COLORS: Record<string, string> = {
   d: "#8b2a2a",
   s: "#ffe08a",
 };
+
+export type RotatableSprite = {
+  setRotation: (value: number) => unknown;
+};
+
+/** First paint happens before Phaser Image nodes exist. */
+export function resetDiscSpriteRotation(
+  disc: RotatableSprite | null | undefined,
+  held: RotatableSprite | null | undefined,
+): void {
+  disc?.setRotation(0);
+  held?.setRotation(0);
+};

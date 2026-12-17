@@ -28,6 +28,30 @@ export type FirebaseProfileConfig = {
   databaseURL?: string;
 };
 
+export const FIREBASE_PUBLIC_ENV_KEYS = [
+  "NEXT_PUBLIC_FIREBASE_API_KEY",
+  "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
+  "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
+  "NEXT_PUBLIC_FIREBASE_APP_ID",
+  "NEXT_PUBLIC_FIREBASE_DATABASE_URL",
+] as const;
+
+export type FirebasePublicEnvKey = (typeof FIREBASE_PUBLIC_ENV_KEYS)[number];
+
+/**
+ * Next only inlines `process.env.NEXT_PUBLIC_*` when the identifier is static.
+ * Passing `process.env` into a dynamic `env[key]` lookup leaves the browser empty.
+ */
+export function publicFirebaseEnv(): Record<FirebasePublicEnvKey, string | undefined> {
+  return {
+    NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    NEXT_PUBLIC_FIREBASE_DATABASE_URL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL,
+  };
+}
+
 function envString(
   env: Record<string, string | undefined>,
   key: string,
@@ -37,7 +61,7 @@ function envString(
 }
 
 export function readFirebaseProfileConfig(
-  env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {},
+  env: Record<string, string | undefined> = publicFirebaseEnv(),
 ): FirebaseProfileConfig | null {
   const apiKey = envString(env, "NEXT_PUBLIC_FIREBASE_API_KEY");
   const authDomain = envString(env, "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN");
@@ -51,7 +75,7 @@ export function readFirebaseProfileConfig(
 }
 
 export function readFirebaseWebConfig(
-  env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {},
+  env: Record<string, string | undefined> = publicFirebaseEnv(),
 ): FirebaseWebConfig | null {
   const profile = readFirebaseProfileConfig(env);
   if (!profile?.databaseURL) return null;
@@ -65,13 +89,13 @@ export function readFirebaseWebConfig(
 }
 
 export function isFirebaseConfigured(
-  env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {},
+  env: Record<string, string | undefined> = publicFirebaseEnv(),
 ): boolean {
   return readFirebaseWebConfig(env) !== null;
 }
 
 export function isFirebaseProfileConfigured(
-  env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {},
+  env: Record<string, string | undefined> = publicFirebaseEnv(),
 ): boolean {
   return readFirebaseProfileConfig(env) !== null;
 }

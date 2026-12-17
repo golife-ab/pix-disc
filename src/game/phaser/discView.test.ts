@@ -10,6 +10,7 @@ import {
   headingFromSamples,
   snapHeadingDeg,
   REST_DISC_VIEW,
+  resetDiscSpriteRotation,
 } from "@/game/phaser/discView";
 import { paintDisc } from "@/game/phaser/sprites";
 import { simulateThrow } from "@/game/sim/flight";
@@ -186,5 +187,29 @@ describe("disc-sprite", () => {
     const stamp = cells(discRows({ headingDeg: 0, tilt: "flat", spin: 0 }), "s")[0];
     expect(stamp).toBeDefined();
     expect(pixels.get(`${String(stamp!.x)},${String(stamp!.y)}`)).toBe(DISC_COLORS.s);
+  });
+});
+
+describe("resetDiscSpriteRotation", () => {
+  test("kraschar inte när disc-sprites saknas vid scenstart", () => {
+    expect(() => resetDiscSpriteRotation(undefined, undefined)).not.toThrow();
+  });
+
+  test("nollar rotation när båda sprites finns", () => {
+    const disc = {
+      rotation: 1.2,
+      setRotation(value: number) {
+        this.rotation = value;
+      },
+    };
+    const held = {
+      rotation: 0.4,
+      setRotation(value: number) {
+        this.rotation = value;
+      },
+    };
+    resetDiscSpriteRotation(disc, held);
+    expect(disc.rotation).toBe(0);
+    expect(held.rotation).toBe(0);
   });
 });
