@@ -211,7 +211,7 @@ test.describe("Fas 3 smoke expansion", () => {
     await tapKey(page, "Escape");
     await expect.poll(async () => (await readLobby(page)).accountOpen).toBe(false);
 
-    // Button hit-test: KONTO (middle slot ~256, 187) must not steal SPELA ÖVNING (256, 89)
+    // Button hit-test: KONTO beside NAMN (~256, 187) must not steal SPELA ÖVNING (~256, 80)
     await tapView(page, 256, 187);
     await expect.poll(async () => (await readLobby(page)).accountOpen).toBe(true);
     await tapKey(page, "Escape");

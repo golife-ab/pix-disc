@@ -26,6 +26,8 @@ describe("klickbara knappar", () => {
     ]);
     const hit = hitHudButton(buttons, buttons[4]!.x + 4, buttons[4]!.y + 4);
     expect(hit).toBe("home:create");
+    const last = buttons[5]!;
+    expect(last.y + last.h).toBeLessThanOrEqual(178);
   });
 
   test("gå med har kodrutor plus GÅ MED, RADERA och TILLBAKA", () => {

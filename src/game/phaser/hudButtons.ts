@@ -47,12 +47,13 @@ export function hitHudButton(buttons: readonly HudButton[], x: number, y: number
 }
 
 export function lobbyHomeButtons(state: LobbyState): HudButton[] {
+  // Six rows + NAMN/KONTO/KLUBB at y=178 — keep menu above the bottom chrome.
   return HOME_ITEMS.map((item, index) => ({
     id: `home:${item}`,
     x: 128,
-    y: 80 + index * 20,
+    y: 72 + index * 16,
     w: 256,
-    h: 18,
+    h: 16,
     label: HOME_LABELS[item],
     shortcut: String(index + 1),
     enabled: true,
