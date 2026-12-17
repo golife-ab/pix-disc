@@ -303,11 +303,11 @@ export class PracticeScene extends Phaser.Scene {
   update(time: number, delta: number) {
     const dt = delta / 1000;
     if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.onEsc();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.c) && this.mode === "walk") this.mode = "clothes";
-    if (Phaser.Input.Keyboard.JustDown(this.keys.v) && this.mode === "walk") this.openBagMenu();
-    else if (Phaser.Input.Keyboard.JustDown(this.keys.v) && this.mode === "bag") this.closeBagMenu();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.enter) && this.mode === "clothes") this.closeClothes();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.enter) && this.mode === "bag") this.confirmBag();
+    if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.c)) this.mode = "clothes";
+    if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.openBagMenu();
+    else if (this.mode === "bag" && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.closeBagMenu();
+    if (this.mode === "clothes" && Phaser.Input.Keyboard.JustDown(this.keys.enter)) this.closeClothes();
+    if (this.mode === "bag" && Phaser.Input.Keyboard.JustDown(this.keys.enter)) this.confirmBag();
     if (this.mode === "walk") {
       this.pickDisc();
       this.switchCourse();
@@ -663,12 +663,12 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private steerBag() {
-    if (Phaser.Input.Keyboard.JustDown(this.keys.up) || Phaser.Input.Keyboard.JustDown(this.keys.left)) {
-      this.setBag(moveBagCursor(this.bag, -1));
-    }
-    if (Phaser.Input.Keyboard.JustDown(this.keys.down) || Phaser.Input.Keyboard.JustDown(this.keys.right)) {
-      this.setBag(moveBagCursor(this.bag, 1));
-    }
+    const up = Phaser.Input.Keyboard.JustDown(this.keys.up);
+    const down = Phaser.Input.Keyboard.JustDown(this.keys.down);
+    const left = Phaser.Input.Keyboard.JustDown(this.keys.left);
+    const right = Phaser.Input.Keyboard.JustDown(this.keys.right);
+    if (up || left) this.setBag(moveBagCursor(this.bag, -1));
+    if (down || right) this.setBag(moveBagCursor(this.bag, 1));
     if (Phaser.Input.Keyboard.JustDown(this.keys.one)) this.setBag({ ...this.bag, cursor: 0 });
     else if (Phaser.Input.Keyboard.JustDown(this.keys.two)) this.setBag({ ...this.bag, cursor: 1 });
     else if (Phaser.Input.Keyboard.JustDown(this.keys.three)) this.setBag({ ...this.bag, cursor: 2 });
