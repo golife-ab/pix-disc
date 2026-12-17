@@ -79,12 +79,8 @@ import {
 import { pointerInView } from "@/game/phaser/pointer";
 import { hitThrowHud, throwHudRows, type ThrowHudAction } from "@/game/phaser/throwHud";
 import {
-  paintBasket,
   paintDisc,
-  paintGrass,
   paintPlayer,
-  paintShadow,
-  paintTree,
   poseFromAim,
   poseFromWalk,
   tickWalkClock,
@@ -92,6 +88,19 @@ import {
   type PlayerFrame,
   type Pose,
 } from "@/game/phaser/sprites";
+import {
+  BASKET_H,
+  BASKET_W,
+  SHADOW_H,
+  SHADOW_W,
+  TREE_H,
+  TREE_VARIANT_COUNT,
+  TREE_W,
+  paintBasket,
+  paintCourseTerrain,
+  paintShadow,
+  paintTree,
+} from "@/game/phaser/worldArt";
 import {
   applyClothesHit,
   clothesHitFromKey,
@@ -326,8 +335,8 @@ export class PracticeScene extends Phaser.Scene {
   private ensureTextures() {
     if (this.textures.exists("basket")) return;
     const basket = document.createElement("canvas");
-    basket.width = 16;
-    basket.height = 24;
+    basket.width = BASKET_W;
+    basket.height = BASKET_H;
     const basketCtx = basket.getContext("2d");
     if (!basketCtx) throw new Error("Korgen fick ingen rityta.");
     paintBasket(basketCtx);
@@ -342,27 +351,30 @@ export class PracticeScene extends Phaser.Scene {
     this.textures.addCanvas("disc", disc);
 
     const shadow = document.createElement("canvas");
-    shadow.width = 8;
-    shadow.height = 4;
+    shadow.width = SHADOW_W;
+    shadow.height = SHADOW_H;
     const shadowCtx = shadow.getContext("2d");
     if (!shadowCtx) throw new Error("Skuggan fick ingen rityta.");
     paintShadow(shadowCtx);
     this.textures.addCanvas("shadow", shadow);
 
-    const tree = document.createElement("canvas");
-    tree.width = 16;
-    tree.height = 16;
-    const treeCtx = tree.getContext("2d");
-    if (!treeCtx) throw new Error("Trädet fick ingen rityta.");
-    paintTree(treeCtx);
-    this.textures.addCanvas("tree", tree);
+    for (let variant = 0; variant < TREE_VARIANT_COUNT; variant += 1) {
+      const tree = document.createElement("canvas");
+      tree.width = TREE_W;
+      tree.height = TREE_H;
+      const treeCtx = tree.getContext("2d");
+      if (!treeCtx) throw new Error("Trädet fick ingen rityta.");
+      paintTree(treeCtx, variant);
+      this.textures.addCanvas(`tree${String(variant)}`, tree);
+    }
   }
 
   private spawnTrees() {
     for (const sprite of this.treeSprites) sprite.destroy();
-    this.treeSprites = this.layout.trees.map((tree) =>
-      this.add.image(tree.x, tree.y, "tree").setOrigin(0.5, 1).setDepth(tree.y),
-    );
+    this.treeSprites = this.layout.trees.map((tree, index) => {
+      const key = `tree${String(index % TREE_VARIANT_COUNT)}`;
+      return this.add.image(tree.x, tree.y, key).setOrigin(0.5, 1).setDepth(tree.y);
+    });
   }
 
   update(time: number, delta: number) {
@@ -428,7 +440,7 @@ export class PracticeScene extends Phaser.Scene {
     grass.height = this.worldH;
     const ctx = grass.getContext("2d");
     if (!ctx) throw new Error("Gräset fick ingen rityta.");
-    paintGrass(ctx, this.worldW, this.worldH);
+    paintCourseTerrain(ctx, this.course.holes, this.worldW, this.worldH);
     const textCtx = {
       fillStyle: (color: number) => {
         ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
@@ -438,33 +450,6 @@ export class PracticeScene extends Phaser.Scene {
       },
     };
     for (const hole of this.course.holes) {
-      ctx.fillStyle = "#3c9a48";
-      const left = Math.min(hole.tee.x, hole.basket.x) - 8;
-      const top = Math.min(hole.tee.y, hole.basket.y) - 16;
-      const width = Math.abs(hole.basket.x - hole.tee.x) + 16;
-      const height = Math.abs(hole.basket.y - hole.tee.y) + 32;
-      ctx.fillRect(left, top, Math.max(width, 24), Math.max(height, 32));
-      ctx.fillStyle = "#d7c48a";
-      ctx.fillRect(hole.tee.x - 10, hole.tee.y - 6, 20, 12);
-      for (const pond of hole.water) {
-        ctx.fillStyle = "#2a6f9a";
-        ctx.fillRect(pond.x, pond.y, pond.w, pond.h);
-        ctx.fillStyle = "#3f8fbf";
-        ctx.fillRect(pond.x + 4, pond.y + 4, Math.max(0, pond.w - 8), 4);
-      }
-      if (hole.obX !== null) {
-        ctx.fillStyle = "#f4f1e4";
-        for (let y = Math.max(0, hole.tee.y - 80); y < hole.tee.y + 80; y += 12) {
-          ctx.fillRect(hole.obX, y, 2, 6);
-        }
-      }
-      for (let i = 0; i < hole.pathToNext.length - 1; i += 1) {
-        const a = hole.pathToNext[i];
-        const b = hole.pathToNext[i + 1];
-        if (!a || !b) continue;
-        ctx.fillStyle = "#8a6b3a";
-        ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y) - 1, Math.abs(b.x - a.x) + 2, 3);
-      }
       paintTextOutlined(textCtx, String(hole.number), hole.tee.x - 4, hole.tee.y - 22, 0xf7eed4, 0x1a1420);
     }
     paintTextOutlined(
