@@ -10,10 +10,12 @@ import { recordBasket, recordPenalty, recordThrow, startHole, type HoleState } f
 import {
   emptyScorecard,
   finishRound,
+  loadBest,
   recordHole,
   saveBestIfBetter,
   toPar,
   totalStrokes,
+  type PersonalBest,
   type RoundScorecard,
 } from "@/game/sim/scorecard";
 import {
@@ -73,6 +75,7 @@ export class PracticeScene extends Phaser.Scene {
   private previousLie: Point = { x: 0, y: 0 };
   private hole: HoleState = startHole(3);
   private scorecard: RoundScorecard = emptyScorecard("practice");
+  private personalBest: PersonalBest | null = null;
   private roundDone = false;
   private bagSlot = 2;
   private selectedDisc: BagDisc = discBySlot(2);
@@ -475,7 +478,7 @@ export class PracticeScene extends Phaser.Scene {
     if (!next) {
       const finishedAt = new Date().toISOString();
       this.scorecard = finishRound(this.scorecard, finishedAt);
-      saveBestIfBetter(window.localStorage, this.scorecard, finishedAt);
+      this.personalBest = saveBestIfBetter(window.localStorage, this.scorecard, finishedAt);
       this.roundDone = true;
     }
   }
@@ -688,6 +691,20 @@ export class PracticeScene extends Phaser.Scene {
     if (this.roundDone) {
       const done = `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`;
       paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 96, 0xf0c93a, 2);
+      const best =
+        this.personalBest ?? loadBest(window.localStorage, this.scorecard.courseId);
+      if (best) {
+        const parLabel = `${best.toPar >= 0 ? "+" : ""}${best.toPar}`;
+        const bestLine = `BÄSTA  ${best.total} SLAG  (${parLabel})`;
+        paintText(
+          this.hud,
+          bestLine,
+          Math.round((VIEW_W - textWidth(bestLine)) / 2),
+          120,
+          0xe7f0c4,
+          1,
+        );
+      }
     } else if (this.hole.complete) {
       const done = `HÅLET KLART  ${this.hole.strokes} SLAG`;
       paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 100, 0xf0c93a, 2);
