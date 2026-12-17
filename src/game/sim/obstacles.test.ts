@@ -110,4 +110,31 @@ describe("hinder i bestämd flykt", () => {
 
     expect(simulateThrow(input)).toEqual(simulateThrow(input));
   });
+
+  test("landning i vatten ger water-utfall", () => {
+    const plain = simulateThrow(throwFrom({ power: 80 }));
+    const land = plain.landing;
+    const flight = simulateThrow(
+      throwFrom({
+        power: 80,
+        field: { water: [{ x: land.x - 50, y: land.y - 50, w: 200, h: 200 }] },
+      }),
+    );
+
+    expect(flight.outcome).toBe("water");
+    expect(flight.landing).toEqual(land);
+  });
+
+  test("vatten långt bort påverkar inte flykten", () => {
+    const plain = simulateThrow(throwFrom({ power: 50 }));
+    const flight = simulateThrow(
+      throwFrom({
+        power: 50,
+        field: { water: [{ x: 20000, y: 20000, w: 400, h: 400 }] },
+      }),
+    );
+
+    expect(flight.outcome).toBe("ground");
+    expect(flight.landing).toEqual(plain.landing);
+  });
 });
