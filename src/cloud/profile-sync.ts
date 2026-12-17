@@ -1,6 +1,7 @@
 import { normalizeWallet, type ShopItemId } from "@/content/shop";
 import { lookFromProfile } from "@/profile/clothes";
 import { BEST_PREFIX } from "@/game/sim/scorecard";
+import { normalizeDisplayName } from "@/profile/display-name";
 import {
   BEST_COURSE_IDS,
   type Profile,
@@ -151,7 +152,7 @@ export function profileRecord(profile: Profile, uid: string): Profile {
   });
   return {
     profileId: uid,
-    name: profile.name.slice(0, 24) || "Spelare",
+    name: normalizeDisplayName(profile.name),
     ...look,
     discSlot: ((profile.discSlot % 3) + 3) % 3,
     klirr: wallet.klirr,

@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { persistProfile } from "@/cloud/firebase-client";
+import { promptDisplayName } from "@/cloud/name-form";
 import { getPresenceSync } from "@/cloud/presence";
 import { type PresenceSync } from "@/cloud/presence-sync";
 import { withProfileBest } from "@/cloud/profile-merge";
@@ -63,6 +64,7 @@ import {
   lieFromRuntime,
   namesFromGroup,
   recreateGroupAtTee,
+  renameGroupPlayer,
   shouldAllowAdvance,
   toggleGuestNames,
   type PlayerRuntime,
@@ -146,6 +148,7 @@ import {
   type ClothesKey,
   type ClothesSlot,
 } from "@/profile/clothes";
+import { normalizeDisplayName } from "@/profile/display-name";
 import type { Profile } from "@/profile/profile";
 
 const VIEW_W = 512;
@@ -280,9 +283,11 @@ export class PracticeScene extends Phaser.Scene {
     w: Phaser.Input.Keyboard.Key;
     s: Phaser.Input.Keyboard.Key;
     k: Phaser.Input.Keyboard.Key;
+    n: Phaser.Input.Keyboard.Key;
   };
   private padArmed = false;
   private padDir: DpadDir | null = null;
+  private renaming = false;
 
   constructor() {
     super("practice");
@@ -395,6 +400,7 @@ export class PracticeScene extends Phaser.Scene {
       w: Phaser.Input.Keyboard.KeyCodes.W,
       s: Phaser.Input.Keyboard.KeyCodes.S,
       k: Phaser.Input.Keyboard.KeyCodes.K,
+      n: Phaser.Input.Keyboard.KeyCodes.N,
     }) as PracticeScene["keys"];
     keyboard.addCapture([
       "UP",
@@ -417,6 +423,7 @@ export class PracticeScene extends Phaser.Scene {
       "W",
       "S",
       "K",
+      "N",
     ]);
     this.beginHole(0, true);
     this.syncPlayerSprite();
@@ -485,6 +492,7 @@ export class PracticeScene extends Phaser.Scene {
 
   update(time: number, delta: number) {
     const dt = delta / 1000;
+    if (this.renaming) return;
     if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.onEsc();
     if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.c)) {
       this.dispatchClothes({ type: "open" });
@@ -498,6 +506,12 @@ export class PracticeScene extends Phaser.Scene {
       this.dispatchClothes({ type: "save" });
     }
     if (this.mode === "bag" && Phaser.Input.Keyboard.JustDown(this.keys.enter)) this.confirmBag();
+    if (
+      (this.mode === "walk" || this.mode === "clothes") &&
+      Phaser.Input.Keyboard.JustDown(this.keys.n)
+    ) {
+      void this.runRename();
+    }
     this.trySwapDisc();
     if (this.mode === "walk") {
       this.switchCourse();
@@ -1064,6 +1078,46 @@ export class PracticeScene extends Phaser.Scene {
     persistProfile(window.localStorage, this.profile);
     this.registry.set("profile", this.profile);
     this.mode = "walk";
+  }
+
+  private async runRename() {
+    if (this.renaming) return;
+    this.renaming = true;
+    const keyboard = this.input.keyboard;
+    if (keyboard) keyboard.enabled = false;
+    try {
+      const next = await promptDisplayName(this.profile.name || "Spelare");
+      if (!next) return;
+      this.applyDisplayName(next);
+    } finally {
+      if (keyboard) keyboard.enabled = true;
+      this.renaming = false;
+    }
+  }
+
+  private applyDisplayName(raw: string) {
+    const name = normalizeDisplayName(raw);
+    this.profile = {
+      ...this.profile,
+      name,
+      updatedAt: new Date().toISOString(),
+    };
+    persistProfile(window.localStorage, this.profile);
+    this.registry.set("profile", this.profile);
+
+    const youId = this.online ? (this.youUid ?? this.profile.profileId) : "p0";
+    if (this.rosterIds) {
+      const idx = this.rosterIds.indexOf(youId);
+      if (idx >= 0) {
+        this.rosterNames = this.rosterNames.map((entry, i) => (i === idx ? name : entry));
+      }
+    } else if (this.rosterNames.length > 0) {
+      this.rosterNames = this.rosterNames.map((entry, i) => (i === 0 ? name : entry));
+    }
+    this.registry.set("rosterNames", this.rosterNames);
+    if (this.group) {
+      this.group = renameGroupPlayer(this.group, youId, name);
+    }
   }
 
   private steerClothes() {
@@ -1838,7 +1892,12 @@ export class PracticeScene extends Phaser.Scene {
       drawClothesOpenButton(this.hud);
     }
     if (this.mode === "clothes") {
-      drawClothesPanel(this.hud, lookFromProfile(this.profile), this.clothesCursor);
+      drawClothesPanel(
+        this.hud,
+        lookFromProfile(this.profile),
+        this.clothesCursor,
+        this.profile.name || "Spelare",
+      );
     }
 
     if (bagMenuActive(this.mode)) {

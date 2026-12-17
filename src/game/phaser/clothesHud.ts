@@ -35,10 +35,23 @@ export function drawClothesOpenButton(hud: HudG) {
   paintText(hud, OPEN_LABEL, openBtn.x + 6, openBtn.y + 3, UI.ink, 1);
 }
 
-export function drawClothesPanel(hud: HudG, look: ClothesLook, cursor: ClothesSlot) {
+export function drawClothesPanel(
+  hud: HudG,
+  look: ClothesLook,
+  cursor: ClothesSlot,
+  playerName = "Spelare",
+) {
   const layout = clothesLayout();
   drawWindow(hud, layout.panel.x, layout.panel.y, layout.panel.w, layout.panel.h);
   paintText(hud, "KLÄDER", layout.panel.x + 8, layout.panel.y + 6, UI.rust, 1);
+  paintText(
+    hud,
+    playerName.toUpperCase().slice(0, 12),
+    layout.panel.x + 72,
+    layout.panel.y + 6,
+    UI.ink,
+    1,
+  );
 
   for (const row of layout.rows) {
     const selected = row.slot === cursor;
@@ -91,5 +104,6 @@ export function drawClothesPanel(hud: HudG, look: ClothesLook, cursor: ClothesSl
   paintText(hud, CLOSE_LABEL, layout.closeBtn.x + 6, layout.closeBtn.y + 3, UI.ink, 1);
   paintText(hud, CLOTHES_HELP_ROW, layout.panel.x + 8, layout.panel.y + 172, UI.muted, 1);
   paintText(hud, CLOTHES_HELP_COLOR, layout.panel.x + 8, layout.panel.y + 186, UI.muted, 1);
-  paintText(hud, CLOTHES_HELP_SAVE, layout.panel.x + 8, layout.panel.y + 200, UI.muted, 1);
+  paintText(hud, "N BYT NAMN", layout.panel.x + 8, layout.panel.y + 200, UI.muted, 1);
+  paintText(hud, CLOTHES_HELP_SAVE, layout.panel.x + 8, layout.panel.y + 214, UI.muted, 1);
 }
