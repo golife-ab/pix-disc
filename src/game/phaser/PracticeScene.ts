@@ -23,6 +23,7 @@ import type { CourseDef, HoleDef } from "@/content/courses/types";
 import { type BagDisc } from "@/content/discs";
 import { resolveFlightRest } from "@/game/sim/flight-resolve";
 import { walkBoundsFromWorld } from "@/game/sim/walkbounds";
+import { suggestDiscSlot } from "@/game/sim/autoDisc";
 import {
   cameraFollowTarget,
   type CameraFollowTarget,
@@ -82,6 +83,7 @@ import {
   beginThrowFromOb,
   canRetrieve,
   canThrowFrom,
+  distanceCm,
   lieFlash,
   lieSpotForCurrentPlayer,
   lieWalkHint,
@@ -949,7 +951,9 @@ export class PracticeScene extends Phaser.Scene {
       teleport ? undefined : this.group,
       this.rosterIds ?? undefined,
     );
-    this.runtimes = freshRuntimesForGroup(this.group, teeCm, this.bag.slot);
+    // Tee suggestion only — player may still open VÄSKA / press 1–3 anytime except fly.
+    const teeSlot = suggestDiscSlot(distanceCm(teeCm, basketCm));
+    this.runtimes = freshRuntimesForGroup(this.group, teeCm, teeSlot);
     this.remoteFlights = [];
     this.remoteDisc.setVisible(false);
     this.remoteDiscShadow.setVisible(false);
@@ -964,7 +968,7 @@ export class PracticeScene extends Phaser.Scene {
     this.hyzer = 0;
     this.nose = 0;
     this.mode = "walk";
-    this.setBag({ ...starterBagState(this.bag.slot), holding: true });
+    this.setBag({ ...starterBagState(teeSlot), holding: true });
     this.basketSprite.setPosition(this.layout.basket.x, this.layout.basket.y).setDepth(this.layout.basket.y);
     this.spawnTrees();
     this.applyActiveRuntime();
@@ -1775,6 +1779,9 @@ export class PracticeScene extends Phaser.Scene {
       if (this.hole.strokes < this.hole.par) playBirdie();
       this.finishActivePlayerHole();
       this.korgUntil = time + 1600;
+    } else {
+      // Approach suggestion for the new lie — does not lock; V / 1–3 still override.
+      this.applySuggestedDiscForLie(rest.discCm, basketCm);
     }
     this.flight = null;
     this.syncDiscRest();
@@ -1793,6 +1800,17 @@ export class PracticeScene extends Phaser.Scene {
     this.cameraFollow = next;
     const target = next === "disc" ? this.disc : this.player;
     this.cameras.main.startFollow(target, true, 1, 1);
+  }
+
+
+  /**
+   * Pre-select a mold from remaining distance after a lie settles.
+   * Suggestion only — does not lock; player can still open VÄSKA / press 1–3
+   * anytime except while flying (`canSwapDisc` / `canOpenBag` unchanged).
+   */
+  private applySuggestedDiscForLie(lie: Point, basket: Point) {
+    const slot = suggestDiscSlot(distanceCm(lie, basket));
+    this.setBag({ ...this.bag, slot, cursor: slot });
   }
 
   private syncDiscRest() {
