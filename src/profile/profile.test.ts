@@ -1,0 +1,47 @@
+import { expect, test } from "vitest";
+import { loadProfile, PROFILE_KEY, saveProfile, type ProfileStore } from "@/profile/profile";
+
+function memoryStore(): ProfileStore & { raw: Map<string, string> } {
+  const raw = new Map<string, string>();
+  return {
+    raw,
+    getItem(key) {
+      return raw.get(key) ?? null;
+    },
+    setItem(key, value) {
+      raw.set(key, value);
+    },
+  };
+}
+
+test("saknad profil blir Spelare med tröja 0 och mössa 1", () => {
+  const store = memoryStore();
+  const profile = loadProfile(store, "2026-12-17T00:00:00.000Z", () => "id-1");
+
+  expect(profile).toEqual({
+    profileId: "id-1",
+    name: "Spelare",
+    shirt: 0,
+    hat: 1,
+    updatedAt: "2026-12-17T00:00:00.000Z",
+  });
+  expect(store.getItem(PROFILE_KEY)).toBe(JSON.stringify(profile));
+});
+
+test("tröja och mössa finns kvar efter sparning", () => {
+  const store = memoryStore();
+  const created = loadProfile(store, "2026-12-17T00:00:00.000Z", () => "id-1");
+  saveProfile(store, {
+    ...created,
+    shirt: 3,
+    hat: 6,
+    updatedAt: "2026-12-17T01:00:00.000Z",
+  });
+
+  const loaded = loadProfile(store, "2026-12-17T02:00:00.000Z", () => "annat-id");
+
+  expect(loaded.profileId).toBe("id-1");
+  expect(loaded.shirt).toBe(3);
+  expect(loaded.hat).toBe(6);
+  expect(loaded.name).toBe("Spelare");
+});
