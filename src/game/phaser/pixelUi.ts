@@ -372,10 +372,11 @@ export const BAG_PANEL = {
   slotH: 40,
 } as const;
 
+/** Compact corner pad — less muddy over the fairway than the old 22px cells. */
 export const DPAD = {
   x: 8,
-  y: 186,
-  cell: 22,
+  y: 200,
+  cell: 18,
 } as const;
 
 export type DpadDir = "up" | "down" | "left" | "right";
@@ -421,10 +422,17 @@ export function drawDpad(g: PixelGfx, held: DpadDir | null) {
     const on = held === cell.dir;
     g.fillStyle(UI.ink, 1);
     g.fillRect(cell.x, cell.y, cell.w, cell.h);
-    g.fillStyle(on ? UI.gold : UI.cream, 1);
-    g.fillRect(cell.x, cell.y, cell.w, 1);
-    g.fillRect(cell.x, cell.y, 1, cell.h);
-    drawPadArrow(g, cell.dir, cell.x + Math.floor(cell.w / 2), cell.y + Math.floor(cell.h / 2), on ? UI.gold : UI.paper);
+    g.fillStyle(on ? UI.gold : UI.navy, 1);
+    g.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, cell.h - 2);
+    g.fillStyle(on ? UI.paper : UI.cream, 1);
+    g.fillRect(cell.x + 1, cell.y + 1, cell.w - 2, 1);
+    drawPadArrow(
+      g,
+      cell.dir,
+      cell.x + Math.floor(cell.w / 2),
+      cell.y + Math.floor(cell.h / 2),
+      on ? UI.gold : UI.muted,
+    );
   }
 }
 

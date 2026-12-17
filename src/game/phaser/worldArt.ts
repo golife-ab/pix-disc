@@ -699,6 +699,26 @@ export function paintTree(ctx: CanvasRenderingContext2D, variant = 0) {
   blit(ctx, TREES[index] ?? TREE_A, TREE_COLORS);
 }
 
+/** Draw a tree onto an existing world bake (foot at x,y). Does not clearRect. */
+export function paintTreeAt(
+  ctx: CanvasRenderingContext2D,
+  footX: number,
+  footY: number,
+  variant = 0,
+) {
+  const index = ((variant % TREE_VARIANT_COUNT) + TREE_VARIANT_COUNT) % TREE_VARIANT_COUNT;
+  const rows = TREES[index] ?? TREE_A;
+  const ox = Math.round(footX - TREE_W / 2);
+  const oy = Math.round(footY - TREE_H);
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x += 1) {
+      const color = TREE_COLORS[row[x] ?? ""];
+      if (!color) continue;
+      paintPixel(ctx, ox + x, oy + y, color);
+    }
+  });
+}
+
 export function paintShadow(ctx: CanvasRenderingContext2D) {
   blit(ctx, SHADOW, {
     r: "#1a2818",
@@ -750,11 +770,23 @@ export const LOBBY_TOWN_SCENERY: CourseScenery = {
   ],
 };
 
+/** Flank trees (menu window stays clear ~120–392 × 64–180). */
+const LOBBY_TOWN_TREES: ReadonlyArray<{ x: number; y: number; variant: number }> = [
+  { x: 24, y: 150, variant: 0 },
+  { x: 44, y: 162, variant: 1 },
+  { x: 468, y: 150, variant: 2 },
+  { x: 488, y: 162, variant: 0 },
+  { x: 72, y: 132, variant: 1 },
+];
+
 /** Mint grass + dirt plaza + town props for the 512×288 lobby viewport. */
 export function paintLobbyTown(ctx: CanvasRenderingContext2D, width: number, height: number) {
   paintGrass(ctx, width, height);
   paintSceneryPaths(ctx, LOBBY_TOWN_SCENERY);
   paintSceneryProps(ctx, LOBBY_TOWN_SCENERY);
+  for (const tree of LOBBY_TOWN_TREES) {
+    paintTreeAt(ctx, tree.x, tree.y, tree.variant);
+  }
 }
 
 export function paintCourseTerrain(

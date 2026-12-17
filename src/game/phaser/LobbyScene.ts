@@ -728,17 +728,13 @@ export class LobbyScene extends Phaser.Scene {
 
     drawButtons(this.gfx, this.buttons());
     const klirr = `${this.profile.klirr} KLIRR`;
-    paintTextOutlined(this.gfx, klirr, 8, VIEW_H - 18, UI.gold, UI.ink, 1);
     const net = lobbyNetworkLabel();
-    paintTextOutlined(
-      this.gfx,
-      net,
-      Math.round((VIEW_W - textWidth(net)) / 2),
-      VIEW_H - 18,
-      UI.cream,
-      UI.ink,
-      1,
-    );
+    const klirrW = textWidth(klirr) + 10;
+    const netW = textWidth(net) + 10;
+    drawWindow(this.gfx, 4, VIEW_H - 24, klirrW, 18);
+    paintText(this.gfx, klirr, 9, VIEW_H - 19, UI.gold, 1);
+    drawWindow(this.gfx, Math.round((VIEW_W - netW) / 2), VIEW_H - 24, netW, 18);
+    paintText(this.gfx, net, Math.round((VIEW_W - textWidth(net)) / 2), VIEW_H - 19, UI.cream, 1);
   }
 
   private paintAccount() {

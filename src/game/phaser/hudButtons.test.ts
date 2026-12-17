@@ -104,8 +104,8 @@ describe("klickbara knappar", () => {
   });
 
   test("d-pad träffar upp och vänster", () => {
-    expect(dpadHit(40, 190)).toBe("up");
-    expect(dpadHit(12, 212)).toBe("left");
+    expect(dpadHit(30, 205)).toBe("up");
+    expect(dpadHit(12, 222)).toBe("left");
     expect(dpadHit(200, 200)).toBeNull();
   });
 

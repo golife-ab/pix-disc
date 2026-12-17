@@ -3,7 +3,9 @@ import { SHOP_CATALOG, defaultWallet, shopItemById } from "@/content/shop";
 import { shelfLabelMaxWidth, shopShelves } from "@/content/shop-floor";
 import { textWidth } from "@/game/phaser/font";
 import { hitHudButton } from "@/game/phaser/hudButtons";
-import { fitShelfLabel, shopActionButtons } from "@/game/phaser/shopHud";
+import { UI, hexColor } from "@/game/phaser/pixelUi";
+import { fitShelfLabel, paintShopRoom, shopActionButtons } from "@/game/phaser/shopHud";
+import { WORLD } from "@/game/phaser/worldArt";
 import { canBuyItem } from "@/game/sim/shop";
 
 describe("butiks-HUD", () => {
@@ -21,6 +23,23 @@ describe("butiks-HUD", () => {
       expect(textWidth(fitted)).toBeLessThanOrEqual(shelfLabelMaxWidth(shelf.w));
     }
     expect(shopShelves().map((s) => s.label)).toEqual(SHOP_CATALOG.map((item) => item.name));
+  });
+
+  test("butiksgolvet använder WORLD-trä, inte muddy 0x6b4a2e", () => {
+    const rects: Array<{ color: number }> = [];
+    const gfx = {
+      fillStyle: (color: number) => {
+        rects.push({ color });
+      },
+      fillRect: () => undefined,
+    };
+    paintShopRoom(gfx, 512, 288);
+    const colors = new Set(rects.map((r) => r.color));
+    expect(colors.has(hexColor(WORLD.wood))).toBe(true);
+    expect(colors.has(hexColor(WORLD.wall))).toBe(true);
+    expect(colors.has(hexColor(WORLD.path))).toBe(true);
+    expect(colors.has(0x6b4a2e)).toBe(false);
+    expect(colors.has(UI.ink)).toBe(false);
   });
 
   test("knappar: titta, lämna, esc", () => {
