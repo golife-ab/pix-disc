@@ -32,6 +32,7 @@ import {
   confirmLobby,
   createLobbyState,
   cycleJoinSlot,
+  launchFromRoom,
   moveLobbyCursor,
   roomItemAt,
   setLobbyCursor,
@@ -374,6 +375,12 @@ export class LobbyScene extends Phaser.Scene {
       if (this.state.screen !== "room") return;
       if (this.state.room?.code !== code) return;
       this.state = { ...this.state, room: next, joinError: null };
+      // Host start flips status → playing; joiners enter the same hole.
+      if (next.status === "playing" && !next.host && next.network === "rtdb") {
+        this.stopRoomWatch();
+        this.launch(launchFromRoom(next, youUid));
+        return;
+      }
       this.draw();
     });
   }

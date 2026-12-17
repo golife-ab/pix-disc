@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createLocalLobbyBackend } from "@/cloud/lobby-local";
+import { createMemoryRtdb } from "@/cloud/memory-rtdb";
+import { createRtdbLobbyBackend } from "@/cloud/lobby-rtdb";
 import {
   confirmLobby,
   createLobbyState,
@@ -98,5 +100,80 @@ describe("lobby", () => {
   test("pilar wrappar hemmenyn", () => {
     const start = createLobbyState("Anton", "u1");
     expect(moveLobbyCursor(start, -1).cursor).toBe(3);
+  });
+
+  test("RTDB-start: online launch + status playing så gäst följer med", async () => {
+    const client = createMemoryRtdb();
+    const backend = createRtdbLobbyBackend(client, () => "t");
+    const created = await confirmLobby(
+      setLobbyCursor(createLobbyState("Anton", "u1"), 2),
+      rng,
+      backend,
+    );
+    if (created.type !== "stay" || !created.state.room) throw new Error("rum saknas");
+    const code = created.state.room.code;
+
+    let hostRoom = created.state.room;
+    let guestRoom = created.state.room;
+    const stopHost = backend.watch(code, "u1", (room) => {
+      hostRoom = room;
+    });
+    const stopGuest = backend.watch(code, "u2", (room) => {
+      guestRoom = room;
+    });
+
+    let join = createLobbyState("Kim", "u2");
+    join = setLobbyCursor(join, 3);
+    join = (await confirmLobby(join, rng, backend)).state;
+    for (const ch of code) join = typeJoinCode(join, ch);
+    const seated = await confirmLobby(join, rng, backend);
+    expect(seated.state.room?.seats[1]?.uid).toBe("u2");
+    expect(hostRoom.seats[1]?.uid).toBe("u2");
+    expect(hostRoom.host).toBe(true);
+
+    const hostStart = await confirmLobby(
+      { ...created.state, room: hostRoom, cursor: 0 },
+      rng,
+      backend,
+    );
+    expect(hostStart.type).toBe("launch");
+    if (hostStart.type !== "launch") return;
+    expect(hostStart.launch.online).toBe(true);
+    expect(hostStart.launch.roomCode).toBe(code);
+    expect(hostStart.launch.seats?.map((seat) => seat.uid)).toEqual(["u1", "u2"]);
+    expect(hostStart.launch.youUid).toBe("u1");
+    expect(hostStart.state.room?.status).toBe("playing");
+    expect(guestRoom.status).toBe("playing");
+    expect(launchFromRoom(guestRoom, "u2").online).toBe(true);
+    expect(launchFromRoom(guestRoom, "u2").seats?.map((seat) => seat.name)).toEqual([
+      "Anton",
+      "Kim",
+    ]);
+    stopHost();
+    stopGuest();
+  });
+
+  test("online-gäst kan inte starta före värd", async () => {
+    const client = createMemoryRtdb();
+    const backend = createRtdbLobbyBackend(client, () => "t");
+    const created = await confirmLobby(
+      setLobbyCursor(createLobbyState("Anton", "u1"), 2),
+      rng,
+      backend,
+    );
+    if (created.type !== "stay" || !created.state.room) throw new Error("rum saknas");
+    const code = created.state.room.code;
+    let join = createLobbyState("Kim", "u2");
+    join = setLobbyCursor(join, 3);
+    join = (await confirmLobby(join, rng, backend)).state;
+    for (const ch of code) join = typeJoinCode(join, ch);
+    const seated = await confirmLobby(join, rng, backend);
+    const guestStart = await confirmLobby(
+      { ...seated.state, cursor: 0 },
+      rng,
+      backend,
+    );
+    expect(guestStart.type).toBe("stay");
+    expect(guestStart.state.room?.status).toBe("lobby");
   });
 });

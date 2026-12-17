@@ -13,6 +13,13 @@ export type LobbyNetwork = "local" | "rtdb";
 /** Code-gated private rooms. No public matchmaking. */
 export type RoomVisibility = "friends";
 
+export type RoomStatus = "lobby" | "playing";
+
+export type LaunchSeat = {
+  uid: string;
+  name: string;
+};
+
 export const HOME_ITEMS: readonly HomeItem[] = ["practice", "jarva", "create", "join"];
 
 export const HOME_LABELS: Record<HomeItem, string> = {
@@ -42,6 +49,7 @@ export type LobbyRoom = {
   courseId: CourseChoice;
   guest: boolean;
   visibility: RoomVisibility;
+  status: RoomStatus;
   seats: RoomSeat[];
   network: LobbyNetwork;
 };
@@ -60,7 +68,11 @@ export type LaunchConfig = {
   courseId: CourseChoice;
   guest: boolean;
   roomCode: string | null;
+  /** True when the room is RTDB-backed — shared hole + throw sync. */
   online: boolean;
+  /** Online roster (uid = group player id). Absent for solo / local hot-seat. */
+  seats?: LaunchSeat[];
+  youUid?: string;
 };
 
 export type LobbyConfirm =
@@ -205,6 +217,7 @@ export function createHostRoom(
     courseId,
     guest: false,
     visibility: "friends",
+    status: "lobby",
     network,
     seats: [
       { uid: playerUid, name: playerName, ready: true, you: true, empty: false },
@@ -221,6 +234,7 @@ export function stubGuestRoom(playerName: string, playerUid: string, code: strin
     courseId: "practice",
     guest: false,
     visibility: "friends",
+    status: "lobby",
     network: "local",
     seats: [
       { uid: "host", name: "VÄRD", ready: true, you: false, empty: false },
@@ -257,18 +271,35 @@ export function cycleRoomGuest(state: LobbyState): LobbyState {
   return { ...state, room: { ...state.room, guest, seats } };
 }
 
-export function launchFromRoom(room: LobbyRoom): LaunchConfig {
+export function onlineSeatsFromRoom(room: LobbyRoom): LaunchSeat[] {
+  return room.seats
+    .filter((seat) => !seat.empty && seat.uid && seat.uid !== "hotseat-guest")
+    .map((seat) => ({ uid: seat.uid!, name: seat.name }));
+}
+
+export function launchFromRoom(room: LobbyRoom, youUid?: string): LaunchConfig {
   const filled = room.seats.filter((seat) => !seat.empty).length;
+  const online = room.network === "rtdb";
+  const seats = online ? onlineSeatsFromRoom(room) : undefined;
   return {
     courseId: room.courseId,
     guest: room.guest || filled > 1,
     roomCode: room.code,
-    online: room.network === "rtdb",
+    online,
+    seats,
+    youUid: online ? youUid : undefined,
   };
 }
 
 export function launchSolo(courseId: CourseChoice): LaunchConfig {
   return { courseId, guest: false, roomCode: null, online: false };
+}
+
+/** Host start on RTDB rooms marks playing so joiners follow into the hole. */
+export function roomAfterHostStart(room: LobbyRoom): LobbyRoom {
+  if (room.network !== "rtdb" || !room.host) return room;
+  if (room.status === "playing") return room;
+  return { ...room, status: "playing" };
 }
 
 export async function confirmLobby(
@@ -340,7 +371,14 @@ async function confirmRoom(state: LobbyState, backend: LobbyBackend): Promise<Lo
   switch (item) {
     case "start": {
       if (!state.room) return { type: "stay", state };
-      return { type: "launch", state, launch: launchFromRoom(state.room) };
+      // Online guests wait for the host to flip status → playing (watch auto-launches).
+      if (state.room.network === "rtdb" && !state.room.host && state.room.status !== "playing") {
+        return { type: "stay", state };
+      }
+      let room = roomAfterHostStart(state.room);
+      if (room !== state.room) room = await backend.patch(room);
+      const next = { ...state, room };
+      return { type: "launch", state: next, launch: launchFromRoom(room, state.playerUid) };
     }
     case "course": {
       const next = cycleRoomCourse(state);

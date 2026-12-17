@@ -102,18 +102,25 @@ export function recreateGroupAtTee(
   par: number,
   previousActiveId?: string,
   previousHole?: GroupHoleState,
+  playerIds?: string[],
 ): GroupHoleState {
   const sameRoster =
     previousHole !== undefined &&
     previousHole.players.length === names.length &&
-    previousHole.players.every((player, index) => player.name === names[index]);
+    previousHole.players.every((player, index) => {
+      if (playerIds && player.id !== playerIds[index]) return false;
+      return player.name === names[index];
+    });
   if (sameRoster && previousHole) {
     const next = startNextHole(previousHole, tee, basket, par);
     if (!previousActiveId) return next;
     return setActivePlayer(next, previousActiveId);
   }
-  const group = createGroup(names, tee, basket, par);
+  const group = createGroup(names, tee, basket, par, { playerIds });
   if (!previousActiveId) return group;
+  if (group.players.some((player) => player.id === previousActiveId)) {
+    return setActivePlayer(group, previousActiveId);
+  }
   const match = /^p(\d+)$/.exec(previousActiveId);
   if (!match) return group;
   const index = Number(match[1]);
