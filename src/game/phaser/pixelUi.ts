@@ -1,5 +1,6 @@
 import { STARTER_BAG } from "@/content/discs";
 import { type BagState, bagMenuRows } from "@/game/sim/bag";
+import { discColorsFor, type DiscMoldId } from "@/game/phaser/discView";
 import { paintText, textWidth } from "@/game/phaser/font";
 import { THROW_HUD_PANEL, type ThrowHudRow } from "@/game/phaser/throwHud";
 
@@ -23,11 +24,9 @@ export const UI = {
   shadow: 0x100c14,
 } as const;
 
-const DISC_FILL: Record<string, number> = {
-  putter: 0xf4f1e4,
-  mid: UI.gold,
-  fairway: UI.rust,
-};
+function discFill(mold: DiscMoldId): number {
+  return hexColor(discColorsFor(mold).r);
+}
 
 export type PixelGfx = {
   fillStyle: (color: number, alpha?: number) => void;
@@ -203,6 +202,24 @@ export function drawBanner(g: PixelGfx, title: string, subtitle: string | null, 
   }
 }
 
+/**
+ * Soft corner toast — top-right, clear of the score plate.
+ * Use for hole/round complete so the overview stays readable.
+ */
+export function drawToast(g: PixelGfx, title: string, subtitle: string | null = null) {
+  const titleW = textWidth(title);
+  const subW = subtitle ? textWidth(subtitle) : 0;
+  const w = Math.max(titleW, subW) + 16;
+  const h = subtitle ? 28 : 18;
+  const x = VIEW_W - w - 4;
+  const y = 4;
+  drawWindow(g, x, y, w, h);
+  paintText(g, title, x + 8, y + 6, UI.rust, 1);
+  if (subtitle) {
+    paintText(g, subtitle, x + 8, y + 16, UI.ink, 1);
+  }
+}
+
 export function drawThrowPanel(g: PixelGfx, rows: ThrowHudRow[]) {
   const panelX = THROW_HUD_PANEL.x;
   const panelY = THROW_HUD_PANEL.y;
@@ -247,7 +264,7 @@ export function drawBagPanel(g: PixelGfx, bag: BagState) {
     }
     const color = row.cursor ? UI.rust : UI.ink;
     paintText(g, `${row.slot + 1}`, x + 16, rowY + 6, color, 1);
-    drawMiniDisc(g, x + 28, rowY + 5, DISC_FILL[row.disc.id] ?? UI.paper);
+    drawMiniDisc(g, x + 28, rowY + 5, discFill(row.disc.id));
     paintText(g, row.disc.name, x + 40, rowY + 6, color, 1);
     const stats = `${row.disc.stats.speed} ${row.disc.stats.glide} ${row.disc.stats.turn} ${row.disc.stats.fade}`;
     paintText(g, stats, x + 16, rowY + 18, UI.muted, 1);
