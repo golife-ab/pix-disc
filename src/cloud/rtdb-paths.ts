@@ -48,4 +48,9 @@ export function roomThrowsPath(code: string): string {
   return `${roomPath(code)}/throws`;
 }
 
+/** Shared hole pointer — any seated player may bump when advancing. */
+export function roomRoundPath(code: string): string {
+  return `${roomPath(code)}/round`;
+}
+
 /** Clothes/profile is Firestore `profiles/{uid}`, not RTDB. */

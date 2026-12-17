@@ -50,7 +50,7 @@ describe("walkbounds", () => {
         wind: { x: 0, y: 0 },
         field,
       });
-      const rest = resolveFlightRest(group, "u1", flight, tee, basket, bounds);
+      const rest = resolveFlightRest(group, "u1", flight, tee, basket, { walkBounds: bounds });
       if (rest.discInBasket) continue;
       if (rest.obMark) {
         const atDisc = closestWalk(rest.discCm, bounds);
@@ -87,7 +87,7 @@ describe("walkbounds", () => {
           wind: { x: 0, y: 0 },
           field,
         });
-        const rest = resolveFlightRest(group, "u1", flight, tee, basket, bounds);
+        const rest = resolveFlightRest(group, "u1", flight, tee, basket, { walkBounds: bounds });
         if (rest.discInBasket) continue;
         if (rest.obMark) {
           const atDisc = closestWalk(rest.discCm, bounds);

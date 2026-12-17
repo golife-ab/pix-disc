@@ -1,8 +1,13 @@
 import { describe, expect, test } from "vitest";
+import { FAIRWAY } from "@/content/discs";
 import { simulateThrow } from "@/game/sim/flight";
 import { resolveFlightRest } from "@/game/sim/flight-resolve";
-import { createGroup, recordPlayerThrow, turnPlayerId } from "@/game/sim/group";
-import { FAIRWAY } from "@/content/discs";
+import {
+  createGroup,
+  recordPlayerThrow,
+  resolvePlayerThrow,
+  turnPlayerId,
+} from "@/game/sim/group";
 
 describe("flight-resolve", () => {
   test("turn updates when remote disc stops (away order)", () => {
@@ -93,5 +98,36 @@ describe("flight-resolve", () => {
     group = rest2.group;
     expect(group.players.every((player) => !player.inFlight)).toBe(true);
     expect(turnPlayerId(group)).toBeTruthy();
+  });
+
+  test("samma avstånd: lieEstablishedAt ger samma tur på alla klienter", () => {
+    const tee = { x: 0, y: 0 };
+    const basket = { x: 10000, y: 0 };
+    const lie = { x: 5000, y: 0 };
+
+    // Client A resolves u2 first (wall clock), client B resolves u1 first —
+    // shared throw stamps still pick the earlier thrower for equal-distance away.
+    let groupA = createGroup(["Anton", "Kim"], tee, basket, 4, { playerIds: ["u1", "u2"] });
+    groupA = recordPlayerThrow(groupA, "u1");
+    groupA = recordPlayerThrow(groupA, "u2");
+    groupA = resolvePlayerThrow(groupA, "u2", lie, {
+      lieEstablishedAt: "2026-12-17T22:00:02.000Z",
+    });
+    groupA = resolvePlayerThrow(groupA, "u1", lie, {
+      lieEstablishedAt: "2026-12-17T22:00:01.000Z",
+    });
+
+    let groupB = createGroup(["Anton", "Kim"], tee, basket, 4, { playerIds: ["u1", "u2"] });
+    groupB = recordPlayerThrow(groupB, "u1");
+    groupB = recordPlayerThrow(groupB, "u2");
+    groupB = resolvePlayerThrow(groupB, "u1", lie, {
+      lieEstablishedAt: "2026-12-17T22:00:01.000Z",
+    });
+    groupB = resolvePlayerThrow(groupB, "u2", lie, {
+      lieEstablishedAt: "2026-12-17T22:00:02.000Z",
+    });
+
+    expect(turnPlayerId(groupA)).toBe("u1");
+    expect(turnPlayerId(groupB)).toBe("u1");
   });
 });

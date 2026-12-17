@@ -285,8 +285,8 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 ### Fas 7 — Online-runda
 
-- Rum med kod. Gruppen syns på hålet. Samma flykt hos alla.
-- Samma turmarkering och hålspärr som på plats (`turnPlayerId`, `canStartNextHole`, `startNextHole`). Flera kast kan vara i luften.
+- [x] Rum med kod. Gruppen syns på hålet. Samma flykt hos alla.
+- [x] Samma turmarkering och hålspärr som på plats (`turnPlayerId`, `canStartNextHole`, `startNextHole`). Flera kast kan vara i luften.
 
 ### Fas 8 — Mer bana
 
