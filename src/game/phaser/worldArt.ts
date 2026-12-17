@@ -1,3 +1,4 @@
+import { fairwayPath } from "@/content/courses/geometry";
 import type { HoleDef } from "@/content/courses/types";
 
 /** GBA-readable course palette. Mint grass, sand path, not muddy forest greens. */
@@ -470,7 +471,12 @@ export function paintCourseTerrain(
 ) {
   paintGrass(ctx, worldW, worldH);
   for (const hole of holes) {
-    paintFairwayCorridor(ctx, hole.tee.x, hole.tee.y, hole.basket.x, hole.basket.y, 20);
+    const path = fairwayPath(hole.tee, hole.basket, hole.fairway);
+    for (let i = 0; i < path.length - 1; i += 1) {
+      const a = path[i]!;
+      const b = path[i + 1]!;
+      paintFairwayCorridor(ctx, a.x, a.y, b.x, b.y, 20);
+    }
     for (let i = 0; i < hole.pathToNext.length - 1; i += 1) {
       const a = hole.pathToNext[i];
       const b = hole.pathToNext[i + 1];

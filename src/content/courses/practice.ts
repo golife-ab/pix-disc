@@ -50,6 +50,7 @@ export function practiceCourse(): CourseDef {
         lengthM: 70,
         tee: PRACTICE.tee,
         basket: PRACTICE.basket,
+        fairway: [],
         trees: [{ x: PRACTICE.tree.x, y: PRACTICE.tree.y, rCm: PRACTICE.treeRadiusCm }],
         obX: PRACTICE.obX,
         water: [PRACTICE.water],

@@ -11,6 +11,7 @@ import {
   drawToast,
   drawWindow,
   hexColor,
+  holeInfoLine,
   scorePlateSize,
   windowNineSlicePixels,
 } from "@/game/phaser/pixelUi";
@@ -47,9 +48,10 @@ describe("pixel-UI", () => {
     expect(rects[4]).toEqual({ color: UI.cream, x: 13, y: 23, w: 34, h: 24 });
   });
 
-  test("scorePlate rymmer svenska namn", () => {
+  test("scorePlate rymmer svenska namn och hålinfo", () => {
+    expect(holeInfoLine({ number: 1, par: 3, lengthM: 107 })).toBe("H1  PAR3  107M");
     const size = scorePlateSize({
-      hole: "H1",
+      hole: holeInfoLine({ number: 1, par: 3, lengthM: 107 }),
       strokes: "SLAG 0",
       active: "SPELARE",
       turn: "TUR GÄST",
