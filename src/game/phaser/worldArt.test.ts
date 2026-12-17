@@ -182,4 +182,24 @@ describe("fält-tiles", () => {
     );
     expect(TILE).toBe(16);
   });
+
+  test("dogleg-fairway ritar gräs längs böjen, inte bara tee→korg", () => {
+    const hole = {
+      number: 1,
+      name: "TEST",
+      par: 3,
+      lengthM: 50,
+      tee: { x: 40, y: 80 },
+      basket: { x: 200, y: 80 },
+      fairway: [{ x: 120, y: 140 }],
+      trees: [],
+      obX: null,
+      water: [],
+      pathToNext: [],
+      notes: "",
+    };
+    const pixels = capture(240, 180, (ctx) => paintCourseTerrain(ctx, [hole], 240, 180));
+    expect(pixels.get("120,140")).toBe(WORLD.fairwayA);
+    expect(pixels.get("120,40")).not.toBe(WORLD.fairwayA);
+  });
 });

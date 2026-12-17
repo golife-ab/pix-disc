@@ -5,6 +5,7 @@ import { getRoundSync } from "@/cloud/round";
 import { newThrowsSince, type RoundSync } from "@/cloud/round-sync";
 import { discFromId, type RoomThrow } from "@/cloud/room-throw";
 import { holeFieldCm } from "@/content/courses/field";
+import { aimDegreesToward } from "@/content/courses/geometry";
 import { JARVA_FRONT9 } from "@/content/courses/jarva-front9";
 import { practiceCourse } from "@/content/courses/practice";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
@@ -87,6 +88,7 @@ import {
   drawToast,
   dpadHit,
   hitBagSlot,
+  holeInfoLine,
   type DpadDir,
 } from "@/game/phaser/pixelUi";
 import { pointerInView } from "@/game/phaser/pointer";
@@ -753,6 +755,7 @@ export class PracticeScene extends Phaser.Scene {
       }
       if (!this.bag.holding) this.setBag(pickUpDisc(this.bag));
       this.mode = "aim";
+      this.aimTowardBasket();
       this.disc.setVisible(true);
       this.discShadow.setVisible(true);
       return;
@@ -1453,8 +1456,36 @@ export class PracticeScene extends Phaser.Scene {
     );
   }
 
+  /** Default sikte mot korgen när kastet startar. */
+  private aimTowardBasket() {
+    const origin = throwOrigin(this.discCm, this.obMark);
+    this.aim = aimDegreesToward(
+      { x: this.cmToPx(origin.x), y: this.cmToPx(origin.y) },
+      this.layout.basket,
+    );
+  }
+
+  private drawMandoMarkers() {
+    for (const tree of this.layout.trees) {
+      if (!tree.mando) continue;
+      const ax = tree.x + (tree.mando === "right" ? 10 : -10);
+      const ay = tree.y - TREE_H + 6;
+      this.worldGfx.fillStyle(0xf4f0dc, 1);
+      this.worldGfx.fillRect(ax - 1, ay, 1, 8);
+      this.worldGfx.fillStyle(0xc43028, 1);
+      if (tree.mando === "right") {
+        this.worldGfx.fillRect(ax, ay, 5, 3);
+        this.worldGfx.fillRect(ax + 3, ay + 1, 2, 1);
+      } else {
+        this.worldGfx.fillRect(ax - 5, ay, 5, 3);
+        this.worldGfx.fillRect(ax - 5, ay + 1, 2, 1);
+      }
+    }
+  }
+
   private drawAim() {
     this.worldGfx.clear();
+    this.drawMandoMarkers();
     if (this.obMark && !this.obRetrieved) {
       const mx = this.cmToPx(this.obMark.x);
       const my = this.cmToPx(this.obMark.y);
@@ -1509,7 +1540,11 @@ export class PracticeScene extends Phaser.Scene {
     const turn = turnId ? this.group.players.find((player) => player.id === turnId) : undefined;
     const throwing = this.mode === "aim" || this.mode === "power";
     drawScorePlate(this.hud, {
-      hole: `H${this.layout.number}`,
+      hole: holeInfoLine({
+        number: this.layout.number,
+        par: this.layout.par,
+        lengthM: this.layout.lengthM,
+      }),
       strokes: `SLAG ${this.hole.strokes}`,
       active: this.activePlayer().name.toUpperCase(),
       turn: turn ? `TUR ${turn.name.toUpperCase()}` : null,

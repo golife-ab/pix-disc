@@ -1,40 +1,47 @@
-import type { CourseDef, HoleDef } from "@/content/courses/types";
+import { holeLengthM, pointAtBearing } from "@/content/courses/geometry";
+import type { CourseDef, HoleDef, HoleTree, WorldPoint } from "@/content/courses/types";
 
 const PX = 4;
 
-/** Meter → världspixlar längs +x från en tee. */
-function ahead(tee: { x: number; y: number }, meters: number, driftY = 0) {
-  return { x: tee.x + Math.round(meters * PX), y: tee.y + Math.round(driftY * PX) };
+/**
+ * Järva Front9 — original pixelgeometri.
+ *
+ * Längder och hålkaraktär från UDisc Front9 short tees (green target) +
+ * klubbens designprinciper (mando på hål 8, ö-hål 4). Ingen UDisc-karta
+ * eller OSM-tiles kopieras — bara avstånd/form som referens.
+ *
+ * Banan slingrar som en parkslinga (tee→nästa tee nära Villa-känsla),
+ * inte en enda rak +x-fairway.
+ */
+function ftToM(ft: number): number {
+  return Math.round(ft * 0.3048);
 }
 
-/**
- * Front9 kort tee (UDisc), par 3 överallt, längder i fot → meter.
- * Geometrin är en rak provisorisk fairway tills OSM-banlayouten ritas in.
- * Källa anges i spelet.
- */
 function hole(
   number: number,
   lengthFt: number,
-  tee: { x: number; y: number },
+  tee: WorldPoint,
+  basketBearingDeg: number,
   notes: string,
   opts: {
-    driftY?: number;
-    trees?: HoleDef["trees"];
+    fairway?: ReadonlyArray<WorldPoint>;
+    trees?: ReadonlyArray<HoleTree>;
     obX?: number | null;
     water?: HoleDef["water"];
     pathToNext?: HoleDef["pathToNext"];
   } = {},
 ): HoleDef {
-  const lengthM = Math.round(lengthFt * 0.3048);
-  const basket = ahead(tee, lengthM, opts.driftY ?? 0);
+  const targetM = ftToM(lengthFt);
+  const basket = pointAtBearing(tee, targetM, basketBearingDeg, PX);
   return {
     number,
     name: `HÅL ${number}`,
     par: 3,
-    lengthM,
+    lengthM: holeLengthM(tee, basket, PX),
     tee,
     basket,
-    trees: opts.trees ?? [{ x: tee.x + Math.round(lengthM * PX * 0.45), y: tee.y - 24, rCm: 150 }],
+    fairway: opts.fairway ?? [],
+    trees: opts.trees ?? [],
     obX: opts.obX ?? null,
     water: opts.water ?? [],
     pathToNext: opts.pathToNext ?? [],
@@ -42,72 +49,188 @@ function hole(
   };
 }
 
-const T1 = { x: 80, y: 120 };
-const H1 = hole(1, 352, T1, "Brant drop efter korgen.", {
+/** Doglegpunkt ungefär `frac` längs tee→korg, plus lateral offset i meter. */
+function dogleg(
+  tee: WorldPoint,
+  basket: WorldPoint,
+  frac: number,
+  offsetM: number,
+  offsetBearingDeg: number,
+): WorldPoint {
+  const along: WorldPoint = {
+    x: Math.round(tee.x + (basket.x - tee.x) * frac),
+    y: Math.round(tee.y + (basket.y - tee.y) * frac),
+  };
+  return pointAtBearing(along, offsetM, offsetBearingDeg, PX);
+}
+
+// --- Front9 layout (UDisc short-tee ft) ---
+// H1 352 · drop efter korg — lätt vänsterböj
+const T1 = { x: 96, y: 200 };
+const H1 = hole(1, 352, T1, 12, "Brant drop efter korgen.", {
+  fairway: [dogleg(T1, pointAtBearing(T1, ftToM(352), 12, PX), 0.48, 14, 12 - 90)],
   trees: [
-    { x: T1.x + 180, y: T1.y - 20, rCm: 140 },
-    { x: T1.x + 260, y: T1.y + 28, rCm: 150 },
+    { x: T1.x + 160, y: T1.y - 28, rCm: 140 },
+    { x: T1.x + 250, y: T1.y + 36, rCm: 150 },
   ],
-});
-const T2 = { x: H1.basket.x + 40, y: H1.basket.y + 80 };
-const H2 = hole(2, 307, T2, "Korgen omgiven av OB.", {
-  obX: T2.x + Math.round(307 * 0.3048 * PX) + 40,
-});
-const T3 = { x: H2.basket.x + 36, y: H2.basket.y - 60 };
-const H3 = hole(3, 282, T3, "Låg tunnel, väg-OB till höger.", {
-  driftY: 8,
-  obX: T3.x + Math.round(282 * 0.3048 * PX) + 24,
-});
-const T4 = { x: H3.basket.x + 40, y: H3.basket.y + 70 };
-const H4 = hole(4, 237, T4, "Ö-hål med hazard och dropzone.", {
-  water: [{ x: T4.x + 60, y: T4.y + 20, w: 160, h: 48 }],
-});
-const T5 = { x: H4.basket.x + 48, y: H4.basket.y - 50 };
-const H5 = hole(5, 467, T5, "Långt nedför, OB på båda sidor.", {
-  trees: [
-    { x: T5.x + 220, y: T5.y - 30, rCm: 160 },
-    { x: T5.x + 340, y: T5.y + 24, rCm: 160 },
-    { x: T5.x + 480, y: T5.y - 10, rCm: 140 },
-  ],
-});
-const T6 = { x: H5.basket.x + 40, y: H5.basket.y + 90 };
-const H6 = hole(6, 330, T6, "Rakt uppför till skogskorg.", {
-  driftY: -6,
-});
-const T7 = { x: H6.basket.x + 36, y: H6.basket.y - 40 };
-const H7 = hole(7, 247, T7, "Törnbuskar, casual relief.", {});
-const T8 = { x: H7.basket.x + 40, y: H7.basket.y + 70 };
-const H8 = hole(8, 281, T8, "Öppet sedan tunnel nedåt.", {
-  trees: [{ x: T8.x + 200, y: T8.y - 8, rCm: 150 }],
-});
-const T9 = { x: H8.basket.x + 36, y: H8.basket.y - 50 };
-const H9 = hole(9, 300, T9, "Hyzer uppför till lutande green.", {
-  driftY: -10,
 });
 
-H1.pathToNext = [H1.basket, { x: T2.x - 20, y: T2.y }, T2];
-H2.pathToNext = [H2.basket, T3];
+// H2 307 · OB runt korg — lätt högerböj
+const T2 = { x: H1.basket.x + 48, y: H1.basket.y + 72 };
+const H2 = hole(2, 307, T2, 28, "Korgen omgiven av OB.", {
+  fairway: [dogleg(T2, pointAtBearing(T2, ftToM(307), 28, PX), 0.55, 12, 28 + 90)],
+  obX: pointAtBearing(T2, ftToM(307), 28, PX).x + 36,
+  trees: [{ x: T2.x + 140, y: T2.y + 40, rCm: 145 }],
+});
+
+// H3 282 · tunnel nedåt/uppåt, väg-OB höger — S-kurva
+const T3 = { x: H2.basket.x + 40, y: H2.basket.y - 56 };
+const B3 = pointAtBearing(T3, ftToM(282), 8, PX);
+const H3 = hole(3, 282, T3, 8, "Låg tunnel, väg-OB till höger.", {
+  fairway: [
+    dogleg(T3, B3, 0.35, 16, 8 + 90),
+    dogleg(T3, B3, 0.7, 10, 8 - 90),
+  ],
+  obX: B3.x + 28,
+  trees: [
+    { x: T3.x + 120, y: T3.y - 8, rCm: 130 },
+    { x: T3.x + 200, y: T3.y + 30, rCm: 140 },
+    { x: T3.x + 280, y: T3.y - 6, rCm: 130 },
+  ],
+});
+
+// H4 237 · ö-hål
+const T4 = { x: H3.basket.x + 44, y: H3.basket.y + 64 };
+const B4 = pointAtBearing(T4, ftToM(237), 20, PX);
+const H4 = hole(4, 237, T4, 20, "Ö-hål med hazard och dropzone.", {
+  water: [
+    {
+      x: Math.min(T4.x, B4.x) + 40,
+      y: Math.min(T4.y, B4.y) + 8,
+      w: 170,
+      h: 52,
+    },
+  ],
+  trees: [{ x: B4.x - 24, y: B4.y + 20, rCm: 120 }],
+});
+
+// H5 467 · långt nedför, OB sidor, tight gap — kraftig dogleg höger in i skog
+const T5 = { x: H4.basket.x + 52, y: H4.basket.y - 40 };
+const B5 = pointAtBearing(T5, ftToM(467), 5, PX);
+const H5 = hole(5, 467, T5, 5, "Långt nedför, OB på båda sidor, tight lucka.", {
+  fairway: [dogleg(T5, B5, 0.58, 22, 5 + 90)],
+  trees: [
+    { x: T5.x + 200, y: T5.y - 36, rCm: 160 },
+    { x: T5.x + 320, y: T5.y + 48, rCm: 160 },
+    { x: T5.x + 460, y: T5.y - 20, rCm: 145 },
+    { x: T5.x + 540, y: T5.y + 28, rCm: 150 },
+  ],
+});
+
+// H6 330 · rakt uppför till skogskorg
+const T6 = { x: H5.basket.x + 36, y: H5.basket.y + 96 };
+const H6 = hole(6, 330, T6, 350, "Rakt uppför till skogskorg.", {
+  trees: [
+    { x: T6.x + 180, y: T6.y - 40, rCm: 140 },
+    { x: T6.x + 260, y: T6.y + 36, rCm: 145 },
+    { x: T6.x + 340, y: T6.y - 28, rCm: 140 },
+  ],
+});
+
+// H7 247 · törnbuskar — lätt vänster
+const T7 = { x: H6.basket.x + 40, y: H6.basket.y - 48 };
+const B7 = pointAtBearing(T7, ftToM(247), 340, PX);
+const H7 = hole(7, 247, T7, 340, "Törnbuskar, casual relief.", {
+  fairway: [dogleg(T7, B7, 0.5, 11, 340 - 90)],
+  trees: [
+    { x: T7.x + 100, y: T7.y - 24, rCm: 120 },
+    { x: T7.x + 160, y: T7.y + 28, rCm: 120 },
+  ],
+});
+
+// H8 281 · öppet → tunnel + MANDO (klubbens designprinciper)
+const T8 = { x: H7.basket.x + 44, y: H7.basket.y + 68 };
+const B8 = pointAtBearing(T8, ftToM(281), 18, PX);
+const mandoPoint = dogleg(T8, B8, 0.62, 0, 18);
+const H8 = hole(8, 281, T8, 18, "Öppet sedan tunnel nedåt. Mando till höger om trädet.", {
+  fairway: [dogleg(T8, B8, 0.45, 14, 18 + 90), mandoPoint],
+  trees: [
+    { x: T8.x + 140, y: T8.y - 20, rCm: 140 },
+    {
+      x: mandoPoint.x - 18,
+      y: mandoPoint.y - 6,
+      rCm: 170,
+      mando: "right",
+    },
+    { x: mandoPoint.x + 36, y: mandoPoint.y + 22, rCm: 140 },
+    { x: B8.x - 40, y: B8.y - 16, rCm: 130 },
+  ],
+});
+
+// H9 300 · hyzer uppför = vänsterdogleg (RHBH)
+const T9 = { x: H8.basket.x + 40, y: H8.basket.y - 52 };
+const B9 = pointAtBearing(T9, ftToM(300), 330, PX);
+const H9 = hole(9, 300, T9, 330, "Hyzer uppför till lutande green.", {
+  fairway: [dogleg(T9, B9, 0.5, 18, 330 - 90)],
+  trees: [
+    { x: T9.x + 120, y: T9.y + 20, rCm: 145 },
+    { x: T9.x + 220, y: T9.y - 30, rCm: 150 },
+  ],
+});
+
+H1.pathToNext = [H1.basket, { x: T2.x - 16, y: (H1.basket.y + T2.y) / 2 }, T2];
+H2.pathToNext = [H2.basket, { x: (H2.basket.x + T3.x) / 2, y: T3.y + 20 }, T3];
 H3.pathToNext = [H3.basket, T4];
-H4.pathToNext = [H4.basket, T5];
+H4.pathToNext = [H4.basket, { x: T5.x - 12, y: (H4.basket.y + T5.y) / 2 }, T5];
 H5.pathToNext = [H5.basket, T6];
 H6.pathToNext = [H6.basket, T7];
-H7.pathToNext = [H7.basket, T8];
+H7.pathToNext = [H7.basket, { x: T8.x - 10, y: (H7.basket.y + T8.y) / 2 }, T8];
 H8.pathToNext = [H8.basket, T9];
 
 const holes = [H1, H2, H3, H4, H5, H6, H7, H8, H9] as const;
 
-const maxX = Math.max(...holes.map((h) => Math.max(h.tee.x, h.basket.x, h.obX ?? 0)));
-const maxY = Math.max(...holes.map((h) => Math.max(h.tee.y, h.basket.y)));
+const maxX = Math.max(
+  ...holes.flatMap((h) => [
+    h.tee.x,
+    h.basket.x,
+    h.obX ?? 0,
+    ...h.fairway.map((p) => p.x),
+    ...h.trees.map((t) => t.x),
+    ...h.pathToNext.map((p) => p.x),
+  ]),
+);
+const maxY = Math.max(
+  ...holes.flatMap((h) => [
+    h.tee.y,
+    h.basket.y,
+    ...h.fairway.map((p) => p.y),
+    ...h.trees.map((t) => t.y),
+    ...h.pathToNext.map((p) => p.y),
+  ]),
+);
+const minY = Math.min(
+  ...holes.flatMap((h) => [h.tee.y, h.basket.y, ...h.fairway.map((p) => p.y)]),
+);
 
 export const JARVA_FRONT9: CourseDef = {
   id: "jarva-front9",
   name: "Järva DiscgolfPark · Front9",
-  source: "UDisc Front9 short tees + klubbens bankarta / OSM (geometri provisorisk)",
+  source:
+    "UDisc Front9 short tees (dist/par/notes) + jarvadiscgolfpark.com designprinciper; original pixelgeometri",
   pxPerMeter: PX,
-  world: { w: Math.max(2048, maxX + 120), h: Math.max(720, maxY + 120) },
+  world: {
+    w: Math.max(2048, maxX + 120),
+    h: Math.max(720, maxY - Math.min(0, minY) + 160),
+  },
   holes,
 };
 
 export function jarvaParTotal(): number {
-  return JARVA_FRONT9.holes.reduce((sum, hole) => sum + hole.par, 0);
+  return JARVA_FRONT9.holes.reduce((sum, holeDef) => sum + holeDef.par, 0);
+}
+
+export function jarvaMandoHoles(): number[] {
+  return JARVA_FRONT9.holes
+    .filter((holeDef) => holeDef.trees.some((tree) => tree.mando))
+    .map((holeDef) => holeDef.number);
 }
