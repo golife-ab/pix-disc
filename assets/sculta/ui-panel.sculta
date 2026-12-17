@@ -1,0 +1,11 @@
+# PixDisc HUD chrome — Game Boy Color dialog plate.
+# Dark green frame, cream inner. Front view is the 9-slice study.
+# In-game chrome is `paintPixelPanel` (crisp pixels). This file is the 3D source.
+units("mm")
+frame = box(160, 10, 72)
+ | inset(back, 8, depth=4)
+ | bevel(outer_rim, 2)
+ | mat("gbc_frame", color=(0.059, 0.220, 0.059), roughness=0.55)
+fill = box(140, 1.5, 52, at=(0, 4.2, 0))
+ | mat("gbc_fill", color=(0.906, 0.941, 0.769), roughness=0.75)
+features(frame)

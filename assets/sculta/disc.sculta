@@ -1,0 +1,16 @@
+# PixDisc fairway disc — ~21 cm PDGA-scale blank.
+# Top-down render is the sprite study for `paintDisc` in sprites.ts.
+units("mm")
+disc = revolve([
+  (0, 3),
+  (70, 4),
+  (92, 5),
+  (100, 10),
+  (105, 18),
+  (104, 21),
+  (96, 21),
+  (88, 12),
+  (0, 7),
+], segs=48)
+ | mat("fairway", color=(0.839, 0.271, 0.271), metallic=0.04, roughness=0.42)
+features(disc)
