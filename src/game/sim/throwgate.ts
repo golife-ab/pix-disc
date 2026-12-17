@@ -9,9 +9,33 @@ export function distanceCm(a: Point, b: Point): number {
   return Math.sqrt(dx * dx + dy * dy);
 }
 
-/** A throw may start only when the player stands at the disc. */
-export function canThrowFrom(player: Point, disc: Point): boolean {
-  return distanceCm(player, disc) <= AT_DISC_CM;
+/** OB disc must be picked up before the next throw may start. */
+export function mustRetrieve(obCrossing: Point | null, retrieved: boolean): boolean {
+  return obCrossing !== null && !retrieved;
+}
+
+/** Space near the disc in OB picks it up. */
+export function canRetrieve(
+  player: Point,
+  disc: Point,
+  obCrossing: Point | null,
+  retrieved: boolean,
+): boolean {
+  return mustRetrieve(obCrossing, retrieved) && distanceCm(player, disc) <= AT_DISC_CM;
+}
+
+/**
+ * A throw may start only when the player stands at the throw origin,
+ * and only after any OB disc has been retrieved.
+ */
+export function canThrowFrom(
+  player: Point,
+  disc: Point,
+  obCrossing: Point | null = null,
+  retrieved = true,
+): boolean {
+  if (mustRetrieve(obCrossing, retrieved)) return false;
+  return distanceCm(player, throwOrigin(disc, obCrossing)) <= AT_DISC_CM;
 }
 
 /**
