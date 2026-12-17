@@ -61,7 +61,19 @@ import {
 } from "@/game/sim/throwgate";
 import { ensureAudio, playBasket, playBirdie, playThrow } from "@/game/audio/sfx";
 import { paintText, textWidth } from "@/game/phaser/font";
-import { paintBasket, paintDisc, paintGrass, paintPlayer, paintShadow, paintTree, type Pose } from "@/game/phaser/sprites";
+import {
+  paintBasket,
+  paintDisc,
+  paintGrass,
+  paintPlayer,
+  paintShadow,
+  paintTree,
+  poseFromAim,
+  tickWalkClock,
+  walkFrameAt,
+  type PlayerFrame,
+  type Pose,
+} from "@/game/phaser/sprites";
 import { saveProfile, type Profile } from "@/profile/profile";
 
 const VIEW_W = 512;
@@ -100,6 +112,9 @@ export class PracticeScene extends Phaser.Scene {
   private flightStartedAt = 0;
   private pose: Pose = "front";
   private facingLeft = false;
+  private playerFrame: PlayerFrame = "idle";
+  private walkClock = 0;
+  private paintedKey = "";
   private playerX = 0;
   private playerY = 0;
   private discCm: Point = { x: 0, y: 0 };
@@ -255,6 +270,7 @@ export class PracticeScene extends Phaser.Scene {
       "V",
     ]);
     this.beginHole(0, true);
+    this.syncPlayerSprite();
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
   }
 
@@ -320,11 +336,19 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "walk") {
       this.walk(dt);
       this.autoPickUpIfAtLie();
+    } else {
+      this.walkClock = 0;
     }
     if (this.mode === "aim") this.steer(dt);
     if (this.mode === "power") this.sweepPower(time);
     if (this.mode === "fly") this.advanceFlight(time);
     if (this.mode === "clothes") this.recolor();
+    if (this.mode === "aim" || this.mode === "power" || this.mode === "fly") {
+      const facing = poseFromAim(this.aim);
+      this.pose = facing.pose;
+      this.facingLeft = facing.facingLeft;
+    }
+    this.syncPlayerSprite();
 
     this.placePlayer();
     this.placeHeldDisc();
@@ -401,16 +425,39 @@ export class PracticeScene extends Phaser.Scene {
     if (!ctx) return;
     const shirt = SHIRTS[mod(this.profile.shirt, SHIRTS.length)] ?? SHIRTS[0];
     const hat = HATS[mod(this.profile.hat, HATS.length)] ?? HATS[0];
-    paintPlayer(ctx, this.pose, shirt, hat);
+    paintPlayer(ctx, this.pose, shirt, hat, this.playerFrame);
     this.playerTexture.refresh();
   }
 
-  private setPose(pose: Pose, facingLeft: boolean) {
-    if (pose === this.pose && facingLeft === this.facingLeft) return;
-    this.pose = pose;
-    this.facingLeft = facingLeft;
+  private resolvePlayerFrame(): PlayerFrame {
+    switch (this.mode) {
+      case "aim":
+        return "hold";
+      case "power":
+        return this.pose === "side" ? "windup" : "hold";
+      case "fly":
+        return this.pose === "side" ? "release" : "idle";
+      case "walk":
+      case "clothes":
+      case "bag":
+        if (this.walkClock > 0) return walkFrameAt(this.walkClock);
+        return this.bag.holding ? "hold" : "idle";
+      default: {
+        const _exhaustive: never = this.mode;
+        throw new Error(`Okänt läge: ${_exhaustive}`);
+      }
+    }
+  }
+
+  private syncPlayerSprite() {
+    const frame = this.resolvePlayerFrame();
+    const flip = this.facingLeft && this.pose === "side";
+    const key = `${this.pose}:${flip ? "L" : "R"}:${frame}`;
+    if (key === this.paintedKey) return;
+    this.paintedKey = key;
+    this.playerFrame = frame;
     this.paintCurrentPlayer();
-    this.player.setFlipX(facingLeft && pose === "side");
+    this.player.setFlipX(flip);
   }
 
   private placePlayer() {
@@ -427,7 +474,9 @@ export class PracticeScene extends Phaser.Scene {
     if (this.keys.right.isDown) mx += 1;
     if (this.keys.up.isDown) my -= 1;
     if (this.keys.down.isDown) my += 1;
-    if (mx === 0 && my === 0) return;
+    const moving = mx !== 0 || my !== 0;
+    this.walkClock = tickWalkClock(this.walkClock, dt, moving);
+    if (!moving) return;
     if (mx !== 0 && my !== 0) {
       mx *= 0.7071;
       my *= 0.7071;
@@ -436,8 +485,13 @@ export class PracticeScene extends Phaser.Scene {
     const margin = this.pxToCm(8);
     this.playerX = Phaser.Math.Clamp(this.playerX + mx * step, margin, this.pxToCm(this.worldW) - margin);
     this.playerY = Phaser.Math.Clamp(this.playerY + my * step, margin, this.pxToCm(this.worldH) - margin);
-    if (Math.abs(mx) > Math.abs(my)) this.setPose("side", mx < 0);
-    else this.setPose(my < 0 ? "back" : "front", false);
+    if (Math.abs(mx) > Math.abs(my)) {
+      this.pose = "side";
+      this.facingLeft = mx < 0;
+    } else {
+      this.pose = my < 0 ? "back" : "front";
+      this.facingLeft = false;
+    }
   }
 
   private steer(dt: number) {
@@ -854,7 +908,15 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private placeHeldDisc() {
-    if (this.mode === "aim" || this.mode === "power" || this.mode === "fly" || !this.bag.holding) {
+    const bakedDisc =
+      this.playerFrame === "hold" || this.playerFrame === "windup" || this.playerFrame === "release";
+    if (
+      bakedDisc ||
+      this.mode === "aim" ||
+      this.mode === "power" ||
+      this.mode === "fly" ||
+      !this.bag.holding
+    ) {
       this.heldDisc.setVisible(false);
       this.heldShadow.setVisible(false);
       return;
