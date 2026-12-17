@@ -24,6 +24,7 @@ main {
 }
 
 .game-shell {
+  position: relative;
   display: grid;
   place-items: center;
   padding: 6px;
@@ -40,4 +41,74 @@ canvas {
   background: var(--grass);
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+.pixdisc-email {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(18 16 24 / 72%);
+  z-index: 4;
+}
+
+.pixdisc-email[hidden] {
+  display: none;
+}
+
+.pixdisc-email__card {
+  width: min(280px, 92%);
+  padding: 12px;
+  background: #fff8ec;
+  color: #1a1420;
+  border: 3px solid #1a1420;
+  box-shadow: 2px 2px 0 #100c14;
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 12px;
+}
+
+.pixdisc-email__title {
+  margin: 0 0 6px;
+  color: #c43028;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.pixdisc-email__hint,
+.pixdisc-email__label,
+.pixdisc-email__error {
+  margin: 0 0 8px;
+  display: grid;
+  gap: 4px;
+}
+
+.pixdisc-email__error {
+  color: #c43028;
+}
+
+.pixdisc-email__input {
+  border: 2px solid #1a1420;
+  background: #f7eed4;
+  color: #1a1420;
+  padding: 6px;
+  font: inherit;
+}
+
+.pixdisc-email__row {
+  display: flex;
+  gap: 8px;
+}
+
+.pixdisc-email__btn {
+  flex: 1;
+  border: 2px solid #1a1420;
+  background: #f7eed4;
+  color: #1a1420;
+  padding: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pixdisc-email__btn--ghost {
+  background: #fff8ec;
 }

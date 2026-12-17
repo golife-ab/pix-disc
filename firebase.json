@@ -10,7 +10,20 @@
   },
   "auth": {
     "providers": {
-      "anonymous": true
+      "anonymous": true,
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "PixDisc",
+        "supportEmail": "anton@golife.se",
+        "authorizedRedirectUris": [
+          "https://pixdisc-golife.firebaseapp.com/__/auth/handler",
+          "https://pix-disc.vercel.app",
+          "https://pix-disc-go-life-ab.vercel.app",
+          "https://pix-disc-git-main-go-life-ab.vercel.app",
+          "http://localhost",
+          "http://localhost:3000"
+        ]
+      }
     }
   }
 }

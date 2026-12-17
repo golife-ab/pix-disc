@@ -1,5 +1,11 @@
 import { expect, test } from "vitest";
-import { hydrateProfile, pushProfileRemote, type ProfileRemote } from "@/cloud/profile-remote";
+import {
+  hydrateProfile,
+  pushProfileRemote,
+  switchHydrateProfile,
+  type ProfileRemote,
+} from "@/cloud/profile-remote";
+import { BEST_PREFIX } from "@/game/sim/scorecard";
 import { PROFILE_KEY, type Profile, type ProfileStore } from "@/profile/profile";
 
 function memoryStore(): ProfileStore & { raw: Map<string, string> } {
@@ -164,4 +170,69 @@ test("trasig remote lämnar cache orörd", async () => {
     createId: () => "nope",
   });
   expect(profile.shirt).toBe(3);
+});
+
+test("personbästa i localStorage följer med upp till Firestore", async () => {
+  const store = memoryStore();
+  store.setItem(
+    `${BEST_PREFIX}practice`,
+    JSON.stringify({
+      courseId: "practice",
+      total: 17,
+      toPar: -4,
+      finishedAt: "2026-12-17T09:00:00.000Z",
+    }),
+  );
+  const remote = memoryRemote();
+  const profile = await hydrateProfile({
+    store,
+    remote,
+    uid: "uid-9",
+    now,
+    createId: () => "id-1",
+  });
+  expect(profile.bests?.practice?.total).toBe(17);
+  expect(remote.docs.get("uid-9")?.bests?.practice?.total).toBe(17);
+});
+
+test("byte av uid slår ihop kläder och personbästa utan att nolla dest", async () => {
+  const store = memoryStore();
+  const remote = memoryRemote();
+  remote.docs.set("google", {
+    profileId: "google",
+    name: "Kim",
+    hat: 8,
+    hair: 1,
+    shirt: 2,
+    pants: 3,
+    shoes: 4,
+    discSlot: 1,
+    updatedAt: "2026-12-16T00:00:00.000Z",
+    bests: { "jarva-front9": { total: 32, toPar: 5, finishedAt: "2026-12-16T00:00:00.000Z" } },
+  });
+  const source: Profile = {
+    profileId: "anon",
+    name: "Anton",
+    hat: 6,
+    hair: 2,
+    shirt: 7,
+    pants: 0,
+    shoes: 1,
+    discSlot: 0,
+    updatedAt: "2026-12-17T12:00:00.000Z",
+    bests: { practice: { total: 18, toPar: -3, finishedAt: "2026-12-17T11:00:00.000Z" } },
+  };
+  const profile = await switchHydrateProfile({
+    store,
+    remote,
+    toUid: "google",
+    source,
+    now,
+  });
+  expect(profile.profileId).toBe("google");
+  expect(profile.shirt).toBe(7);
+  expect(profile.name).toBe("Kim");
+  expect(profile.bests?.practice?.total).toBe(18);
+  expect(profile.bests?.["jarva-front9"]?.total).toBe(32);
+  expect(remote.docs.get("google")?.shirt).toBe(7);
 });
