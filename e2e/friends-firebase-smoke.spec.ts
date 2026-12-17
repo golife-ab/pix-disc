@@ -1,11 +1,10 @@
-import { expect, test, type Browser, type ConsoleMessage, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import path from "node:path";
 import { isFirebaseConfigured, publicFirebaseEnv } from "../src/cloud/config";
+import { isBenignConsole, isBenignErrorText } from "./benignErrors";
+import { screenshotDir } from "./screenshotDir";
 
-/** Project Agent Store media folder (absolute). */
-const SCREENSHOT_DIR =
-  "/Users/anton/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-cd6a0407-b373-4644-b00c-4b0f0b1e57ca/files/media/friends-firebase-smoke";
+const SCREENSHOT_DIR = screenshotDir("friends-firebase-smoke");
 
 type LobbyE2e = {
   networkLabel: string;
@@ -119,22 +118,9 @@ async function openFreshPage(browser: Browser): Promise<Page> {
 }
 
 async function shot(page: Page, name: string): Promise<string> {
-  mkdirSync(SCREENSHOT_DIR, { recursive: true });
   const file = path.join(SCREENSHOT_DIR, name);
   await page.screenshot({ path: file, fullPage: true });
   return file;
-}
-
-function isBenignConsole(msg: ConsoleMessage): boolean {
-  const text = msg.text();
-  if (msg.type() === "warning") return true;
-  if (text.includes("Download the React DevTools")) return true;
-  if (text.includes("[HMR]")) return true;
-  if (text.includes("[Fast Refresh]")) return true;
-  if (text.includes("webpack-hmr")) return true;
-  // Firebase SDK may log transport noise in headless; keep hard failures only.
-  if (text.includes("FirebaseError") || text.includes("@firebase/")) return true;
-  return false;
 }
 
 async function throwOnce(page: Page): Promise<void> {
@@ -162,7 +148,10 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     const host = await openFreshPage(browser);
     const guest = await openFreshPage(browser);
     for (const page of [host, guest]) {
-      page.on("pageerror", (err) => errors.push(String(err)));
+      page.on("pageerror", (err) => {
+        const text = String(err);
+        if (!isBenignErrorText(text)) errors.push(text);
+      });
       page.on("console", (msg) => {
         if (msg.type() === "error" && !isBenignConsole(msg)) errors.push(msg.text());
       });

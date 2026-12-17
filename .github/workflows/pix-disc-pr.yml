@@ -1,0 +1,112 @@
+# pix-disc-pr — sole pull_request merge gate (typecheck + unit + e2e + CI passed).
+# Vercel builds only main (see root vercel.json git.deploymentEnabled); PRs rely on this workflow.
+
+name: pix-disc-pr
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pix-disc-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+  e2e:
+    name: E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Env for Next build
+        run: cp .env.example .env.local
+
+      - name: E2E
+        run: npm run test:e2e
+        env:
+          CI: true
+
+  # Single merge gate: every job above must be success or skipped.
+  ci-passed:
+    name: CI passed
+    runs-on: ubuntu-latest
+    needs:
+      - typecheck
+      - unit
+      - e2e
+    if: always()
+    steps:
+      - name: Require every job to succeed (skipped is OK)
+        env:
+          TYPECHECK: ${{ needs.typecheck.result }}
+          UNIT: ${{ needs.unit.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          set -euo pipefail
+          fail_if_bad() {
+            case "$1" in
+              failure|cancelled)
+                echo "Disallowed job result: $1"
+                exit 1
+                ;;
+              success|skipped) ;;
+              *)
+                echo "Unexpected job result: $1"
+                exit 1
+                ;;
+            esac
+          }
+          fail_if_bad "$TYPECHECK"
+          fail_if_bad "$UNIT"
+          fail_if_bad "$E2E"

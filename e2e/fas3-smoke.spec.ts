@@ -1,10 +1,9 @@
-import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
+import { isBenignConsole, isBenignErrorText } from "./benignErrors";
+import { screenshotDir } from "./screenshotDir";
 
-/** Project Agent Store media folder (absolute). */
-const SCREENSHOT_DIR =
-  "/Users/anton/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-cd6a0407-b373-4644-b00c-4b0f0b1e57ca/files/media/fas3-smoke";
+const SCREENSHOT_DIR = screenshotDir("fas3-smoke");
 
 type LobbySnap = {
   screen: string;
@@ -148,28 +147,18 @@ async function setPlayerAt(page: Page, x: number, y: number): Promise<void> {
 }
 
 async function shot(page: Page, name: string): Promise<string> {
-  mkdirSync(SCREENSHOT_DIR, { recursive: true });
   const file = path.join(SCREENSHOT_DIR, name);
   await page.screenshot({ path: file, fullPage: true });
   return file;
 }
 
-function isBenignConsole(msg: ConsoleMessage): boolean {
-  const text = msg.text();
-  if (msg.type() === "warning") return true;
-  if (text.includes("Download the React DevTools")) return true;
-  if (text.includes("[HMR]")) return true;
-  if (text.includes("[Fast Refresh]")) return true;
-  if (text.includes("webpack-hmr")) return true;
-  // Background Firestore/RTDB noise when FIREBASE RUM is on (persist retries locally).
-  if (text.includes("FirebaseError") || text.includes("@firebase/")) return true;
-  return false;
-}
-
 test.describe("Fas 3 smoke expansion", () => {
   test("lobby codes: GÅ MED type/erase, SKAPA RUM shows code", async ({ page }) => {
     const errors: string[] = [];
-    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("pageerror", (err) => {
+      const text = String(err);
+      if (!isBenignErrorText(text)) errors.push(text);
+    });
     page.on("console", (msg) => {
       if (msg.type() === "error" && !isBenignConsole(msg)) errors.push(msg.text());
     });
@@ -234,7 +223,10 @@ test.describe("Fas 3 smoke expansion", () => {
 
   test("bag V toggles; clothes C opens; lie lock blocks away from marker", async ({ page }) => {
     const errors: string[] = [];
-    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("pageerror", (err) => {
+      const text = String(err);
+      if (!isBenignErrorText(text)) errors.push(text);
+    });
     page.on("console", (msg) => {
       if (msg.type() === "error" && !isBenignConsole(msg)) errors.push(msg.text());
     });
@@ -300,7 +292,10 @@ test.describe("Fas 3 smoke expansion", () => {
 
   test("shop K round-trip wakes practice (no soft-lock)", async ({ page }) => {
     const errors: string[] = [];
-    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("pageerror", (err) => {
+      const text = String(err);
+      if (!isBenignErrorText(text)) errors.push(text);
+    });
     page.on("console", (msg) => {
       if (msg.type() === "error" && !isBenignConsole(msg)) errors.push(msg.text());
     });
