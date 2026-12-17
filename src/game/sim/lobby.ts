@@ -1,0 +1,365 @@
+export const ROOM_CODE_LEN = 4;
+/** No I/O — they look like 1/0 on a pixel font. */
+export const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+export type CourseChoice = "practice" | "jarva-front9";
+
+export type LobbyScreen = "home" | "join" | "room";
+
+export type HomeItem = "practice" | "jarva" | "create" | "join";
+
+export type LobbyNetwork = "local" | "rtdb";
+
+/** Code-gated private rooms. No public matchmaking. */
+export type RoomVisibility = "friends";
+
+export const HOME_ITEMS: readonly HomeItem[] = ["practice", "jarva", "create", "join"];
+
+export const HOME_LABELS: Record<HomeItem, string> = {
+  practice: "SPELA ÖVNING",
+  jarva: "SPELA JÄRVA",
+  create: "SKAPA RUM",
+  join: "GÅ MED",
+};
+
+export const COURSE_LABELS: Record<CourseChoice, string> = {
+  practice: "ÖVNING",
+  "jarva-front9": "JÄRVA",
+};
+
+export type RoomSeat = {
+  uid: string | null;
+  name: string;
+  ready: boolean;
+  you: boolean;
+  empty: boolean;
+};
+
+export type LobbyRoom = {
+  code: string;
+  host: boolean;
+  hostUid: string;
+  courseId: CourseChoice;
+  guest: boolean;
+  visibility: RoomVisibility;
+  seats: RoomSeat[];
+  network: LobbyNetwork;
+};
+
+export type LobbyState = {
+  screen: LobbyScreen;
+  cursor: number;
+  playerName: string;
+  playerUid: string;
+  joinCode: string;
+  joinError: string | null;
+  room: LobbyRoom | null;
+};
+
+export type LaunchConfig = {
+  courseId: CourseChoice;
+  guest: boolean;
+  roomCode: string | null;
+  online: boolean;
+};
+
+export type LobbyConfirm =
+  | { type: "stay"; state: LobbyState }
+  | { type: "launch"; state: LobbyState; launch: LaunchConfig };
+
+export const ROOM_ITEMS = ["start", "course", "guest", "back"] as const;
+export type RoomItem = (typeof ROOM_ITEMS)[number];
+
+export type LobbyBackend = {
+  kind: LobbyNetwork;
+  create(input: {
+    hostUid: string;
+    hostName: string;
+    courseId: CourseChoice;
+    code: string;
+  }): Promise<LobbyRoom>;
+  join(input: { code: string; uid: string; playerName: string }): Promise<{ room: LobbyRoom } | { error: string }>;
+  patch(room: LobbyRoom): Promise<LobbyRoom>;
+};
+
+export function createLobbyState(playerName: string, playerUid: string): LobbyState {
+  return {
+    screen: "home",
+    cursor: 0,
+    playerName: playerName.trim() || "Spelare",
+    playerUid,
+    joinCode: "",
+    joinError: null,
+    room: null,
+  };
+}
+
+export function homeItemAt(cursor: number): HomeItem {
+  return HOME_ITEMS[wrapIndex(cursor, HOME_ITEMS.length)]!;
+}
+
+export function roomItemAt(cursor: number): RoomItem {
+  return ROOM_ITEMS[wrapIndex(cursor, ROOM_ITEMS.length)]!;
+}
+
+export function generateRoomCode(random: () => number): string {
+  let code = "";
+  for (let i = 0; i < ROOM_CODE_LEN; i += 1) {
+    const index = Math.floor(random() * ROOM_ALPHABET.length) % ROOM_ALPHABET.length;
+    code += ROOM_ALPHABET[index]!;
+  }
+  return code;
+}
+
+export function normalizeRoomCode(raw: string): string {
+  return raw
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "")
+    .replace(/[IO]/g, "")
+    .slice(0, ROOM_CODE_LEN);
+}
+
+export function isRoomCode(raw: string): boolean {
+  const code = normalizeRoomCode(raw);
+  return code.length === ROOM_CODE_LEN && [...code].every((ch) => ROOM_ALPHABET.includes(ch));
+}
+
+export function moveLobbyCursor(state: LobbyState, delta: number): LobbyState {
+  if (state.screen === "join") return state;
+  const span = state.screen === "home" ? HOME_ITEMS.length : ROOM_ITEMS.length;
+  return { ...state, cursor: wrapIndex(state.cursor + delta, span) };
+}
+
+export function typeJoinCode(state: LobbyState, ch: string): LobbyState {
+  if (state.screen !== "join") return state;
+  const letter = normalizeRoomCode(ch);
+  if (!letter) return state;
+  return {
+    ...state,
+    joinCode: normalizeRoomCode(state.joinCode + letter),
+    joinError: null,
+  };
+}
+
+export function backspaceJoinCode(state: LobbyState): LobbyState {
+  if (state.screen !== "join") return state;
+  return { ...state, joinCode: state.joinCode.slice(0, -1), joinError: null };
+}
+
+/** Click a code slot to cycle letters when you are not typing. */
+export function cycleJoinSlot(state: LobbyState, slot: number, delta: number): LobbyState {
+  if (state.screen !== "join") return state;
+  const index = wrapIndex(slot, ROOM_CODE_LEN);
+  const chars = [...state.joinCode];
+  const padded = chars.length <= index;
+  while (chars.length <= index) chars.push(ROOM_ALPHABET[0]!);
+  if (!padded) {
+    const current = chars[index]!;
+    const alpha = Math.max(0, ROOM_ALPHABET.indexOf(current));
+    chars[index] = ROOM_ALPHABET[wrapIndex(alpha + delta, ROOM_ALPHABET.length)]!;
+  }
+  return { ...state, joinCode: chars.join(""), joinError: null };
+}
+
+export function joinCodeSlots(joinCode: string): string[] {
+  const chars = [...joinCode];
+  while (chars.length < ROOM_CODE_LEN) chars.push("-");
+  return chars.slice(0, ROOM_CODE_LEN);
+}
+
+export function setLobbyCursor(state: LobbyState, cursor: number): LobbyState {
+  if (state.screen === "join") return state;
+  const span = state.screen === "home" ? HOME_ITEMS.length : ROOM_ITEMS.length;
+  return { ...state, cursor: wrapIndex(cursor, span) };
+}
+
+export function openJoin(state: LobbyState): LobbyState {
+  return { ...state, screen: "join", cursor: 0, joinCode: "", joinError: null, room: null };
+}
+
+export function leaveToHome(state: LobbyState): LobbyState {
+  return { ...state, screen: "home", cursor: 0, joinError: null, room: null };
+}
+
+export function enterRoom(state: LobbyState, room: LobbyRoom): LobbyState {
+  return { ...state, screen: "room", cursor: 0, joinError: null, room };
+}
+
+export function emptySeat(): RoomSeat {
+  return { uid: null, name: "LEDIG", ready: false, you: false, empty: true };
+}
+
+export function createHostRoom(
+  playerName: string,
+  playerUid: string,
+  courseId: CourseChoice,
+  code: string,
+  network: LobbyNetwork = "local",
+): LobbyRoom {
+  return {
+    code,
+    host: true,
+    hostUid: playerUid,
+    courseId,
+    guest: false,
+    visibility: "friends",
+    network,
+    seats: [
+      { uid: playerUid, name: playerName, ready: true, you: true, empty: false },
+      emptySeat(),
+    ],
+  };
+}
+
+export function stubGuestRoom(playerName: string, playerUid: string, code: string): LobbyRoom {
+  return {
+    code,
+    host: false,
+    hostUid: "host",
+    courseId: "practice",
+    guest: false,
+    visibility: "friends",
+    network: "local",
+    seats: [
+      { uid: "host", name: "VÄRD", ready: true, you: false, empty: false },
+      { uid: playerUid, name: playerName, ready: true, you: true, empty: false },
+    ],
+  };
+}
+
+export function sitInHostRoom(room: LobbyRoom, playerName: string, playerUid: string): LobbyRoom {
+  const open = room.seats.findIndex((seat) => seat.empty);
+  if (open < 0) return room;
+  const seats = room.seats.map((seat, index) => {
+    if (index !== open) return { ...seat, you: false };
+    return { uid: playerUid, name: playerName, ready: true, you: true, empty: false };
+  });
+  return { ...room, host: playerUid === room.hostUid, seats };
+}
+
+export function cycleRoomCourse(state: LobbyState): LobbyState {
+  if (!state.room || !state.room.host) return state;
+  const courseId: CourseChoice = state.room.courseId === "practice" ? "jarva-front9" : "practice";
+  return { ...state, room: { ...state.room, courseId } };
+}
+
+export function cycleRoomGuest(state: LobbyState): LobbyState {
+  if (!state.room || !state.room.host) return state;
+  const other = state.room.seats[1];
+  if (other && !other.empty && other.name !== "GÄST") return state;
+  const guest = !state.room.guest;
+  const seats = [...state.room.seats];
+  seats[1] = guest
+    ? { uid: "hotseat-guest", name: "GÄST", ready: true, you: false, empty: false }
+    : emptySeat();
+  return { ...state, room: { ...state.room, guest, seats } };
+}
+
+export function launchFromRoom(room: LobbyRoom): LaunchConfig {
+  const filled = room.seats.filter((seat) => !seat.empty).length;
+  return {
+    courseId: room.courseId,
+    guest: room.guest || filled > 1,
+    roomCode: room.code,
+    online: room.network === "rtdb",
+  };
+}
+
+export function launchSolo(courseId: CourseChoice): LaunchConfig {
+  return { courseId, guest: false, roomCode: null, online: false };
+}
+
+export async function confirmLobby(
+  state: LobbyState,
+  random: () => number,
+  backend: LobbyBackend,
+): Promise<LobbyConfirm> {
+  switch (state.screen) {
+    case "home":
+      return confirmHome(state, random, backend);
+    case "join":
+      return confirmJoin(state, backend);
+    case "room":
+      return confirmRoom(state, backend);
+    default: {
+      const _exhaustive: never = state.screen;
+      throw new Error(`Okänd lobby: ${_exhaustive}`);
+    }
+  }
+}
+
+async function confirmHome(
+  state: LobbyState,
+  random: () => number,
+  backend: LobbyBackend,
+): Promise<LobbyConfirm> {
+  const item = homeItemAt(state.cursor);
+  switch (item) {
+    case "practice":
+      return { type: "launch", state, launch: launchSolo("practice") };
+    case "jarva":
+      return { type: "launch", state, launch: launchSolo("jarva-front9") };
+    case "create": {
+      const code = generateRoomCode(random);
+      const room = await backend.create({
+        hostUid: state.playerUid,
+        hostName: state.playerName,
+        courseId: "practice",
+        code,
+      });
+      return { type: "stay", state: enterRoom(state, room) };
+    }
+    case "join":
+      return { type: "stay", state: openJoin(state) };
+    default: {
+      const _exhaustive: never = item;
+      throw new Error(`Okänd meny: ${_exhaustive}`);
+    }
+  }
+}
+
+async function confirmJoin(state: LobbyState, backend: LobbyBackend): Promise<LobbyConfirm> {
+  if (!isRoomCode(state.joinCode)) {
+    return { type: "stay", state: { ...state, joinError: "FYRA BOKSTÄVER" } };
+  }
+  const result = await backend.join({
+    code: normalizeRoomCode(state.joinCode),
+    uid: state.playerUid,
+    playerName: state.playerName,
+  });
+  if ("error" in result) {
+    return { type: "stay", state: { ...state, joinError: result.error } };
+  }
+  return { type: "stay", state: enterRoom(state, result.room) };
+}
+
+async function confirmRoom(state: LobbyState, backend: LobbyBackend): Promise<LobbyConfirm> {
+  const item = roomItemAt(state.cursor);
+  switch (item) {
+    case "start": {
+      if (!state.room) return { type: "stay", state };
+      return { type: "launch", state, launch: launchFromRoom(state.room) };
+    }
+    case "course": {
+      const next = cycleRoomCourse(state);
+      if (next.room) await backend.patch(next.room);
+      return { type: "stay", state: next };
+    }
+    case "guest": {
+      const next = cycleRoomGuest(state);
+      if (next.room) await backend.patch(next.room);
+      return { type: "stay", state: next };
+    }
+    case "back":
+      return { type: "stay", state: leaveToHome(state) };
+    default: {
+      const _exhaustive: never = item;
+      throw new Error(`Okänt rumval: ${_exhaustive}`);
+    }
+  }
+}
+
+function wrapIndex(value: number, span: number): number {
+  const remainder = value % span;
+  return remainder < 0 ? remainder + span : remainder;
+}

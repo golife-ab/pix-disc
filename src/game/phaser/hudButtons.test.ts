@@ -1,0 +1,82 @@
+import { describe, expect, test } from "vitest";
+import {
+  hitHudButton,
+  lobbyHomeButtons,
+  lobbyJoinButtons,
+  lobbyJoinSlots,
+  lobbyRoomButtons,
+  playActionButtons,
+} from "@/game/phaser/hudButtons";
+import { dpadHit, hitBagSlot } from "@/game/phaser/pixelUi";
+import { hitThrowHud, throwHudRows } from "@/game/phaser/throwHud";
+import { createHostRoom, createLobbyState, enterRoom } from "@/game/sim/lobby";
+
+describe("klickbara knappar", () => {
+  test("hemmenyträffar startar rätt rad", () => {
+    const state = createLobbyState("Anton", "u1");
+    const buttons = lobbyHomeButtons(state);
+    expect(buttons).toHaveLength(4);
+    const hit = hitHudButton(buttons, buttons[2]!.x + 4, buttons[2]!.y + 4);
+    expect(hit).toBe("home:create");
+  });
+
+  test("gå med har kodrutor plus GÅ MED, RADERA och TILLBAKA", () => {
+    const state = { ...createLobbyState("Anton", "u1"), screen: "join" as const };
+    const slots = lobbyJoinSlots(state);
+    const buttons = [...slots, ...lobbyJoinButtons()];
+    expect(slots.map((btn) => btn.shortcut)).toEqual(["1", "2", "3", "4"]);
+    expect(hitHudButton(buttons, 150, 112)).toBe("join:slot:0");
+    expect(hitHudButton(lobbyJoinButtons(), 132, 152)).toBe("join:go");
+    expect(hitHudButton(lobbyJoinButtons(), 220, 152)).toBe("join:erase");
+    expect(hitHudButton(lobbyJoinButtons(), 300, 152)).toBe("join:back");
+  });
+
+  test("rum STARTA är klickbar", () => {
+    const room = createHostRoom("Anton", "u1", "practice", "K7PM");
+    const state = enterRoom(createLobbyState("Anton", "u1"), room);
+    const buttons = lobbyRoomButtons(state);
+    expect(hitHudButton(buttons, 120, 112)).toBe("room:start");
+  });
+
+  test("spelrad har både väska och kast", () => {
+    const buttons = playActionButtons({ mode: "walk", twoPlayers: false, bagOpen: false });
+    expect(buttons.map((btn) => btn.id)).toEqual(["space", "bag", "clothes", "guest", "turn", "lobby"]);
+    expect(hitHudButton(buttons, 100, 276)).toBe("bag");
+    expect(hitHudButton(buttons, 10, 276)).toBe("space");
+  });
+
+  test("väskpanel träffar slot 0", () => {
+    expect(hitBagSlot(400, 30)).toBe(0);
+    expect(hitBagSlot(10, 10)).toBeNull();
+  });
+
+  test("sikte har hårdhet, avbryt och lobby", () => {
+    const buttons = playActionButtons({ mode: "aim", twoPlayers: false, bagOpen: false });
+    expect(buttons.map((btn) => btn.id)).toEqual(["space", "esc", "lobby"]);
+    expect(buttons.every((btn) => btn.enabled)).toBe(true);
+    expect(hitHudButton(buttons, 10, 276)).toBe("space");
+    expect(hitHudButton(buttons, 180, 276)).toBe("esc");
+    expect(hitHudButton(buttons, 320, 276)).toBe("lobby");
+  });
+
+  test("d-pad träffar upp och vänster", () => {
+    expect(dpadHit(40, 190)).toBe("up");
+    expect(dpadHit(12, 212)).toBe("left");
+    expect(dpadHit(200, 200)).toBeNull();
+  });
+
+  test("kast-HUD klickar samma som pilar och W/S", () => {
+    const rows = throwHudRows({
+      mode: "aim",
+      aimDegrees: 0,
+      hyzer: 0,
+      nose: 0,
+      power: 0,
+    });
+    expect(hitThrowHud(150, 14, rows)).toBe("aimLeft");
+    expect(hitThrowHud(400, 14, rows)).toBe("aimRight");
+    expect(hitThrowHud(150, 28, rows)).toBe("hyzerDown");
+    expect(hitThrowHud(400, 42, rows)).toBe("noseUp");
+    expect(hitThrowHud(250, 56, rows)).toBe("space");
+  });
+});

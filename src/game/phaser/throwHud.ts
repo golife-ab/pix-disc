@@ -1,3 +1,21 @@
+export const THROW_HUD_PANEL = {
+  x: 140,
+  y: 4,
+  w: 368,
+  rowH: 14,
+  padY: 8,
+  rowHitH: 12,
+} as const;
+
+export type ThrowHudAction =
+  | "aimLeft"
+  | "aimRight"
+  | "hyzerUp"
+  | "hyzerDown"
+  | "noseUp"
+  | "noseDown"
+  | "space";
+
 export type ThrowHudMode = "aim" | "power";
 
 export type ThrowHudKind = "aim" | "hyzer" | "nose" | "power";
@@ -89,4 +107,30 @@ export function throwHudRows(input: {
       active: !aiming,
     },
   ];
+}
+
+export function hitThrowHud(px: number, py: number, rows: readonly ThrowHudRow[]): ThrowHudAction | null {
+  const panel = THROW_HUD_PANEL;
+  if (px < panel.x || px >= panel.x + panel.w) return null;
+  for (let i = 0; i < rows.length; i += 1) {
+    const y = panel.y + panel.padY + i * panel.rowH;
+    if (py < y || py >= y + panel.rowHitH) continue;
+    const row = rows[i]!;
+    const left = px < panel.x + panel.w / 2;
+    switch (row.kind) {
+      case "aim":
+        return left ? "aimLeft" : "aimRight";
+      case "hyzer":
+        return left ? "hyzerDown" : "hyzerUp";
+      case "nose":
+        return left ? "noseDown" : "noseUp";
+      case "power":
+        return "space";
+      default: {
+        const _exhaustive: never = row.kind;
+        throw new Error(`Okänd rad: ${_exhaustive}`);
+      }
+    }
+  }
+  return null;
 }

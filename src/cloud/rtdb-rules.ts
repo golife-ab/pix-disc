@@ -1,7 +1,7 @@
 /**
  * Friends-only Spark rules. Deployed to pixdisc-golife-default-rtdb.
  * Rooms are not listable; you need the four-letter code.
- * Auth is anonymous. Presence uses onDisconnect on `/presence`.
+ * Clothes/profile live in Firestore `profiles/{uid}`, not here.
  */
 export const PIXDISC_RTDB_RULES = {
   rules: {
@@ -9,15 +9,12 @@ export const PIXDISC_RTDB_RULES = {
       rooms: {
         $code: {
           ".read":
-            "auth != null && (data.child('seats').hasChild(auth.uid) || data.child('meta').child('visibility').val() === 'friends')",
-          ".write": false,
-          meta: {
-            ".write": "auth != null && data.parent().child('meta').child('hostUid').val() === auth.uid",
-          },
+            "auth != null && (!data.exists() || data.child('seats').hasChild(auth.uid) || data.child('meta').child('visibility').val() === 'friends')",
+          ".write":
+            "auth != null && ((!data.exists() && newData.child('meta').child('hostUid').val() === auth.uid && newData.child('meta').child('visibility').val() === 'friends') || data.child('meta').child('hostUid').val() === auth.uid)",
           seats: {
             $uid: {
-              ".write":
-                "auth != null && auth.uid === $uid && data.parent().parent().child('meta').exists()",
+              ".write": "auth != null && auth.uid === $uid",
             },
           },
           presence: {
@@ -26,7 +23,7 @@ export const PIXDISC_RTDB_RULES = {
             },
           },
           throws: {
-            "$id": {
+            $id: {
               ".write":
                 "auth != null && data.parent().parent().child('seats').hasChild(auth.uid) && !data.exists() && newData.child('uid').val() === auth.uid",
             },

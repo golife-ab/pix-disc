@@ -32,15 +32,18 @@ En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: sikt
 
 Gång, när kastläget är av:
 
-- Pilar: gå upp, ner, vänster, höger. Åtta riktningar om två pilar hålls inne.
-- `C` eller knappen **C KLÄDER**: öppnar kläder. Upp och ner (eller klick på rad) väljer mössa, hår, tröja, byxor eller skor. Vänster och höger, knapparna `<` `>` eller färg­rutorna byter färg. Mössa har också **INGEN**. Enter eller **ENTER SPARA** sparar. Esc, `C` igen eller **ESC STÄNG** stänger och sparar. Bindningarna står i panelen och i HUD-listen.
-- `V`: väska. Öppnar en meny över discarna. Upp och ner bläddrar. Enter eller Space byter till den markerade discen, även om man redan håller en. Esc eller `V` igen stänger utan byte. `1`–`3` byter direkt under gång.
-- `Esc`: stäng meny, eller avbryt kast.
+- Pilar: gå upp, ner, vänster, höger. Åtta riktningar om två pilar hålls inne. D-pad till vänster på skärmen gör samma sak (håll inne).
+- `C` eller knappen KLÄDER: kläder. Upp och ner (eller klick på rad) väljer mössa, hår, tröja, byxor eller skor. Vänster och höger, knapparna `<` `>` eller färgrutorna byter färg. Mössa har också **INGEN**. Enter eller SPARA sparar. Esc, `C` eller STÄNG stänger och sparar.
+- `V` eller knappen VÄSKA: öppnar markören i väskpanelen till höger. Klick på en disc eller `1`–`3` byter direkt, även under siktet, men inte medan discen är i luften. Enter byter den markerade. Esc eller `V` stänger markören.
+- `L` eller knappen LOBBY: tillbaka till lobbyn.
+- `H` eller GÄST, `T` eller TUR, `B`/`O` eller JÄRVA/ÖVNING: samma som knapparna.
+- `Esc`: stäng meny, eller avbryt kast. Knappen AVBRYT gör samma sak.
+- Space eller knappen KAST / HÅRDHET / LÅS: kastloopen.
 
 Kast, tre steg. Spelaren står still under kastet.
 
-1. **Space** öppnar siktet. En pil visar riktning. HUD visar fyra rader: sikte, hyzer, näsa, hårdhet, med genvägar.
-2. **Vänster och höger** vrider vinkeln. **Upp** ökar hyzer. **Ner** ökar anhyzer. **W** höjer näsan. **S** sänker näsan. Discen på skärmen lutar och lyfts med vinklarna. Mittläget är platt.
+1. **Space** eller knappen HÅRDHET öppnar siktet. HUD visar fyra rader: sikte, hyzer, näsa, hårdhet. Klick på en rad (vänster/höger halva) justerar den, samma som tangenterna.
+2. **Vänster och höger** vrider vinkeln. **Upp** ökar hyzer. **Ner** ökar anhyzer. **W** höjer näsan. **S** sänker näsan. D-pad och klick på mätaren gör samma sak. Discen på skärmen lutar och lyfts med vinklarna. Mittläget är platt.
 3. **Space** startar hårdhetsmätaren. Den åker mellan 0 och 100. **Space** igen låser värdet och kastar. **Esc** före låsning avbryter och återgår till gång.
 
 Mätaren loopar. Den stannar inte själv. För tidigt eller för sent på toppen är en del av kastet.
@@ -179,6 +182,8 @@ Köp sker i en transaktion: autentiserad användare, pris från katalogen, lager
 - Annars snittet av de senaste 8 rundratingarna, avrundat.
 
 ## Lobby och andra spelare (fas 6–7)
+
+Första skärmen är en **lobby**. Skapa rum och gå med är vänner-bara (fyrbokstavskod, ingen öppen matchning). Varje val är både knapp och tangent (`1`–`4`, Enter, Esc, B, G). Rumskod klickas eller skrivs; RADERA / Backspace tar bort. Nätet är Firebase Auth (anonym) + Realtime Database på Spark i **pixdisc-golife** (`anton@golife.se`). Utan `NEXT_PUBLIC_FIREBASE_*` körs rummen lokalt i fliken. Kläder ligger i Firestore `profiles/{uid}`; rum i RTDB `pixdisc/rooms/{kod}`. Samma Auth-uid.
 
 Klubbhuset är ett golv att gå på.
 
