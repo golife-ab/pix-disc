@@ -19,6 +19,7 @@ import {
   paintDirtPath,
   paintGrass,
   paintHedge,
+  paintLobbyTown,
   paintObStakes,
   paintRailFence,
   paintShadow,
@@ -26,6 +27,7 @@ import {
   paintTree,
   paintWaterPond,
   treeRows,
+  LOBBY_TOWN_SCENERY,
 } from "@/game/phaser/worldArt";
 
 const MUDDY = new Set(["#2f8a3c", "#27783a", "#2c6b33", "#3c9a48", "#2a6f9a", "#8a6b3a"]);
@@ -249,6 +251,24 @@ describe("fält-tiles", () => {
     const colors = colorsOf(pixels);
     expect(colors.has(WORLD.path)).toBe(true);
     expect(colors.has(WORLD.grassA)).toBe(true);
+  });
+
+  test("lobbytorg använder samma FireRed-path/hus som banan", () => {
+    expect(LOBBY_TOWN_SCENERY.buildings?.length).toBeGreaterThanOrEqual(3);
+    expect(LOBBY_TOWN_SCENERY.fences?.length).toBeGreaterThan(0);
+    expect(LOBBY_TOWN_SCENERY.paths?.length).toBeGreaterThan(0);
+    const pixels = capture(512, 288, (ctx) => paintLobbyTown(ctx, 512, 288));
+    const colors = colorsOf(pixels);
+    expect(colors.has(WORLD.grassA)).toBe(true);
+    expect(colors.has(WORLD.path)).toBe(true);
+    expect(colors.has(WORLD.pathEdge)).toBe(true);
+    expect(colors.has(WORLD.roof) || colors.has(WORLD.wall)).toBe(true);
+    expect(colors.has(WORLD.door)).toBe(true);
+    expect(colors.has(WORLD.fence) || colors.has(WORLD.hedgeMid)).toBe(true);
+    expect(colors.has("#6b4428")).toBe(false);
+    expect(countColor(pixels, WORLD.grassTuft) + countColor(pixels, WORLD.grassTuftMid)).toBeGreaterThan(
+      20,
+    );
   });
 
   test("dogleg-fairway ritar gräs längs böjen, inte bara tee→korg", () => {
