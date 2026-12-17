@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   AT_DISC_CM,
+  beginThrowFromOb,
   canRetrieve,
   canThrowFrom,
   mustRetrieve,
@@ -45,5 +46,15 @@ describe("kastgrind", () => {
     expect(canThrowFrom(marker, disc, marker, true)).toBe(true);
     expect(canThrowFrom({ x: 0, y: 0 }, disc, marker, true)).toBe(false);
     expect(canRetrieve(disc, disc, marker, true)).toBe(false);
+  });
+
+  test("när kastet från OB-markeringen startar rensas OB-läget genast", () => {
+    const marker = { x: 5000, y: 118 };
+    const disc = { x: 9000, y: 120 };
+    const started = beginThrowFromOb(disc, marker);
+    expect(started.origin).toBe(marker);
+    expect(started.obCrossing).toBeNull();
+    expect(started.retrieved).toBe(true);
+    expect(mustRetrieve(started.obCrossing, started.retrieved)).toBe(false);
   });
 });

@@ -34,7 +34,7 @@ export type Flight = {
   samples: FlightSample[];
   landing: { x: number; y: number };
   outcome: FlightOutcome;
-  /** Första punkten efter OB-linjen. Satt även när outcome är "ground". */
+  /** Första punkten efter OB-linjen vid in→ut-passage (eller start om kastet aldrig var inne). */
   obCrossing?: { x: number; y: number };
 };
 
@@ -119,12 +119,7 @@ export function simulateThrow(input: ThrowInput): Flight {
 function resolveField(field: ThrowField | undefined, samples: FlightSample[]): Flight {
   let obCrossing: { x: number; y: number } | undefined;
   if (field?.obLineX !== undefined) {
-    for (const sample of samples) {
-      if (sample.x > field.obLineX) {
-        obCrossing = { x: sample.x, y: sample.y };
-        break;
-      }
-    }
+    obCrossing = findObCrossing(samples, field.obLineX);
   }
 
   let outcome: FlightOutcome = obCrossing ? "ob" : "ground";
@@ -186,6 +181,31 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
   };
   if (obCrossing && outcome === "ob") flight.obCrossing = obCrossing;
   return flight;
+}
+
+/**
+ * OB kräver passage in→ut, eller att kastet startar och stannar på OB-sidan.
+ * Kast från markeringen (redan förbi linjen) som går in räknas inte som nytt OB.
+ */
+function findObCrossing(
+  samples: ReadonlyArray<FlightSample>,
+  obLineX: number,
+): { x: number; y: number } | undefined {
+  let seenInBounds = false;
+  for (const sample of samples) {
+    if (sample.x <= obLineX) {
+      seenInBounds = true;
+      continue;
+    }
+    if (seenInBounds) {
+      return { x: sample.x, y: sample.y };
+    }
+  }
+  const start = samples[0];
+  if (start && start.x > obLineX && !seenInBounds) {
+    return { x: start.x, y: start.y };
+  }
+  return undefined;
 }
 
 function insideWater(
