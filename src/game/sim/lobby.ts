@@ -347,14 +347,20 @@ async function confirmHome(
     case "jarva":
       return { type: "launch", state, launch: launchSolo("jarva-front9") };
     case "create": {
-      const code = generateRoomCode(random);
-      const room = await backend.create({
-        hostUid: state.playerUid,
-        hostName: state.playerName,
-        courseId: "practice",
-        code,
-      });
-      return { type: "stay", state: enterRoom(state, room) };
+      try {
+        const code = generateRoomCode(random);
+        const room = await backend.create({
+          hostUid: state.playerUid,
+          hostName: state.playerName,
+          courseId: "practice",
+          code,
+        });
+        return { type: "stay", state: enterRoom({ ...state, joinError: null }, room) };
+      } catch (error) {
+        const msg =
+          error instanceof Error && error.message === "INGET MOLN" ? "INGET MOLN" : "NÄT FEL";
+        return { type: "stay", state: { ...state, joinError: msg } };
+      }
     }
     case "join":
       return { type: "stay", state: openJoin(state) };
