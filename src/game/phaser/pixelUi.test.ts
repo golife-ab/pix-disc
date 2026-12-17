@@ -57,9 +57,10 @@ describe("pixel-UI", () => {
       turn: "TUR GÄST",
       round: "12 (+3)",
       disc: "FAIRWAY",
+      klirr: "60 KLIRR",
     });
     expect(size.w).toBeGreaterThanOrEqual(108);
-    expect(size.h).toBe(10 + 6 * 11);
+    expect(size.h).toBe(10 + 7 * 11);
   });
 
   test("hårdhetsmätare fyller innermått", () => {
