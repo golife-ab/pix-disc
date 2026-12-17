@@ -132,6 +132,7 @@ export function drawThrowFill(g: PixelGfx, x: number, y: number, w: number, h: n
 }
 
 export type ScoreHud = {
+  /** Hålrad, t.ex. "H1  PAR3  107M". */
   hole: string;
   strokes: string;
   active: string;
@@ -139,6 +140,15 @@ export type ScoreHud = {
   round: string | null;
   disc: string | null;
 };
+
+/** Kort hålinfo för scoreplåten — en rad, ingen clutter. */
+export function holeInfoLine(input: {
+  number: number;
+  par: number;
+  lengthM: number;
+}): string {
+  return `H${input.number}  PAR${input.par}  ${input.lengthM}M`;
+}
 
 export function scorePlateSize(score: ScoreHud): { w: number; h: number } {
   const lines = [score.hole, score.strokes, score.active];
