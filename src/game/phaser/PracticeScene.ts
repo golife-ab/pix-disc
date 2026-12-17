@@ -479,17 +479,23 @@ export class PracticeScene extends Phaser.Scene {
       online: this.online,
       courseId: this.course.id,
       mode: this.mode,
+      bagOpen: this.bag.open,
+      bagHolding: this.bag.holding,
+      bagSlot: this.bag.slot,
       youUid: this.youUid,
       roomCode: launch?.roomCode ?? null,
       rosterIds: this.rosterIds,
       rosterNames: this.rosterNames,
       activePlayerId: this.group?.activePlayerId ?? null,
+      turnPlayerId: this.group ? turnPlayerId(this.group) : null,
       remoteSeatUids: [...this.remoteSeats.keys()],
       remoteFlightCount: this.remoteFlights.length,
       seenThrowCount: this.seenThrowIds.size,
       strokesByUid: Object.fromEntries(
         (this.group?.players ?? []).map((player) => [player.id, player.strokes]),
       ),
+      sleeping: this.sys.isSleeping(),
+      sceneActive: this.sys.isActive(),
     };
   }
 
