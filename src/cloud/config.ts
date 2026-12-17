@@ -99,3 +99,40 @@ export function isFirebaseProfileConfigured(
 ): boolean {
   return readFirebaseProfileConfig(env) !== null;
 }
+
+/**
+ * Vercel sets both; only NEXT_PUBLIC_* is safe to read in the browser bundle.
+ * Static identifiers so Next inlines the value at build time.
+ */
+export function publicDeployEnv(): Record<"NEXT_PUBLIC_VERCEL_ENV", string | undefined> {
+  return {
+    NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV,
+  };
+}
+
+/** True on Vercel Production builds/runtime (friends must get RTDB, never LOKALT RUM). */
+export function isVercelProduction(
+  env: Record<string, string | undefined> = {
+    ...publicDeployEnv(),
+    VERCEL_ENV: process.env.VERCEL_ENV,
+  },
+): boolean {
+  return (
+    envString(env, "NEXT_PUBLIC_VERCEL_ENV") === "production" ||
+    envString(env, "VERCEL_ENV") === "production"
+  );
+}
+
+/**
+ * Fail Vercel production builds that would ship without Firebase public keys.
+ * Call from next.config so a missing env cannot deploy LOKALT RUM to friends.
+ */
+export function assertProductionFirebaseConfigured(
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>,
+): void {
+  if (!isVercelProduction(env)) return;
+  if (isFirebaseConfigured(env)) return;
+  throw new Error(
+    "Production build requires NEXT_PUBLIC_FIREBASE_* (pixdisc-golife). Prod must never ship LOKALT RUM.",
+  );
+}

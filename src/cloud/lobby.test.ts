@@ -2,26 +2,61 @@ import { describe, expect, test } from "vitest";
 import { isFirebaseConfigured, readFirebaseWebConfig } from "@/cloud/config";
 import { lobbyNetworkLabel } from "@/cloud/lobby";
 import { createLocalLobbyBackend } from "@/cloud/lobby-local";
+import { createUnavailableLobbyBackend } from "@/cloud/lobby-unavailable";
 import { createMemoryRtdb } from "@/cloud/memory-rtdb";
 import { hostRecord, lobbyRoomToRecord, recordToLobbyRoom } from "@/cloud/room-record";
 import { roomPath, roomThrowsPath } from "@/cloud/rtdb-paths";
 import { PIXDISC_RTDB_RULES } from "@/cloud/rtdb-rules";
 import { createRtdbLobbyBackend, joinRtdbRoom, roomFromSnapshot } from "@/cloud/lobby-rtdb";
+import { confirmLobby, createLobbyState, setLobbyCursor } from "@/game/sim/lobby";
 
 describe("firebase-lobby", () => {
   test("utan env är Firebase av och backend lokal", () => {
     expect(readFirebaseWebConfig({})).toBeNull();
     expect(isFirebaseConfigured({})).toBe(false);
-    expect(lobbyNetworkLabel({})).toBe("LOKALT RUM");
+    expect(lobbyNetworkLabel({}, {})).toBe("LOKALT RUM");
     expect(
-      lobbyNetworkLabel({
-        NEXT_PUBLIC_FIREBASE_API_KEY: "k",
-        NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "pixdisc-golife.firebaseapp.com",
-        NEXT_PUBLIC_FIREBASE_PROJECT_ID: "pixdisc-golife",
-        NEXT_PUBLIC_FIREBASE_APP_ID: "1:1:web:abc",
-        NEXT_PUBLIC_FIREBASE_DATABASE_URL: "https://pixdisc-golife-default-rtdb.firebaseio.com",
-      }),
+      lobbyNetworkLabel(
+        {
+          NEXT_PUBLIC_FIREBASE_API_KEY: "k",
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "pixdisc-golife.firebaseapp.com",
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: "pixdisc-golife",
+          NEXT_PUBLIC_FIREBASE_APP_ID: "1:1:web:abc",
+          NEXT_PUBLIC_FIREBASE_DATABASE_URL: "https://pixdisc-golife-default-rtdb.firebaseio.com",
+        },
+        { VERCEL_ENV: "production" },
+      ),
     ).toBe("FIREBASE RUM");
+  });
+
+  test("prod utan Firebase visar INGET MOLN aldrig LOKALT RUM", () => {
+    expect(lobbyNetworkLabel({}, { VERCEL_ENV: "production" })).toBe("INGET MOLN");
+    expect(lobbyNetworkLabel({}, { NEXT_PUBLIC_VERCEL_ENV: "production" })).toBe("INGET MOLN");
+    expect(lobbyNetworkLabel({}, { VERCEL_ENV: "preview" })).toBe("LOKALT RUM");
+  });
+
+  test("unavailable backend vägrar skapa/gå med (prod-misconfig)", async () => {
+    const backend = createUnavailableLobbyBackend();
+    await expect(
+      backend.create({
+        hostUid: "u1",
+        hostName: "Anton",
+        courseId: "practice",
+        code: "ABCD",
+      }),
+    ).rejects.toThrow("INGET MOLN");
+    expect(await backend.join({ code: "ABCD", uid: "u2", playerName: "Kim" })).toEqual({
+      error: "INGET MOLN",
+    });
+
+    const created = await confirmLobby(
+      setLobbyCursor(createLobbyState("Anton", "u1"), 2),
+      () => 0.1,
+      backend,
+    );
+    expect(created.type).toBe("stay");
+    expect(created.state.joinError).toBe("INGET MOLN");
+    expect(created.state.room).toBeNull();
   });
 
   test("RTDB-post mappar till vänrum", () => {
