@@ -4,6 +4,7 @@ import {
   bindProfileId,
   parseRemoteProfile,
   pickNewerProfile,
+  profileClothesRecord,
   profileRecord,
   resolveCloudProfile,
 } from "@/cloud/profile-sync";
@@ -138,5 +139,44 @@ test("hydrate slår ihop klirr/owned även när remote kläder vinner", () => {
   expect(resolved?.profile.klirr).toBe(90);
   expect(resolved?.profile.owned).toEqual(["approach", "driver"]);
   expect(resolved?.profile.bagSlots).toBe(10);
-  expect(resolved?.push).toBe(true);
+  // Fas 4: wallet drift must not trigger a client push (rules lock wallet writes).
+  expect(resolved?.push).toBe(false);
+});
+
+test("profileClothesRecord omits wallet fields", () => {
+  const record = profileClothesRecord(
+    { ...base, owned: ["approach"], klirr: 99, bagSlots: 10, bests: undefined },
+    "uid-9",
+  );
+  expect(record).toEqual({
+    profileId: "uid-9",
+    name: "Spelare",
+    hat: 1,
+    hair: 2,
+    shirt: 3,
+    pants: 4,
+    shoes: 5,
+    discSlot: 1,
+    updatedAt: "2026-12-17T12:00:00.000Z",
+  });
+  expect(record).not.toHaveProperty("klirr");
+  expect(record).not.toHaveProperty("owned");
+  expect(record).not.toHaveProperty("bagSlots");
+});
+
+test("wallet-only local drift does not push when remote clothes are newer", () => {
+  const local: Profile = {
+    ...base,
+    klirr: 999,
+    owned: ["approach"],
+    updatedAt: "2026-12-17T10:00:00.000Z",
+  };
+  const remote: Profile = {
+    ...base,
+    profileId: "uid-9",
+    updatedAt: "2026-12-17T13:00:00.000Z",
+  };
+  const resolved = resolveCloudProfile(local, remote, "uid-9");
+  expect(resolved?.push).toBe(false);
+  expect(resolved?.profile.klirr).toBe(999);
 });

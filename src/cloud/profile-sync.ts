@@ -109,13 +109,22 @@ export function absorbBests(profile: Profile, extra?: ProfileBests): Profile {
   return { ...profile, bests };
 }
 
-function walletChanged(a: Profile, b: Profile): boolean {
-  return (
-    a.klirr !== b.klirr ||
-    a.bagSlots !== b.bagSlots ||
-    JSON.stringify(a.owned) !== JSON.stringify(b.owned)
-  );
-}
+/**
+ * Clothes / name / bests only — what the client may write to Firestore (Fas 4).
+ * Wallet fields are Admin-only (`/api/wallet/*`).
+ */
+export type ProfileClothesWrite = {
+  profileId: string;
+  name: string;
+  hat: number;
+  hair: number;
+  shirt: number;
+  pants: number;
+  shoes: number;
+  discSlot: number;
+  updatedAt: string;
+  bests?: ProfileBests;
+};
 
 export function resolveCloudProfile(
   stored: Profile | null,
@@ -127,6 +136,7 @@ export function resolveCloudProfile(
     const clothes =
       remote.updatedAt >= bound.updatedAt ? bindProfileId(remote, uid) : bound;
     const bests = mergeBests(bound.bests, remote.bests);
+    // Keep local∪remote wallet in the cache for UX; never push wallet (rules lock it).
     const wallet = mergeWallets(walletFromProfile(bound), walletFromProfile(remote));
     const profile = {
       ...clothes,
@@ -139,8 +149,7 @@ export function resolveCloudProfile(
     const push =
       clothes.updatedAt > remote.updatedAt ||
       profile.profileId !== remote.profileId ||
-      bestsChanged ||
-      walletChanged(profile, remote);
+      bestsChanged;
     return { profile, push };
   }
   if (remote) {
@@ -151,6 +160,7 @@ export function resolveCloudProfile(
   return null;
 }
 
+/** Full profile record (parse / Admin). Prefer `profileClothesRecord` for client writes. */
 export function profileRecord(profile: Profile, uid: string): Profile {
   const look = lookFromProfile(profile);
   const wallet = normalizeWallet({
@@ -169,6 +179,21 @@ export function profileRecord(profile: Profile, uid: string): Profile {
     updatedAt: profile.updatedAt,
     bests: parseBests(profile.bests ?? {}),
   };
+}
+
+/** Client Firestore write payload — omits klirr / owned / bagSlots. */
+export function profileClothesRecord(profile: Profile, uid: string): ProfileClothesWrite {
+  const look = lookFromProfile(profile);
+  const bests = parseBests(profile.bests ?? {});
+  const record: ProfileClothesWrite = {
+    profileId: uid,
+    name: normalizeDisplayName(profile.name),
+    ...look,
+    discSlot: ((profile.discSlot % 3) + 3) % 3,
+    updatedAt: profile.updatedAt,
+  };
+  if (Object.keys(bests).length > 0) record.bests = bests;
+  return record;
 }
 
 function parseOwned(value: unknown): ShopItemId[] {

@@ -47,8 +47,15 @@ import {
   switchHydrateProfile,
   type ProfileRemote,
 } from "@/cloud/profile-remote";
-import { profileRecord, writeBestsToStore } from "@/cloud/profile-sync";
-import { readStoredProfile, saveProfile, type Profile, type ProfileStore } from "@/profile/profile";
+import { profileClothesRecord, writeBestsToStore } from "@/cloud/profile-sync";
+import { ensureServerWallet } from "@/cloud/wallet-api";
+import {
+  readStoredProfile,
+  saveProfile,
+  withWallet,
+  type Profile,
+  type ProfileStore,
+} from "@/profile/profile";
 
 type FirebaseHandles = {
   app: FirebaseApp;
@@ -95,7 +102,10 @@ function firestoreRemote(firestore: Firestore): ProfileRemote {
       return snap.exists() ? snap.data() : null;
     },
     async set(uid, value) {
-      await setDoc(doc(firestore, PROFILE_COLLECTION, uid), profileRecord(value, uid));
+      // Fas 4: merge clothes only — wallet is Admin-owned and must stay intact.
+      await setDoc(doc(firestore, PROFILE_COLLECTION, uid), profileClothesRecord(value, uid), {
+        merge: true,
+      });
     },
   };
 }
@@ -160,6 +170,18 @@ export function ensureAnonymousUid(): Promise<string | null> {
   return uidReady;
 }
 
+/** Firebase ID token for wallet Route Handlers. Null offline / unsigned. */
+export async function getIdToken(): Promise<string | null> {
+  const sdk = firebaseHandles();
+  const user = sdk?.auth.currentUser;
+  if (!user) return null;
+  try {
+    return await user.getIdToken();
+  } catch {
+    return null;
+  }
+}
+
 export async function hydrateCloudProfile(
   store: ProfileStore,
   now: string,
@@ -167,13 +189,24 @@ export async function hydrateCloudProfile(
 ): Promise<Profile> {
   const uid = await ensureAnonymousUid();
   const sdk = firebaseHandles();
-  return hydrateProfile({
+  let profile = await hydrateProfile({
     store,
     remote: sdk ? firestoreRemote(sdk.firestore) : null,
     uid,
     now,
     createId,
   });
+
+  // Fas 4: seed start package on the server when Admin is configured.
+  if (uid && sdk) {
+    const ensured = await ensureServerWallet(getIdToken);
+    if (ensured.ok) {
+      profile = withWallet(profile, ensured.wallet);
+      persistProfile(store, profile);
+    }
+  }
+
+  return profile;
 }
 
 export async function pushProfile(profile: Profile): Promise<void> {
