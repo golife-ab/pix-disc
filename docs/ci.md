@@ -4,15 +4,15 @@ PixDisc follows the lean gate used by `golife-ab/plan` and `golife-ab/zendy`: **
 
 ## Do we disconnect Vercel from GitHub?
 
-**No.** Keep the Vercel ↔ GitHub Git integration linked.
+**No.** Keep the Vercel ↔ GitHub Git integration linked (`vercel git disconnect` is the wrong fix).
 
-What we stop is **PR / non-`main` preview builds**, not the connection itself. That matches Zendy’s test web project and Anton's preferred model:
+What we stop is **PR / non-`main` preview builds**, not the connection itself. Production still deploys from Git on push to `main`.
 
 | Approach | Use? | Notes |
 | --- | --- | --- |
-| Keep Git linked + deploy only `main` | **Yes (this repo)** | Root `vercel.json` `git.deploymentEnabled` |
-| Keep Git linked + Ignored Build Step `exit 0` | Prod-only pattern (Zendy prod) | Manual Actions deploy; do not put `ignoreCommand` in `vercel.json` (overrides project setting) |
-| Fully disconnect Git | Plan **prod** only (`plan-web`) | Manual `vercel deploy`; not what PixDisc needs for a single hobby/prod project |
+| Keep Git linked + no preview builds + only `main` | **Yes (this repo)** | Project: `previewDeploymentsDisabled` + Ignored Build Step (main only). Repo: `vercel.json` `git.deploymentEnabled` |
+| Keep Git linked + Ignored Build Step `exit 0` always | Zendy **prod** | Manual Actions deploy; do **not** put `ignoreCommand` in `vercel.json` (overrides project setting) |
+| Fully disconnect Git | Plan **prod** only (`plan-web`) | Manual `vercel deploy`; exception, not PixDisc |
 
 ### What plan / zendy actually do
 
@@ -40,21 +40,30 @@ Vercel commit status is **not** required on PRs (and should not appear once non-
 
 ## Vercel config
 
-Root [`vercel.json`](../vercel.json):
+Two layers (project setting takes effect immediately; repo config travels with git):
 
-```json
-"git": {
-  "deploymentEnabled": {
-    "main": true,
-    "*": false
-  }
-}
-```
+1. **Project (dashboard / API)** — `previewDeploymentsDisabled: true`, plus Ignored Build Step:
+
+   ```bash
+   if [ "$VERCEL_GIT_COMMIT_REF" = "main" ]; then exit 1; else exit 0; fi
+   ```
+
+   (`exit 1` = proceed with build; `exit 0` = skip.) Do **not** copy this into `vercel.json` as `ignoreCommand` — that overrides the project setting (Zendy caveat).
+
+2. **Repo** [`vercel.json`](../vercel.json) (same shape as Zendy test):
+
+   ```json
+   "git": {
+     "deploymentEnabled": {
+       "main": true,
+       "*": false
+     }
+   }
+   ```
 
 - **PR / feature branches:** no Vercel build (saves minutes).
 - **`main`:** Git integration deploys production as usual.
-
-Do **not** add `ignoreCommand` in `vercel.json` unless you intend to override a project Ignored Build Step (same caveat as Zendy AGENTS.md).
+- **Git stays connected** — only preview/non-main builds are gated.
 
 ## Why
 
