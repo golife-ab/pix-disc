@@ -8,6 +8,12 @@ import { firestoreWalletStore } from "@/server/wallet/store";
 export const runtime = "nodejs";
 
 export async function POST(request: Request): Promise<Response> {
+  // Soft-fail before auth when Admin secrets are missing (local/CI/prod until bound).
+  // Use 200 so Chromium does not log "Failed to load resource: 503".
+  if (!getAdminHandles()) {
+    return NextResponse.json({ ok: false, error: "admin_unavailable" }, { status: 200 });
+  }
+
   const auth = await verifyBearerAuth(request.headers.get("authorization"));
   if (!auth.ok) {
     return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
@@ -15,7 +21,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const admin = getAdminHandles();
   if (!admin) {
-    return NextResponse.json({ ok: false, error: "admin_unavailable" }, { status: 503 });
+    return NextResponse.json({ ok: false, error: "admin_unavailable" }, { status: 200 });
   }
 
   let body: unknown;

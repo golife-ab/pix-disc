@@ -49,7 +49,7 @@ Butik: scen `"shop"`, öppnas med **K** / BUTIK från lobby eller övning. Launc
 | `POST /api/wallet/ensure` | Startpaket 60 Klirr / 5 platser (Bearer ID-token) |
 | `POST /api/wallet/settle` | Räknar om slagloggen mot banans par i repot, betalar en gång per `roundId` |
 
-Övning / `practice` ger 0. Utan `FIREBASE_ADMIN_*` svarar routerna 503 och lokal stub behålls. Butiksköp uppdaterar lokal cache; molnsaldo väntar på Admin-buy (Fas 5).
+Övning / `practice` ger 0. Utan `FIREBASE_ADMIN_*` svarar routerna **200** `{ ok: false, error: "admin_unavailable" }` (inte 503 — undviker browser-konsolfel) och lokal stub behålls. Butiksköp uppdaterar lokal cache; molnsaldo väntar på Admin-buy (Fas 5).
 
 Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pixdisc/rooms/{kod}`. En gäst skriver bara sin egen sits. Ingen öppen matchning.
 
