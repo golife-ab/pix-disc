@@ -1,12 +1,20 @@
+import {
+  COURSE_CHOICES,
+  isCatalogCourseId,
+  nextCatalogCourseId,
+  type CatalogCourseId,
+} from "@/content/courses/catalog";
+
 export const ROOM_CODE_LEN = 4;
 /** No I/O — they look like 1/0 on a pixel font. */
 export const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-export type CourseChoice = "practice" | "jarva-front9";
+export type CourseChoice = CatalogCourseId;
+export { COURSE_CHOICES };
 
 export type LobbyScreen = "home" | "join" | "room";
 
-export type HomeItem = "practice" | "jarva" | "create" | "join";
+export type HomeItem = "practice" | "jarva" | "skog" | "back18" | "create" | "join";
 
 export type LobbyNetwork = "local" | "rtdb";
 
@@ -20,19 +28,38 @@ export type LaunchSeat = {
   name: string;
 };
 
-export const HOME_ITEMS: readonly HomeItem[] = ["practice", "jarva", "create", "join"];
+export const HOME_ITEMS: readonly HomeItem[] = [
+  "practice",
+  "jarva",
+  "skog",
+  "back18",
+  "create",
+  "join",
+];
 
 export const HOME_LABELS: Record<HomeItem, string> = {
   practice: "SPELA ÖVNING",
-  jarva: "SPELA JÄRVA",
+  jarva: "SPELA FRONT9",
+  skog: "SPELA SKOG",
+  back18: "SPELA 10–27",
   create: "SKAPA RUM",
   join: "GÅ MED",
 };
 
 export const COURSE_LABELS: Record<CourseChoice, string> = {
   practice: "ÖVNING",
-  "jarva-front9": "JÄRVA",
+  "jarva-front9": "FRONT9",
+  skogsbana: "SKOG",
+  "jarva-back18": "10–27",
 };
+
+export function asCourseChoice(id: string | undefined): CourseChoice {
+  return id && isCatalogCourseId(id) ? id : "practice";
+}
+
+export function nextCourseChoice(id: CourseChoice): CourseChoice {
+  return nextCatalogCourseId(id);
+}
 
 export type RoomSeat = {
   uid: string | null;
@@ -269,7 +296,7 @@ export function sitInHostRoom(room: LobbyRoom, playerName: string, playerUid: st
 
 export function cycleRoomCourse(state: LobbyState): LobbyState {
   if (!state.room || !state.room.host) return state;
-  const courseId: CourseChoice = state.room.courseId === "practice" ? "jarva-front9" : "practice";
+  const courseId = nextCourseChoice(state.room.courseId);
   return { ...state, room: { ...state.room, courseId } };
 }
 
@@ -346,6 +373,10 @@ async function confirmHome(
       return { type: "launch", state, launch: launchSolo("practice") };
     case "jarva":
       return { type: "launch", state, launch: launchSolo("jarva-front9") };
+    case "skog":
+      return { type: "launch", state, launch: launchSolo("skogsbana") };
+    case "back18":
+      return { type: "launch", state, launch: launchSolo("jarva-back18") };
     case "create": {
       try {
         const code = generateRoomCode(random);

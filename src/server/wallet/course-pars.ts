@@ -1,9 +1,13 @@
+import { JARVA_BACK18 } from "@/content/courses/jarva-back18";
 import { JARVA_FRONT9 } from "@/content/courses/jarva-front9";
+import { SKOGSBANA } from "@/content/courses/skogsbana";
 import type { CourseDef } from "@/content/courses/types";
 
 /** Courses the server will pay for. Practice is intentionally absent. */
 const PAYABLE_COURSES: ReadonlyMap<string, CourseDef> = new Map([
   [JARVA_FRONT9.id, JARVA_FRONT9],
+  [SKOGSBANA.id, SKOGSBANA],
+  [JARVA_BACK18.id, JARVA_BACK18],
 ]);
 
 export type CourseHolePar = {

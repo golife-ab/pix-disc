@@ -58,7 +58,7 @@ describe("firebase-lobby", () => {
     });
 
     const created = await confirmLobby(
-      setLobbyCursor(createLobbyState("Anton", "u1"), 2),
+      setLobbyCursor(createLobbyState("Anton", "u1"), 4),
       () => 0.1,
       backend,
     );

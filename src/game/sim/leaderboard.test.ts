@@ -43,7 +43,7 @@ describe("leaderboard", () => {
         practice: { total: 18, toPar: -3, finishedAt: "2026-01-01T00:00:00.000Z" },
         "jarva-front9": { total: 30, toPar: 3, finishedAt: "2026-01-02T00:00:00.000Z" },
       }),
-    ).toBe("JÄRVA 30 (+3)");
+    ).toBe("F9 30 (+3)");
     expect(
       formatBestLabel({
         practice: { total: 16, toPar: 0, finishedAt: "2026-01-01T00:00:00.000Z" },
@@ -88,7 +88,7 @@ describe("leaderboard", () => {
         rank: 1,
         name: "Kim",
         ratingLabel: "900",
-        bestLabel: "JÄRVA 27 (E)",
+        bestLabel: "F9 27 (E)",
       },
     ]);
   });

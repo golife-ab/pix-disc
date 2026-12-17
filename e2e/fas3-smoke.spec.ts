@@ -169,8 +169,8 @@ test.describe("Fas 3 smoke expansion", () => {
     await focusGame(page);
     await shot(page, "01-lobby-home.png");
 
-    // 4 = GÅ MED → join screen with empty code slots
-    await tapKey(page, "4");
+    // 6 = GÅ MED → join screen with empty code slots
+    await tapKey(page, "6");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("join");
     expect((await readLobby(page)).joinCode).toBe("");
     await shot(page, "02-lobby-join.png");
@@ -186,8 +186,8 @@ test.describe("Fas 3 smoke expansion", () => {
     await tapKey(page, "Escape");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("home");
 
-    // 3 = SKAPA RUM → host room with 4-letter code
-    await tapKey(page, "3");
+    // 5 = SKAPA RUM → host room with 4-letter code
+    await tapKey(page, "5");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("room");
     const room = await readLobby(page);
     expect(room.roomCode).toMatch(/^[A-HJ-NP-Z]{4}$/);

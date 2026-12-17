@@ -1,6 +1,7 @@
 import { bindProfileId, mergeBests, pickNewerProfile } from "@/cloud/profile-sync";
 import { mergeWallets } from "@/content/shop";
 import {
+  BEST_COURSE_IDS,
   DEFAULT_PROFILE_NAME,
   type BestCourseId,
   type Profile,
@@ -59,7 +60,7 @@ export function mergeProfiles(source: Profile | null, dest: Profile | null, dest
 
 export function withProfileBest(profile: Profile, best: ProfileBest & { courseId: string }): Profile {
   const courseId = best.courseId as BestCourseId;
-  if (courseId !== "practice" && courseId !== "jarva-front9") return profile;
+  if (!(BEST_COURSE_IDS as readonly string[]).includes(courseId)) return profile;
   const merged = mergeBests(profile.bests, {
     [courseId]: { total: best.total, toPar: best.toPar, finishedAt: best.finishedAt },
   });

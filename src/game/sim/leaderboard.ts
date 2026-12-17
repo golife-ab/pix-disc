@@ -22,13 +22,22 @@ export type LeaderboardRow = {
 
 const COURSE_SHORT: Record<BestCourseId, string> = {
   practice: "ÖVN",
-  "jarva-front9": "JÄRVA",
+  "jarva-front9": "F9",
+  skogsbana: "SKOG",
+  "jarva-back18": "10-27",
 };
 
-/** Prefer Järva, then practice — first available personbästa for the board. */
+/** Prefer Front9, then skog / back18, then practice. */
 export function primaryBestCourse(bests: ProfileBests): BestCourseId | null {
-  if (bests["jarva-front9"]) return "jarva-front9";
-  if (bests.practice) return "practice";
+  const prefer: BestCourseId[] = [
+    "jarva-front9",
+    "skogsbana",
+    "jarva-back18",
+    "practice",
+  ];
+  for (const id of prefer) {
+    if (bests[id]) return id;
+  }
   for (const id of BEST_COURSE_IDS) {
     if (bests[id]) return id;
   }

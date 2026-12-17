@@ -201,30 +201,42 @@ export function playActionButtons(input: {
 
 /** Course switcher sits under the score plate (pass Y from courseSwitcherY). */
 export function courseButtons(courseId: string, y = 68): HudButton[] {
-  return [
-    {
-      id: "practice",
-      x: 8,
+  const items = [
+    { id: "practice", label: "ÖVNING", shortcut: "O", match: "practice", w: 56 },
+    { id: "jarva", label: "FRONT9", shortcut: "B", match: "jarva-front9", w: 56 },
+    { id: "skog", label: "SKOG", shortcut: "F", match: "skogsbana", w: 48 },
+    { id: "back18", label: "10-27", shortcut: "M", match: "jarva-back18", w: 52 },
+  ] as const;
+  let x = 8;
+  return items.map((item) => {
+    const btn = {
+      id: item.id,
+      x,
       y,
-      w: 72,
+      w: item.w,
       h: 14,
-      label: "ÖVNING",
-      shortcut: "O",
+      label: item.label,
+      shortcut: item.shortcut,
       enabled: true,
-      selected: courseId !== "jarva-front9",
-    },
-    {
-      id: "jarva",
-      x: 82,
-      y,
-      w: 64,
-      h: 14,
-      label: "JÄRVA",
-      shortcut: "B",
-      enabled: true,
-      selected: courseId === "jarva-front9",
-    },
-  ];
+      selected: courseId === item.match,
+    };
+    x += item.w + 2;
+    return btn;
+  });
+}
+
+/** Omspelning av senaste kastet (ingen scoring). */
+export function replayButton(enabled: boolean, y = 68): HudButton {
+  return {
+    id: "replay",
+    x: 284,
+    y,
+    w: 44,
+    h: 14,
+    label: "OM",
+    shortcut: "R",
+    enabled,
+  };
 }
 
 export function clothesSwatches(kind: "shirt" | "hat", count: number): HudButton[] {
