@@ -45,6 +45,7 @@ import {
   confirmLobby,
   createLobbyState,
   cycleJoinSlot,
+  homeItemAt,
   launchFromRoom,
   moveLobbyCursor,
   renameLobbyPlayer,
@@ -55,8 +56,8 @@ import {
   type LobbyState,
   type LaunchConfig,
 } from "@/game/sim/lobby";
-import { normalizeDisplayName } from "@/profile/display-name";
-import { type Profile } from "@/profile/profile";
+import { needsFriendsDisplayName, normalizeDisplayName } from "@/profile/display-name";
+import { DEFAULT_PROFILE_NAME, type Profile } from "@/profile/profile";
 
 export class LobbyScene extends Phaser.Scene {
   private profile!: Profile;
@@ -451,6 +452,10 @@ export class LobbyScene extends Phaser.Scene {
     if (this.hydrating || this.confirming || this.accountOpen || this.renaming) return;
     this.confirming = true;
     try {
+      if (this.friendsPathNeedsName()) {
+        const named = await this.ensureFriendsName();
+        if (!named) return;
+      }
       const result = await confirmLobby(this.state, Math.random, this.backend);
       this.state = result.state;
       if (result.type === "launch") {
@@ -466,6 +471,36 @@ export class LobbyScene extends Phaser.Scene {
       this.draw();
     } finally {
       this.confirming = false;
+    }
+  }
+
+  /** SKAPA RUM / GÅ MED — friends must not all sit as identical Spelare. */
+  private friendsPathNeedsName(): boolean {
+    if (!needsFriendsDisplayName(this.state.playerName)) return false;
+    if (this.state.screen === "join") return true;
+    if (this.state.screen === "home") {
+      const item = homeItemAt(this.state.cursor);
+      return item === "create" || item === "join";
+    }
+    return false;
+  }
+
+  private async ensureFriendsName(): Promise<boolean> {
+    if (this.renaming) return false;
+    this.renaming = true;
+    const keyboard = this.input.keyboard;
+    if (keyboard) keyboard.enabled = false;
+    try {
+      const next = await promptDisplayName(
+        this.state.playerName === DEFAULT_PROFILE_NAME ? "" : this.state.playerName,
+      );
+      if (!next) return false;
+      await this.applyDisplayName(next);
+      return !needsFriendsDisplayName(this.state.playerName);
+    } finally {
+      if (keyboard) keyboard.enabled = true;
+      this.renaming = false;
+      this.draw();
     }
   }
 

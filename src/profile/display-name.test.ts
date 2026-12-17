@@ -1,9 +1,20 @@
 import { expect, test } from "vitest";
-import { normalizeDisplayName, parseDisplayName } from "@/profile/display-name";
+import {
+  needsFriendsDisplayName,
+  normalizeDisplayName,
+  parseDisplayName,
+} from "@/profile/display-name";
 
 test("normalize tom → Spelare", () => {
   expect(normalizeDisplayName("")).toBe("Spelare");
   expect(normalizeDisplayName("   ")).toBe("Spelare");
+});
+
+test("needsFriendsDisplayName när default Spelare", () => {
+  expect(needsFriendsDisplayName("")).toBe(true);
+  expect(needsFriendsDisplayName("Spelare")).toBe(true);
+  expect(needsFriendsDisplayName("  Spelare  ")).toBe(true);
+  expect(needsFriendsDisplayName("Anton")).toBe(false);
 });
 
 test("normalize trimmar och kapar till 24", () => {

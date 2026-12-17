@@ -10,6 +10,11 @@ export function normalizeDisplayName(raw: string): string {
   return trimmed || DEFAULT_PROFILE_NAME;
 }
 
+/** True when friends would all look identical in the room seat list. */
+export function needsFriendsDisplayName(name: string): boolean {
+  return normalizeDisplayName(name) === DEFAULT_PROFILE_NAME;
+}
+
 export function parseDisplayName(
   raw: string,
 ): { ok: true; name: string } | { ok: false; message: string } {
