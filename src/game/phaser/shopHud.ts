@@ -4,6 +4,22 @@ import { type HudButton } from "@/game/phaser/hudButtons";
 import { UI, VIEW_H, VIEW_W, drawCursor, drawWindow, type PixelGfx } from "@/game/phaser/pixelUi";
 import { buyReason, type ShopWallet } from "@/game/sim/shop";
 
+/** Fit shelf plate text to pixel width; ellipsis only when needed (no hard slice(0,7)). */
+export function fitShelfLabel(label: string, maxWidthPx: number, scale = 1): string {
+  const raw = label.trim();
+  if (!raw) return "";
+  if (textWidth(raw, scale) <= maxWidthPx) return raw;
+  const dot = ".";
+  const budget = maxWidthPx - textWidth(dot, scale);
+  if (budget <= 0) return dot;
+  let out = "";
+  for (const ch of raw) {
+    if (textWidth(out + ch, scale) > budget) break;
+    out += ch;
+  }
+  return out ? `${out}${dot}` : dot;
+}
+
 export type ShopLaunch = {
   roomCode: string | null;
   returnTo: "lobby" | "practice";

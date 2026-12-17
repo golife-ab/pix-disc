@@ -13,6 +13,7 @@ import {
   SHOP_SPAWN,
   SHOP_WORLD,
   nearestShelf,
+  shelfLabelMaxWidth,
   shopShelves,
   type ShopShelf,
 } from "@/content/shop-floor";
@@ -23,6 +24,7 @@ import {
   drawShelfHint,
   drawShelfInspect,
   drawShopChrome,
+  fitShelfLabel,
   shopActionButtons,
   type ShopLaunch,
 } from "@/game/phaser/shopHud";
@@ -466,7 +468,8 @@ export class ShopScene extends Phaser.Scene {
     this.gfx.fillStyle(UI.gold, 1);
     this.gfx.fillRect(shelf.x + 10, shelf.y + 22, 12, 8);
     this.gfx.fillRect(shelf.x + shelf.w - 22, shelf.y + 22, 12, 8);
-    paintText(this.gfx, shelf.label.slice(0, 7), shelf.x + 4, shelf.y + shelf.h - 12, UI.ink, 1);
+    const label = fitShelfLabel(shelf.label, shelfLabelMaxWidth(shelf.w));
+    paintText(this.gfx, label, shelf.x + 4, shelf.y + shelf.h - 12, UI.ink, 1);
   }
 
   private drawHud() {
