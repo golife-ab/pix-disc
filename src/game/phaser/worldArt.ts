@@ -1,5 +1,5 @@
 import { fairwayPath } from "@/content/courses/geometry";
-import type { HoleDef } from "@/content/courses/types";
+import type { CourseScenery, HoleDef } from "@/content/courses/types";
 
 /** GBA-readable course palette. Mint grass, sand path, not muddy forest greens. */
 export const WORLD = {
@@ -11,22 +11,46 @@ export const WORLD = {
   fairwayA: "#8edc72",
   fairwayB: "#86d66c",
   fairwayEdge: "#4fa84a",
+  greenA: "#9ae878",
+  greenB: "#8adc6e",
+  greenEdge: "#4fa84a",
   tee: "#e8d490",
   teeEdge: "#b89850",
   teeHi: "#f4e8b0",
   teeSpeck: "#d0b46a",
-  path: "#d4b070",
+  path: "#e0c878",
   pathEdge: "#a07a40",
   pathSpeck: "#c49858",
+  pathHi: "#f0dca0",
   water: "#4aa0d0",
   waterDeep: "#3478b0",
   waterHi: "#9ad4f0",
   waterSpark: "#d8f0fc",
-  bank: "#d4c078",
+  bank: "#e0d090",
   bankEdge: "#7a6438",
+  bankSpeck: "#c8b068",
   ob: "#f4f0dc",
   obEdge: "#3a3428",
   obShadow: "#241e16",
+  fence: "#f0ece0",
+  fenceRail: "#e0dcd0",
+  fenceEdge: "#3a3830",
+  hedgeTop: "#6ed45c",
+  hedgeMid: "#3fa84a",
+  hedgeBase: "#2f7a38",
+  hedgeEdge: "#163820",
+  wall: "#d8c8a8",
+  wallShade: "#b8a078",
+  wallEdge: "#5a4830",
+  roof: "#5a90c8",
+  roofHi: "#8ab8e0",
+  roofEdge: "#2a4868",
+  door: "#4070a8",
+  window: "#90c8e8",
+  awningA: "#e8b050",
+  awningB: "#d07040",
+  wood: "#c09050",
+  woodShade: "#8a6030",
 } as const;
 
 export const TREE_W = 16;
@@ -36,7 +60,7 @@ export const BASKET_H = 24;
 export const SHADOW_W = 10;
 export const SHADOW_H = 5;
 export const TILE = 16;
-export const TREE_VARIANT_COUNT = 2;
+export const TREE_VARIANT_COUNT = 3;
 
 const TREE_COLORS = {
   o: "#163820",
@@ -57,6 +81,7 @@ const BASKET_COLORS = {
   c: "#c8c4b4",
   n: "#6a6860",
   s: "#1a2418",
+  b: "#908870",
 } as const;
 
 type Mark = { x: number; y: number; color: keyof typeof WORLD };
@@ -92,29 +117,29 @@ function blit(ctx: CanvasRenderingContext2D, rows: string[], colors: Record<stri
   });
 }
 
-/** Clustered canopy + trunk, from Sculta tree study. Original, not Nintendo. */
+/** Irregular deciduous canopy — not a lollipop circle. Original art. */
 const TREE_A = sheet(
   [
-    row16("......oooo......"),
+    row16("......ooooo....."),
     row16("....oodddddo...."),
-    row16("...odgggggddo..."),
-    row16("..odghhggggddo.."),
-    row16(".odghhhllggggdo."),
-    row16(".odlhhhhllgggdo."),
+    row16("...odgghhggdo..."),
+    row16("..odghhhhllgdo.."),
+    row16(".odghhlllllggdo."),
+    row16(".odlhhhhlllggddo"),
     row16("odglllllllgggddo"),
-    row16("odllllllllllggdo"),
-    row16("odglllllllgggddo"),
+    row16("odlllllllllgggdo"),
+    row16("odgllllhhllggddo"),
     row16(".odlllllllgggdo."),
-    row16(".odglllllggggdo."),
-    row16("..odgggggggddo.."),
-    row16("...odgggggddo..."),
-    row16("....oodddddo...."),
-    row16("......otko......"),
-    row16("......otko......"),
-    row16("......omko......"),
-    row16("......otko......"),
-    row16("......otko......"),
-    row16(".....ootkko....."),
+    row16(".oodlllllgggdo.."),
+    row16("..odggggggddo..."),
+    row16("...oodddddo....."),
+    row16(".....ootko......"),
+    row16(".....ootko......"),
+    row16(".....oomko......"),
+    row16(".....ootko......"),
+    row16(".....ootko......"),
+    row16("....oootkko....."),
+    row16("....ootttkko...."),
     row16(".....ssssss....."),
     row16("......ssss......"),
     row16("................"),
@@ -124,31 +149,63 @@ const TREE_A = sheet(
   TREE_H,
 );
 
-/** Lower-left clump variant so a row of trees does not clone. */
+/** Layered pine / conifer — triangular silhouette. */
 const TREE_B = sheet(
   [
-    row16(".....ooooo......"),
+    row16(".......oo......."),
+    row16("......oddo......"),
+    row16(".....odggdo....."),
+    row16("....odghhgdo...."),
+    row16("...odgllllgdo..."),
+    row16("..odgllllllgdo.."),
     row16("...ooddddddo...."),
-    row16("..odggggggddo..."),
-    row16(".odglllggggddo.."),
-    row16(".odllllllgggdo.."),
-    row16("odgllllllllggdo."),
-    row16("odlllllllllggddo"),
-    row16("odgllllllhgggddo"),
-    row16(".odllllllggggdo."),
-    row16("oodlllllggggdo.."),
-    row16("odgllllggggddo.."),
-    row16(".odgggggggddo..."),
-    row16("..odgggggddo...."),
-    row16("...oodddddo....."),
-    row16("......otko......"),
+    row16("....odggggdo...."),
+    row16("...odghhllgdo..."),
+    row16("..odgllllllgdo.."),
+    row16(".odgllllllllgdo."),
+    row16("..ooddddddddo..."),
+    row16("...odggggggdo..."),
+    row16("..odgllllllgdo.."),
+    row16(".odgllllllllgdo."),
+    row16("odgllllllllllgdo"),
+    row16(".oodddddddddo..."),
     row16("......otko......"),
     row16("......otko......"),
     row16("......omko......"),
-    row16("......otko......"),
     row16(".....ootkko....."),
     row16(".....ssssss....."),
     row16("......ssss......"),
+    row16("................"),
+  ],
+  TREE_W,
+  TREE_H,
+);
+
+/** Low bush / shrub clump for fairway edges. */
+const TREE_C = sheet(
+  [
+    row16("................"),
+    row16("................"),
+    row16("................"),
+    row16("................"),
+    row16("................"),
+    row16("................"),
+    row16("....oooooo......"),
+    row16("...odggggdo....."),
+    row16("..odghhllgdo...."),
+    row16(".odgllllllgdo..."),
+    row16("odgllllllllgddo."),
+    row16("odlllllllllggdo."),
+    row16(".odglllllgggdo.."),
+    row16("..odggggggddo..."),
+    row16("...oodddddo....."),
+    row16(".....otko......."),
+    row16(".....otko......."),
+    row16(".....omko......."),
+    row16("....ootkko......"),
+    row16("....ssssss......"),
+    row16(".....ssss......."),
+    row16("................"),
     row16("................"),
     row16("................"),
   ],
@@ -156,34 +213,34 @@ const TREE_B = sheet(
   TREE_H,
 );
 
-const TREES = [TREE_A, TREE_B] as const;
+const TREES = [TREE_A, TREE_B, TREE_C] as const;
 
-/** Pole, red band, chain cage, tray — from Sculta basket study. */
+/** Pole, red band, chain cage, tray — readable at 512×288. */
 const BASKET = sheet(
   [
     row16("................"),
-    row16(".....oooooo....."),
-    row16("....o......o...."),
-    row16(".....oooooo....."),
+    row16("....oooooooo...."),
+    row16("...o........o..."),
+    row16("....oooooooo...."),
     row16(".......kk......."),
     row16(".....orrrro....."),
+    row16("....orrrrrro...."),
+    row16("...orrrrrrrro..."),
     row16("....orrrrrro...."),
     row16(".....orrrro....."),
     row16("....occcccco...."),
     row16("...oc.c.c.cco..."),
-    row16("...ocnccccnco..."),
+    row16("..ocnccccccnco.."),
     row16("...oc.c.c.cco..."),
     row16("....occcccco...."),
     row16(".....oooooo....."),
-    row16("....oo....oo...."),
+    row16("....oob..boo...."),
     row16(".....oooooo....."),
-    row16(".......kk......."),
     row16(".......kk......."),
     row16(".......kk......."),
     row16("......kkkk......"),
     row16(".....kkkkkk....."),
     row16("......ssss......"),
-    row16("................"),
     row16("................"),
   ],
   BASKET_W,
@@ -196,45 +253,62 @@ const SHADOW = sheet(
   SHADOW_H,
 );
 
+/** FireRed-style V-tufts: tip + two base pixels, not mint dots. */
 const ROUGH_MARKS: readonly (readonly Mark[])[] = [
   [
-    { x: 3, y: 4, color: "grassTuft" },
-    { x: 3, y: 5, color: "grassShade" },
-    { x: 12, y: 11, color: "grassTuftMid" },
+    { x: 4, y: 3, color: "grassTuft" },
+    { x: 3, y: 4, color: "grassShade" },
+    { x: 5, y: 4, color: "grassShade" },
+    { x: 11, y: 10, color: "grassTuftMid" },
+    { x: 10, y: 11, color: "grassShade" },
+    { x: 12, y: 11, color: "grassShade" },
   ],
   [
-    { x: 10, y: 3, color: "grassTuft" },
-    { x: 10, y: 4, color: "grassShade" },
-    { x: 4, y: 13, color: "grassB" },
+    { x: 9, y: 2, color: "grassTuft" },
+    { x: 8, y: 3, color: "grassShade" },
+    { x: 10, y: 3, color: "grassShade" },
+    { x: 3, y: 12, color: "grassTuftMid" },
+    { x: 2, y: 13, color: "grassShade" },
+    { x: 4, y: 13, color: "grassShade" },
   ],
   [
     { x: 6, y: 5, color: "grassTuft" },
-    { x: 6, y: 6, color: "grassShade" },
-    { x: 14, y: 10, color: "grassTuftMid" },
+    { x: 5, y: 6, color: "grassShade" },
+    { x: 7, y: 6, color: "grassShade" },
+    { x: 13, y: 9, color: "grassTuftMid" },
+    { x: 12, y: 10, color: "grassShade" },
+    { x: 14, y: 10, color: "grassShade" },
   ],
   [
-    { x: 2, y: 8, color: "grassTuft" },
-    { x: 2, y: 9, color: "grassShade" },
-    { x: 11, y: 2, color: "grassB" },
+    { x: 2, y: 7, color: "grassTuft" },
+    { x: 1, y: 8, color: "grassShade" },
+    { x: 3, y: 8, color: "grassShade" },
+    { x: 12, y: 4, color: "grassTuftMid" },
+    { x: 11, y: 5, color: "grassShade" },
+    { x: 13, y: 5, color: "grassShade" },
   ],
 ];
 
 const FAIRWAY_MARKS: readonly (readonly Mark[])[] = [
   [
-    { x: 5, y: 7, color: "grassTuft" },
-    { x: 5, y: 8, color: "fairwayEdge" },
+    { x: 5, y: 6, color: "grassTuft" },
+    { x: 4, y: 7, color: "fairwayEdge" },
+    { x: 6, y: 7, color: "fairwayEdge" },
   ],
   [
-    { x: 12, y: 4, color: "grassTuftMid" },
-    { x: 3, y: 13, color: "fairwayEdge" },
+    { x: 11, y: 3, color: "grassTuftMid" },
+    { x: 10, y: 4, color: "fairwayEdge" },
+    { x: 12, y: 4, color: "fairwayEdge" },
   ],
   [
-    { x: 8, y: 11, color: "grassTuft" },
-    { x: 8, y: 12, color: "fairwayEdge" },
+    { x: 8, y: 10, color: "grassTuft" },
+    { x: 7, y: 11, color: "fairwayEdge" },
+    { x: 9, y: 11, color: "fairwayEdge" },
   ],
   [
-    { x: 2, y: 3, color: "grassTuftMid" },
-    { x: 11, y: 9, color: "fairwayEdge" },
+    { x: 2, y: 4, color: "grassTuftMid" },
+    { x: 1, y: 5, color: "fairwayEdge" },
+    { x: 3, y: 5, color: "fairwayEdge" },
   ],
 ];
 
@@ -298,14 +372,17 @@ function paintMarks(
 }
 
 export function paintGrass(ctx: CanvasRenderingContext2D, width: number, height: number) {
-  ctx.fillStyle = WORLD.grassA;
-  ctx.fillRect(0, 0, width, height);
   const tilesX = Math.ceil(width / TILE);
   const tilesY = Math.ceil(height / TILE);
   for (let ty = 0; ty < tilesY; ty += 1) {
     for (let tx = 0; tx < tilesX; tx += 1) {
+      const ox = tx * TILE;
+      const oy = ty * TILE;
+      const checker = (tx + ty) & 1;
+      ctx.fillStyle = checker ? WORLD.grassB : WORLD.grassA;
+      ctx.fillRect(ox, oy, TILE, TILE);
       const variant = tileVariant(tx, ty);
-      paintMarks(ctx, tx * TILE, ty * TILE, ROUGH_MARKS[variant] ?? ROUGH_MARKS[0]!);
+      paintMarks(ctx, ox, oy, ROUGH_MARKS[variant] ?? ROUGH_MARKS[0]!);
     }
   }
 }
@@ -332,7 +409,7 @@ function paintFairwayCorridor(
         ctx.fillRect(x, y, 1, 1);
         continue;
       }
-      ctx.fillStyle = WORLD.fairwayA;
+      ctx.fillStyle = ((x >> 3) + (y >> 3)) & 1 ? WORLD.fairwayB : WORLD.fairwayA;
       ctx.fillRect(x, y, 1, 1);
     }
   }
@@ -359,11 +436,14 @@ export function paintTeePad(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
   ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
   ctx.fillStyle = WORLD.teeHi;
   ctx.fillRect(x + 1, y + 1, w - 2, 1);
+  ctx.fillStyle = WORLD.pathHi;
+  ctx.fillRect(x + 2, y + 2, 1, 1);
   ctx.fillStyle = WORLD.teeSpeck;
   ctx.fillRect(x + 4, y + 4, 1, 1);
   ctx.fillRect(x + 11, y + 7, 1, 1);
   ctx.fillRect(x + 15, y + 3, 1, 1);
   ctx.fillRect(x + 7, y + 9, 1, 1);
+  ctx.fillRect(x + 14, y + 8, 1, 1);
 }
 
 export function paintDirtPath(
@@ -372,20 +452,22 @@ export function paintDirtPath(
   ay: number,
   bx: number,
   by: number,
+  halfW = 4.2,
 ) {
-  const halfW = 2.4;
-  const minX = Math.floor(Math.min(ax, bx) - 4);
-  const maxX = Math.ceil(Math.max(ax, bx) + 4);
-  const minY = Math.floor(Math.min(ay, by) - 4);
-  const maxY = Math.ceil(Math.max(ay, by) + 4);
+  const minX = Math.floor(Math.min(ax, bx) - halfW - 2);
+  const maxX = Math.ceil(Math.max(ax, bx) + halfW + 2);
+  const minY = Math.floor(Math.min(ay, by) - halfW - 2);
+  const maxY = Math.ceil(Math.max(ay, by) + halfW + 2);
   for (let y = minY; y <= maxY; y += 1) {
     for (let x = minX; x <= maxX; x += 1) {
       const d = distToSegment(x + 0.5, y + 0.5, ax, ay, bx, by);
       if (d >= halfW) continue;
-      if (d >= halfW - 1) {
+      if (d >= halfW - 1.2) {
         ctx.fillStyle = WORLD.pathEdge;
-      } else if ((x * 7 + y * 13) % 11 === 0) {
+      } else if ((x * 7 + y * 13) % 9 === 0) {
         ctx.fillStyle = WORLD.pathSpeck;
+      } else if ((x * 5 + y * 11) % 17 === 0) {
+        ctx.fillStyle = WORLD.pathHi;
       } else {
         ctx.fillStyle = WORLD.path;
       }
@@ -394,27 +476,47 @@ export function paintDirtPath(
   }
 }
 
+export function paintBasketGreen(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  const r = 14;
+  for (let y = cy - r; y <= cy + r; y += 1) {
+    for (let x = cx - r; x <= cx + r; x += 1) {
+      const dx = x + 0.5 - cx;
+      const dy = y + 0.5 - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > r) continue;
+      if (d > r - 1.2) {
+        ctx.fillStyle = WORLD.greenEdge;
+      } else {
+        ctx.fillStyle = ((x >> 2) + (y >> 2)) & 1 ? WORLD.greenB : WORLD.greenA;
+      }
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
+
 export function paintWaterPond(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
-  const bank = 3;
+  const bank = 5;
   const r = Math.min(8, Math.floor(Math.min(w, h) / 3));
-  const bankR = r + 1;
+  const bankR = r + 2;
   for (let py = y - bank; py < y + h + bank; py += 1) {
     for (let px = x - bank; px < x + w + bank; px += 1) {
       const inWater = inRoundRect(px, py, x, y, w, h, r);
       const inBank = inRoundRect(px, py, x - bank, y - bank, w + bank * 2, h + bank * 2, bankR);
       if (inWater) {
-        const inner = inRoundRect(px, py, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1));
+        const inner = inRoundRect(px, py, x + 2, y + 2, w - 4, h - 4, Math.max(1, r - 2));
+        const rim = inRoundRect(px, py, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1));
         const localY = py - y;
-        if (!inner) ctx.fillStyle = WORLD.waterDeep;
+        if (!rim) ctx.fillStyle = WORLD.waterDeep;
+        else if (!inner) ctx.fillStyle = WORLD.waterDeep;
         else if (localY <= 2) ctx.fillStyle = WORLD.waterHi;
         else if (localY >= h - 3) ctx.fillStyle = WORLD.waterDeep;
-        else if (localY === 6) ctx.fillStyle = WORLD.waterHi;
+        else if (localY === 6 || localY === 12) ctx.fillStyle = WORLD.waterHi;
         else ctx.fillStyle = WORLD.water;
         ctx.fillRect(px, py, 1, 1);
         continue;
       }
       if (!inBank) continue;
-      const innerBank = inRoundRect(
+      const outer = !inRoundRect(
         px,
         py,
         x - bank + 1,
@@ -423,7 +525,13 @@ export function paintWaterPond(ctx: CanvasRenderingContext2D, x: number, y: numb
         h + bank * 2 - 2,
         bankR,
       );
-      ctx.fillStyle = innerBank ? WORLD.bank : WORLD.bankEdge;
+      if (outer) {
+        ctx.fillStyle = WORLD.bankEdge;
+      } else if ((px * 5 + py * 9) % 13 === 0) {
+        ctx.fillStyle = WORLD.bankSpeck;
+      } else {
+        ctx.fillStyle = WORLD.bank;
+      }
       ctx.fillRect(px, py, 1, 1);
     }
   }
@@ -431,6 +539,7 @@ export function paintWaterPond(ctx: CanvasRenderingContext2D, x: number, y: numb
   ctx.fillRect(x + 10, y + 7, 1, 1);
   ctx.fillRect(x + Math.max(6, w - 16), y + 11, 1, 1);
   ctx.fillRect(x + Math.floor(w / 2), y + 5, 2, 1);
+  ctx.fillRect(x + 8, y + Math.floor(h / 2), 1, 1);
 }
 
 export function paintObStakes(ctx: CanvasRenderingContext2D, x: number, y0: number, y1: number) {
@@ -445,6 +554,140 @@ export function paintObStakes(ctx: CanvasRenderingContext2D, x: number, y0: numb
     ctx.fillStyle = WORLD.obShadow;
     ctx.fillRect(x + 1, y + 8, 2, 1);
   }
+}
+
+export function paintRailFence(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  length: number,
+  axis: "x" | "y",
+) {
+  const step = 8;
+  const posts = Math.max(2, Math.floor(length / step) + 1);
+  for (let i = 0; i < posts; i += 1) {
+    const px = axis === "x" ? x + i * step : x;
+    const py = axis === "y" ? y + i * step : y;
+    ctx.fillStyle = WORLD.fenceEdge;
+    ctx.fillRect(px, py, 3, 8);
+    ctx.fillStyle = WORLD.fence;
+    ctx.fillRect(px, py, 2, 7);
+    ctx.fillStyle = WORLD.fenceRail;
+    ctx.fillRect(px, py + 1, 2, 1);
+    ctx.fillRect(px, py + 4, 2, 1);
+  }
+  for (let i = 0; i < posts - 1; i += 1) {
+    const ax = axis === "x" ? x + i * step + 2 : x;
+    const ay = axis === "y" ? y + i * step + 2 : y + 2;
+    const span = step - 2;
+    ctx.fillStyle = WORLD.fenceEdge;
+    if (axis === "x") {
+      ctx.fillRect(ax, ay, span, 1);
+      ctx.fillRect(ax, ay + 3, span, 1);
+      ctx.fillStyle = WORLD.fenceRail;
+      ctx.fillRect(ax, ay - 1, span, 1);
+      ctx.fillRect(ax, ay + 2, span, 1);
+    } else {
+      ctx.fillRect(ax + 1, ay, 1, span);
+      ctx.fillRect(ax + 1, ay, 1, span);
+      ctx.fillStyle = WORLD.fenceRail;
+      ctx.fillRect(ax, ay, 1, span);
+      ctx.fillRect(ax, ay + 3, 1, span);
+    }
+  }
+}
+
+export function paintHedge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  length: number,
+  axis: "x" | "y",
+) {
+  const thick = 6;
+  const along = Math.max(thick, length);
+  for (let i = 0; i < along; i += 1) {
+    for (let t = 0; t < thick; t += 1) {
+      const px = axis === "x" ? x + i : x + t;
+      const py = axis === "y" ? y + i : y + t;
+      const edge =
+        t === 0 || t === thick - 1 || i === 0 || i === along - 1 || (i + t) % 7 === 0;
+      if (edge && (t === 0 || t === thick - 1 || i === 0 || i === along - 1)) {
+        ctx.fillStyle = WORLD.hedgeEdge;
+      } else if (t <= 1) {
+        ctx.fillStyle = WORLD.hedgeTop;
+      } else if (t >= thick - 2) {
+        ctx.fillStyle = WORLD.hedgeBase;
+      } else {
+        ctx.fillStyle = WORLD.hedgeMid;
+      }
+      ctx.fillRect(px, py, 1, 1);
+    }
+  }
+}
+
+function paintPixel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  color: string,
+  w = 1,
+  h = 1,
+) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, w, h);
+}
+
+/** Clubhouse / shed / cabin — FireRed town readability, original silhouette. */
+export function paintBuilding(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  kind: "clubhouse" | "shed" | "cabin",
+) {
+  if (kind === "clubhouse") {
+    const x = cx - 20;
+    const y = cy - 28;
+    paintPixel(ctx, x + 2, y + 26, WORLD.wallEdge, 36, 2);
+    paintPixel(ctx, x + 4, y + 10, WORLD.wallShade, 32, 16);
+    paintPixel(ctx, x + 4, y + 10, WORLD.wall, 30, 14);
+    paintPixel(ctx, x + 2, y + 4, WORLD.roofEdge, 36, 8);
+    paintPixel(ctx, x + 4, y + 4, WORLD.roof, 32, 6);
+    paintPixel(ctx, x + 6, y + 4, WORLD.roofHi, 28, 2);
+    paintPixel(ctx, x + 6, y + 16, WORLD.awningB, 28, 3);
+    for (let i = 0; i < 7; i += 1) {
+      paintPixel(ctx, x + 6 + i * 4, y + 16, i % 2 === 0 ? WORLD.awningA : WORLD.awningB, 4, 3);
+    }
+    paintPixel(ctx, x + 10, y + 20, WORLD.door, 6, 6);
+    paintPixel(ctx, x + 11, y + 21, WORLD.window, 2, 2);
+    paintPixel(ctx, x + 24, y + 12, WORLD.window, 6, 4);
+    paintPixel(ctx, x + 25, y + 13, WORLD.roofHi, 4, 2);
+    paintPixel(ctx, x + 4, y + 10, WORLD.wallEdge, 30, 1);
+    return;
+  }
+  if (kind === "shed") {
+    const x = cx - 12;
+    const y = cy - 20;
+    paintPixel(ctx, x + 1, y + 18, WORLD.wallEdge, 22, 2);
+    paintPixel(ctx, x + 2, y + 8, WORLD.woodShade, 20, 10);
+    paintPixel(ctx, x + 2, y + 8, WORLD.wood, 18, 9);
+    paintPixel(ctx, x + 1, y + 4, WORLD.roofEdge, 22, 5);
+    paintPixel(ctx, x + 2, y + 4, WORLD.roof, 20, 4);
+    paintPixel(ctx, x + 4, y + 4, WORLD.roofHi, 16, 1);
+    paintPixel(ctx, x + 8, y + 12, WORLD.door, 6, 6);
+    paintPixel(ctx, x + 14, y + 10, WORLD.window, 4, 3);
+    return;
+  }
+  const x = cx - 14;
+  const y = cy - 22;
+  paintPixel(ctx, x + 1, y + 20, WORLD.wallEdge, 26, 2);
+  paintPixel(ctx, x + 2, y + 10, WORLD.wallShade, 24, 10);
+  paintPixel(ctx, x + 2, y + 10, WORLD.wall, 22, 9);
+  paintPixel(ctx, x + 0, y + 4, WORLD.roofEdge, 28, 7);
+  paintPixel(ctx, x + 2, y + 4, WORLD.roof, 24, 5);
+  paintPixel(ctx, x + 4, y + 4, WORLD.roofHi, 20, 2);
+  paintPixel(ctx, x + 8, y + 14, WORLD.door, 5, 6);
+  paintPixel(ctx, x + 16, y + 12, WORLD.window, 5, 4);
 }
 
 export function paintBasket(ctx: CanvasRenderingContext2D) {
@@ -463,11 +706,30 @@ export function paintShadow(ctx: CanvasRenderingContext2D) {
   });
 }
 
+function paintSceneryPaths(ctx: CanvasRenderingContext2D, scenery: CourseScenery | undefined) {
+  if (!scenery) return;
+  for (const path of scenery.paths ?? []) {
+    paintDirtPath(ctx, path.ax, path.ay, path.bx, path.by);
+  }
+}
+
+function paintSceneryProps(ctx: CanvasRenderingContext2D, scenery: CourseScenery | undefined) {
+  if (!scenery) return;
+  for (const fence of scenery.fences ?? []) {
+    if (fence.kind === "hedge") paintHedge(ctx, fence.x, fence.y, fence.length, fence.axis);
+    else paintRailFence(ctx, fence.x, fence.y, fence.length, fence.axis);
+  }
+  for (const building of scenery.buildings ?? []) {
+    paintBuilding(ctx, building.x, building.y, building.kind);
+  }
+}
+
 export function paintCourseTerrain(
   ctx: CanvasRenderingContext2D,
   holes: readonly HoleDef[],
   worldW: number,
   worldH: number,
+  scenery?: CourseScenery,
 ) {
   paintGrass(ctx, worldW, worldH);
   for (const hole of holes) {
@@ -483,16 +745,22 @@ export function paintCourseTerrain(
       if (!a || !b) continue;
       paintDirtPath(ctx, a.x, a.y, b.x, b.y);
     }
+  }
+  paintSceneryPaths(ctx, scenery);
+  for (const hole of holes) {
+    paintBasketGreen(ctx, hole.basket.x, hole.basket.y);
     paintTeePad(ctx, hole.tee.x, hole.tee.y);
     for (const pond of hole.water) {
       paintWaterPond(ctx, pond.x, pond.y, pond.w, pond.h);
     }
     if (hole.obX !== null) {
-      const y0 = Math.min(hole.tee.y, hole.basket.y) - 48;
-      const y1 = Math.max(hole.tee.y, hole.basket.y) + 48;
+      const ys = [hole.tee.y, hole.basket.y, ...hole.fairway.map((p) => p.y)];
+      const y0 = Math.min(...ys) - 48;
+      const y1 = Math.max(...ys) + 48;
       paintObStakes(ctx, hole.obX, y0, y1);
     }
   }
+  paintSceneryProps(ctx, scenery);
 }
 
 export function treeRows(variant = 0): string[] {

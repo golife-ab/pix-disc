@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { PRACTICE } from "@/content/courses/practice";
 import { practiceCourse } from "@/content/courses/practice";
+import { JARVA_FRONT9 } from "@/content/courses/jarva-front9";
 import {
   BASKET_H,
   BASKET_W,
@@ -13,9 +14,13 @@ import {
   WORLD,
   basketRows,
   paintBasket,
+  paintBuilding,
   paintCourseTerrain,
+  paintDirtPath,
   paintGrass,
+  paintHedge,
   paintObStakes,
+  paintRailFence,
   paintShadow,
   paintTeePad,
   paintTree,
@@ -75,8 +80,8 @@ function countColor(pixels: PixelMap, color: string): number {
 }
 
 describe("världssprites", () => {
-  test("träd är 16×24 med outline och tre gröna", () => {
-    expect(TREE_VARIANT_COUNT).toBe(2);
+  test("träd är 16×24 med outline och tre varianter", () => {
+    expect(TREE_VARIANT_COUNT).toBe(3);
     for (let variant = 0; variant < TREE_VARIANT_COUNT; variant += 1) {
       const rows = treeRows(variant);
       expect(rows).toHaveLength(TREE_H);
@@ -87,6 +92,7 @@ describe("världssprites", () => {
       expect(rows.some((row) => row.includes("t"))).toBe(true);
     }
     expect(treeRows(0).join("\n")).not.toBe(treeRows(1).join("\n"));
+    expect(treeRows(1).join("\n")).not.toBe(treeRows(2).join("\n"));
   });
 
   test("korg har rött band, kedjor och stolpe", () => {
@@ -122,7 +128,7 @@ describe("världssprites", () => {
 });
 
 describe("fält-tiles", () => {
-  test("gräs är mint med tufts, inte mörk skog", () => {
+  test("gräs är mint med V-tufts och checker-tiles", () => {
     const pixels = capture(32, 32, (ctx) => paintGrass(ctx, 32, 32));
     const colors = colorsOf(pixels);
     expect(colors.has(WORLD.grassA)).toBe(true);
@@ -131,13 +137,17 @@ describe("fält-tiles", () => {
     expect(colors.has(WORLD.grassShade)).toBe(true);
     for (const muddy of MUDDY) expect(colors.has(muddy)).toBe(false);
     expect(countColor(pixels, WORLD.grassTuft)).toBeGreaterThan(0);
-    expect(countColor(pixels, WORLD.grassTuft)).toBeLessThan(32);
+    expect(countColor(pixels, WORLD.grassTuft)).toBeLessThan(48);
+    // V-tuft: tip + two shade feet
+    expect(pixels.get("4,3")).toBe(WORLD.grassTuft);
+    expect(pixels.get("3,4")).toBe(WORLD.grassShade);
+    expect(pixels.get("5,4")).toBe(WORLD.grassShade);
   });
 
   test("tilevarianter skiljer tuft-lägen", () => {
     const pixels = capture(32, 16, (ctx) => paintGrass(ctx, 32, 16));
-    expect(pixels.get("3,4")).toBe(WORLD.grassTuft);
-    expect(pixels.get("16,4")).not.toBe(WORLD.grassTuft);
+    expect(pixels.get("4,3")).toBe(WORLD.grassTuft);
+    expect(pixels.get("20,3")).not.toBe(WORLD.grassTuft);
   });
 
   test("tee har sandkant, vatten har bank och rundade hörn", () => {
@@ -153,6 +163,36 @@ describe("fält-tiles", () => {
     expect(pondColors.has(WORLD.waterHi)).toBe(true);
     expect(pond.get("6,6")).not.toBe(WORLD.water);
     expect(pond.get("22,16")).toBe(WORLD.water);
+    expect(countColor(pond, WORLD.bank) + countColor(pond, WORLD.bankEdge)).toBeGreaterThan(80);
+  });
+
+  test("dirt path är bred med kant och speck", () => {
+    const pixels = capture(40, 20, (ctx) => paintDirtPath(ctx, 4, 10, 36, 10));
+    const colors = colorsOf(pixels);
+    expect(colors.has(WORLD.path)).toBe(true);
+    expect(colors.has(WORLD.pathEdge)).toBe(true);
+    expect(countColor(pixels, WORLD.path)).toBeGreaterThan(40);
+  });
+
+  test("staket och häck använder FireRed-läsbara färger", () => {
+    const rail = capture(48, 16, (ctx) => paintRailFence(ctx, 2, 2, 40, "x"));
+    expect(colorsOf(rail).has(WORLD.fence)).toBe(true);
+    expect(colorsOf(rail).has(WORLD.fenceEdge)).toBe(true);
+
+    const hedge = capture(48, 12, (ctx) => paintHedge(ctx, 2, 2, 40, "x"));
+    expect(colorsOf(hedge).has(WORLD.hedgeTop)).toBe(true);
+    expect(colorsOf(hedge).has(WORLD.hedgeMid)).toBe(true);
+    expect(colorsOf(hedge).has(WORLD.hedgeEdge)).toBe(true);
+  });
+
+  test("byggnader har tak, vägg och dörr", () => {
+    for (const kind of ["clubhouse", "shed", "cabin"] as const) {
+      const pixels = capture(64, 48, (ctx) => paintBuilding(ctx, 32, 40, kind));
+      const colors = colorsOf(pixels);
+      expect(colors.has(WORLD.roof) || colors.has(WORLD.wood)).toBe(true);
+      expect(colors.has(WORLD.door)).toBe(true);
+      expect(colors.has(WORLD.wallEdge) || colors.has(WORLD.roofEdge)).toBe(true);
+    }
   });
 
   test("OB-pinnar är cream med mörk kontur", () => {
@@ -162,17 +202,24 @@ describe("fält-tiles", () => {
     expect(colors.has(WORLD.obEdge)).toBe(true);
   });
 
-  test("övningshålet ritar fairwaykant, damm och OB", () => {
+  test("övningshålet ritar fairway, damm, OB, path, staket och hus", () => {
+    const course = practiceCourse();
     const { w, h } = PRACTICE.world;
-    const pixels = capture(w, h, (ctx) => paintCourseTerrain(ctx, practiceCourse().holes, w, h));
+    const pixels = capture(w, h, (ctx) =>
+      paintCourseTerrain(ctx, course.holes, w, h, course.scenery),
+    );
     const colors = colorsOf(pixels);
     expect(colors.has(WORLD.fairwayA)).toBe(true);
-    expect(colors.has(WORLD.fairwayB)).toBe(false);
+    expect(colors.has(WORLD.fairwayB)).toBe(true);
     expect(colors.has(WORLD.fairwayEdge)).toBe(true);
     expect(colors.has(WORLD.water)).toBe(true);
     expect(colors.has(WORLD.bankEdge)).toBe(true);
     expect(colors.has(WORLD.ob)).toBe(true);
     expect(colors.has(WORLD.tee)).toBe(true);
+    expect(colors.has(WORLD.path)).toBe(true);
+    expect(colors.has(WORLD.fence) || colors.has(WORLD.hedgeMid)).toBe(true);
+    expect(colors.has(WORLD.roof) || colors.has(WORLD.wall)).toBe(true);
+    expect(colors.has(WORLD.greenA)).toBe(true);
     expect(pixels.get(`${String(PRACTICE.tee.x)},${String(PRACTICE.tee.y)}`)).toBe(WORLD.tee);
     expect(pixels.get(`${String(PRACTICE.water.x + 20)},${String(PRACTICE.water.y + 20)}`)).toBe(
       WORLD.water,
@@ -181,6 +228,27 @@ describe("fält-tiles", () => {
       40,
     );
     expect(TILE).toBe(16);
+    expect(course.scenery?.buildings?.length).toBeGreaterThan(0);
+    expect(course.scenery?.fences?.length).toBeGreaterThan(0);
+    expect(course.scenery?.paths?.length).toBeGreaterThan(0);
+  });
+
+  test("Front9 har parksceneri", () => {
+    expect(JARVA_FRONT9.scenery?.buildings?.length).toBeGreaterThan(0);
+    expect(JARVA_FRONT9.scenery?.fences?.length).toBeGreaterThan(0);
+    const { w, h } = JARVA_FRONT9.world;
+    const pixels = capture(Math.min(w, 400), Math.min(h, 300), (ctx) =>
+      paintCourseTerrain(
+        ctx,
+        JARVA_FRONT9.holes.slice(0, 2),
+        Math.min(w, 400),
+        Math.min(h, 300),
+        JARVA_FRONT9.scenery,
+      ),
+    );
+    const colors = colorsOf(pixels);
+    expect(colors.has(WORLD.path)).toBe(true);
+    expect(colors.has(WORLD.grassA)).toBe(true);
   });
 
   test("dogleg-fairway ritar gräs längs böjen, inte bara tee→korg", () => {
