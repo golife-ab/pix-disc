@@ -1,4 +1,4 @@
-import { isFirebaseConfigured } from "@/cloud/config";
+import { isFirebaseConfigured, publicFirebaseEnv } from "@/cloud/config";
 import { rtdbClient } from "@/cloud/firebase-client";
 import { createLocalLobbyBackend } from "@/cloud/lobby-local";
 import { createRtdbLobbyBackend } from "@/cloud/lobby-rtdb";
@@ -16,7 +16,7 @@ export function getLobbyBackend(): LobbyBackend {
 }
 
 export function lobbyNetworkLabel(
-  env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {},
+  env: Record<string, string | undefined> = publicFirebaseEnv(),
 ): string {
   return isFirebaseConfigured(env) ? "FIREBASE RUM" : "LOKALT RUM";
 }

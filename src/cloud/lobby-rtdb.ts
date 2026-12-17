@@ -1,4 +1,4 @@
-import { isFirebaseConfigured } from "@/cloud/config";
+import { isFirebaseConfigured, publicFirebaseEnv } from "@/cloud/config";
 import { lobbyRoomToRecord, recordToLobbyRoom, hostRecord, type RtdbRoomRecord } from "@/cloud/room-record";
 import { roomPath, roomSeatPath } from "@/cloud/rtdb-paths";
 import {
@@ -65,7 +65,7 @@ export async function joinRtdbRoom(
 }
 
 export function rtdbLobbyAvailable(
-  env: Record<string, string | undefined> = typeof process !== "undefined" ? process.env : {},
+  env: Record<string, string | undefined> = publicFirebaseEnv(),
 ): boolean {
   return isFirebaseConfigured(env);
 }

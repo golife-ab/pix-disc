@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import {
+  FIREBASE_PUBLIC_ENV_KEYS,
   isFirebaseConfigured,
   isFirebaseProfileConfigured,
+  publicFirebaseEnv,
   readFirebaseProfileConfig,
   readFirebaseWebConfig,
 } from "@/cloud/config";
@@ -24,6 +28,22 @@ test("profil räcker utan RTDB-url", () => {
   expect(isFirebaseProfileConfigured(profileEnv)).toBe(true);
   expect(isFirebaseConfigured(profileEnv)).toBe(false);
   expect(readFirebaseProfileConfig(profileEnv)?.projectId).toBe("pixdisc-golife");
+});
+
+test("Next inlinar bara statiska process.env.NEXT_PUBLIC_* i klienten", () => {
+  const src = readFileSync(fileURLToPath(new URL("./config.ts", import.meta.url)), "utf8");
+  expect(FIREBASE_PUBLIC_ENV_KEYS.length).toBe(5);
+  for (const key of FIREBASE_PUBLIC_ENV_KEYS) {
+    expect(src).toContain(`process.env.${key}`);
+  }
+  expect(src).toContain("export function publicFirebaseEnv");
+});
+
+test("publicFirebaseEnv speglar NEXT_PUBLIC-nycklarna", () => {
+  const env = publicFirebaseEnv();
+  for (const key of FIREBASE_PUBLIC_ENV_KEYS) {
+    expect(Object.hasOwn(env, key)).toBe(true);
+  }
 });
 
 test("lobby kräver DATABASE_URL", () => {
