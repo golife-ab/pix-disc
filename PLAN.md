@@ -231,9 +231,9 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 - [x] Scorekort-modul: slag, mot par, personbästa i `localStorage`.
 - [x] Spela Front9 i Phaser (`B`): efter korg går man till nästa tee (skickas inte). `O` tillbaka till övning.
 - [x] Scorekort-HUD under rundan + personbästa vid rundslut.
-- Hot-seat. Turmarkering enligt regeln längst från korgen. Kast är inte låsta. Man kan byta spelare och kasta utan att vänta.
-- Nästa hål öppnar inte förrän alla är klara med hålet.
-- Korta chiptune-signaler via Web Audio för kast, korg och birdie.
+- [x] Hot-seat. Turmarkering enligt regeln längst från korgen. Kast är inte låsta. Man kan byta spelare och kasta utan att vänta.
+- [x] Nästa hål öppnar inte förrän alla är klara med hålet.
+- [x] Korta chiptune-signaler via Web Audio för kast, korg och birdie.
 
 ### Fas 4 — Klirr
 
