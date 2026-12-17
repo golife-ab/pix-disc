@@ -11,6 +11,8 @@ type PixScene = {
   course: { id: string };
   obMark: { x: number; y: number } | null;
   hole: { strokes: number; complete: boolean };
+  bag: { slot: number; holding: boolean; open: boolean };
+  selectedDisc: { id: string };
   group: {
     activePlayerId: string;
     players: Array<{ id: string; name: string }>;
@@ -35,6 +37,8 @@ async function readPix(page: Page): Promise<PixScene> {
       course: { id: pix.course.id },
       obMark: pix.obMark,
       hole: { strokes: pix.hole.strokes, complete: pix.hole.complete },
+      bag: { slot: pix.bag.slot, holding: pix.bag.holding, open: pix.bag.open },
+      selectedDisc: { id: pix.selectedDisc.id },
       group: {
         activePlayerId: pix.group.activePlayerId,
         players: pix.group.players.map((p) => ({ id: p.id, name: p.name })),
@@ -98,7 +102,21 @@ test.describe("practice / Front9 smoke", () => {
     expect(loaded.mode).toBe("walk");
     expect(loaded.course.id).toBe("practice");
     expect(loaded.group.players.length).toBe(1);
+    expect(loaded.bag.holding).toBe(true);
+    expect(loaded.selectedDisc.id).toBe("fairway");
     const shotLoaded = await shot(page, "01-app-loaded.png");
+
+    // Väska while holding (tee): V opens menu, select putter
+    await tapKey(page, "v");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("bag");
+    const shotBagHold = await shot(page, "09-bag-holding.png");
+    await tapKey(page, "ArrowDown");
+    await tapKey(page, "Enter");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("walk");
+    const afterBagHold = await readPix(page);
+    expect(afterBagHold.bag.holding).toBe(true);
+    expect(afterBagHold.selectedDisc.id).toBe("putter");
+    expect(afterBagHold.bag.slot).toBe(0);
 
     // Hot-seat before any strokes: H adds Gäst, T cycles active player
     await tapKey(page, "h");
@@ -139,7 +157,19 @@ test.describe("practice / Front9 smoke", () => {
       .toBe("walk");
     const afterLie = await readPix(page);
     expect(afterLie.hole.strokes).toBeGreaterThanOrEqual(1);
+    expect(afterLie.bag.holding).toBe(false);
     const shotLie = await shot(page, "06-after-lie.png");
+
+    // Väska empty-handed (disc on ground): V still swaps into hand
+    await tapKey(page, "v");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("bag");
+    const shotBagEmpty = await shot(page, "10-bag-empty.png");
+    await tapKey(page, "ArrowDown");
+    await tapKey(page, "Enter");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("walk");
+    const afterBagEmpty = await readPix(page);
+    expect(afterBagEmpty.bag.holding).toBe(true);
+    expect(afterBagEmpty.selectedDisc.id).toBe("mid");
 
     // Front9 via B
     await tapKey(page, "b");
@@ -174,6 +204,8 @@ test.describe("practice / Front9 smoke", () => {
     expect(shotLie).toContain("06-after-lie.png");
     expect(shotFront9).toContain("07-front9.png");
     expect(shotOb).toContain("08-ob-or-lie.png");
+    expect(shotBagHold).toContain("09-bag-holding.png");
+    expect(shotBagEmpty).toContain("10-bag-empty.png");
     void afterObProbe.obMark;
   });
 });

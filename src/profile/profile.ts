@@ -5,6 +5,8 @@ export type Profile = {
   name: string;
   shirt: number;
   hat: number;
+  /** Senast valda disc i startväskan (0 putter, 1 mid, 2 fairway). */
+  discSlot: number;
   updatedAt: string;
 };
 
@@ -13,7 +15,11 @@ export type ProfileStore = {
   setItem(key: string, value: string): void;
 };
 
-function isProfile(value: unknown): value is Profile {
+function wrapDiscSlot(slot: number): number {
+  return ((slot % 3) + 3) % 3;
+}
+
+function isProfile(value: unknown): value is Omit<Profile, "discSlot"> & { discSlot?: number } {
   if (!value || typeof value !== "object") return false;
   const profile = value as Partial<Profile>;
   return (
@@ -21,8 +27,16 @@ function isProfile(value: unknown): value is Profile {
     typeof profile.name === "string" &&
     typeof profile.shirt === "number" &&
     typeof profile.hat === "number" &&
-    typeof profile.updatedAt === "string"
+    typeof profile.updatedAt === "string" &&
+    (profile.discSlot === undefined || typeof profile.discSlot === "number")
   );
+}
+
+function withDiscSlot(profile: Omit<Profile, "discSlot"> & { discSlot?: number }): Profile {
+  return {
+    ...profile,
+    discSlot: wrapDiscSlot(profile.discSlot ?? 2),
+  };
 }
 
 export function loadProfile(store: ProfileStore, now: string, createId: () => string): Profile {
@@ -30,7 +44,7 @@ export function loadProfile(store: ProfileStore, now: string, createId: () => st
   if (raw) {
     try {
       const parsed: unknown = JSON.parse(raw);
-      if (isProfile(parsed)) return parsed;
+      if (isProfile(parsed)) return withDiscSlot(parsed);
     } catch {
       // Skriv över en trasig profil.
     }
@@ -41,6 +55,7 @@ export function loadProfile(store: ProfileStore, now: string, createId: () => st
     name: "Spelare",
     shirt: 0,
     hat: 1,
+    discSlot: 2,
     updatedAt: now,
   };
   store.setItem(PROFILE_KEY, JSON.stringify(profile));
