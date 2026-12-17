@@ -3,7 +3,20 @@ import { holeFieldCm } from "@/content/courses/field";
 import { JARVA_FRONT9 } from "@/content/courses/jarva-front9";
 import { practiceCourse } from "@/content/courses/practice";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
-import { discBySlot, type BagDisc } from "@/content/discs";
+import { type BagDisc } from "@/content/discs";
+import {
+  bagMenuRows,
+  closeBag,
+  moveBagCursor,
+  openBag,
+  pickSlot,
+  pickUpDisc,
+  releaseAfterThrow,
+  selectFromBag,
+  selectedDisc,
+  starterBagState,
+  type BagState,
+} from "@/game/sim/bag";
 import { simulateThrow, type Flight } from "@/game/sim/flight";
 import { cos1024, sin1024 } from "@/game/sim/trig";
 import { type HoleState } from "@/game/sim/hole";
@@ -58,7 +71,7 @@ const WALK_CM_PER_SEC = 1400;
 const SHIRTS = ["#e8d5a3", "#d64545", "#3d6fd4", "#f0c93a", "#7d4ea3", "#e07a32", "#2b2b2b", "#f4f4f4"];
 const HATS = ["#8a5a32", "#c43737", "#2c4fa8", "#e2c14b", "#4e8a3a", "#6a3d86", "#1c1c1c", "#ececec"];
 
-type Mode = "walk" | "aim" | "power" | "fly" | "clothes";
+type Mode = "walk" | "aim" | "power" | "fly" | "clothes" | "bag";
 
 function mod(value: number, span: number): number {
   const remainder = value % span;
@@ -101,8 +114,8 @@ export class PracticeScene extends Phaser.Scene {
   private scorecard: RoundScorecard = emptyScorecard("practice");
   private personalBest: PersonalBest | null = null;
   private roundDone = false;
-  private bagSlot = 2;
-  private selectedDisc: BagDisc = discBySlot(2);
+  private bag: BagState = starterBagState(2);
+  private selectedDisc: BagDisc = selectedDisc(starterBagState(2));
   private hintFlashUntil = 0;
   private gateFlashUntil = 0;
   private korgUntil = 0;
@@ -113,6 +126,8 @@ export class PracticeScene extends Phaser.Scene {
   private playerShadow!: Phaser.GameObjects.Image;
   private disc!: Phaser.GameObjects.Image;
   private discShadow!: Phaser.GameObjects.Image;
+  private heldDisc!: Phaser.GameObjects.Image;
+  private heldShadow!: Phaser.GameObjects.Image;
   private basketSprite!: Phaser.GameObjects.Image;
   private treeSprites: Phaser.GameObjects.Image[] = [];
   private worldGfx!: Phaser.GameObjects.Graphics;
@@ -133,6 +148,7 @@ export class PracticeScene extends Phaser.Scene {
     o: Phaser.Input.Keyboard.Key;
     h: Phaser.Input.Keyboard.Key;
     t: Phaser.Input.Keyboard.Key;
+    v: Phaser.Input.Keyboard.Key;
   };
 
   constructor() {
@@ -182,6 +198,8 @@ export class PracticeScene extends Phaser.Scene {
     this.player = this.add.image(this.layout.tee.x, this.layout.tee.y, "player").setOrigin(0.5, 1);
     this.discShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
     this.disc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
+    this.heldShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
+    this.heldDisc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
     this.basketSprite = this.add
       .image(this.layout.basket.x, this.layout.basket.y, "basket")
       .setOrigin(0.5, 1)
@@ -198,6 +216,8 @@ export class PracticeScene extends Phaser.Scene {
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error("Tangentbordet saknas.");
     this.rosterNames = [this.profile.name || "Spelare"];
+    this.bag = starterBagState(this.profile.discSlot);
+    this.selectedDisc = selectedDisc(this.bag);
     this.keys = keyboard.addKeys({
       up: Phaser.Input.Keyboard.KeyCodes.UP,
       down: Phaser.Input.Keyboard.KeyCodes.DOWN,
@@ -214,6 +234,7 @@ export class PracticeScene extends Phaser.Scene {
       o: Phaser.Input.Keyboard.KeyCodes.O,
       h: Phaser.Input.Keyboard.KeyCodes.H,
       t: Phaser.Input.Keyboard.KeyCodes.T,
+      v: Phaser.Input.Keyboard.KeyCodes.V,
     }) as PracticeScene["keys"];
     keyboard.addCapture([
       "UP",
@@ -231,6 +252,7 @@ export class PracticeScene extends Phaser.Scene {
       "O",
       "H",
       "T",
+      "V",
     ]);
     this.beginHole(0, true);
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
@@ -282,22 +304,31 @@ export class PracticeScene extends Phaser.Scene {
     const dt = delta / 1000;
     if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.onEsc();
     if (Phaser.Input.Keyboard.JustDown(this.keys.c) && this.mode === "walk") this.mode = "clothes";
+    if (Phaser.Input.Keyboard.JustDown(this.keys.v) && this.mode === "walk") this.openBagMenu();
+    else if (Phaser.Input.Keyboard.JustDown(this.keys.v) && this.mode === "bag") this.closeBagMenu();
     if (Phaser.Input.Keyboard.JustDown(this.keys.enter) && this.mode === "clothes") this.closeClothes();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.enter) && this.mode === "bag") this.confirmBag();
     if (this.mode === "walk") {
       this.pickDisc();
       this.switchCourse();
       if (Phaser.Input.Keyboard.JustDown(this.keys.t)) this.switchHotSeat();
       if (Phaser.Input.Keyboard.JustDown(this.keys.h)) this.toggleGuest();
     }
+    if (this.mode === "bag") this.steerBag();
     if (Phaser.Input.Keyboard.JustDown(this.keys.space)) this.onSpace(time);
 
-    if (this.mode === "walk") this.walk(dt);
+    if (this.mode === "walk") {
+      this.walk(dt);
+      this.autoPickUpIfAtLie();
+    }
     if (this.mode === "aim") this.steer(dt);
     if (this.mode === "power") this.sweepPower(time);
     if (this.mode === "fly") this.advanceFlight(time);
     if (this.mode === "clothes") this.recolor();
 
     this.placePlayer();
+    this.placeHeldDisc();
+    if (this.mode === "walk" || this.mode === "bag") this.syncDiscRest();
     this.drawAim();
     this.drawHud(time);
   }
@@ -442,6 +473,8 @@ export class PracticeScene extends Phaser.Scene {
       previousLie: { ...this.previousLie },
       playerX: this.playerX,
       playerY: this.playerY,
+      bagSlot: this.bag.slot,
+      holding: this.bag.holding,
     });
   }
 
@@ -454,6 +487,12 @@ export class PracticeScene extends Phaser.Scene {
     this.previousLie = { ...runtime.previousLie };
     this.playerX = runtime.playerX;
     this.playerY = runtime.playerY;
+    this.bag = {
+      ...starterBagState(runtime.bagSlot),
+      holding: runtime.holding,
+      open: false,
+    };
+    this.selectedDisc = selectedDisc(this.bag);
     this.syncHoleFromGroup();
     this.syncDiscRest();
   }
@@ -485,6 +524,10 @@ export class PracticeScene extends Phaser.Scene {
 
   private onSpace(time: number) {
     ensureAudio();
+    if (this.mode === "bag") {
+      this.confirmBag();
+      return;
+    }
     if (this.mode === "walk") {
       const player = { x: this.playerX, y: this.playerY };
       if (this.roundDone) {
@@ -507,6 +550,7 @@ export class PracticeScene extends Phaser.Scene {
         this.hintFlashUntil = time + 1400;
         return;
       }
+      if (!this.bag.holding) this.setBag(pickUpDisc(this.bag));
       this.mode = "aim";
       this.disc.setVisible(true);
       this.discShadow.setVisible(true);
@@ -543,6 +587,7 @@ export class PracticeScene extends Phaser.Scene {
     if (!this.obMark) return;
     this.obRetrieved = true;
     this.discCm = { ...this.obMark };
+    this.setBag(pickUpDisc(this.bag));
     this.syncDiscRest();
     this.persistActiveRuntime();
   }
@@ -567,7 +612,7 @@ export class PracticeScene extends Phaser.Scene {
       this.layout.par,
       previousActive,
     );
-    this.runtimes = freshRuntimesForGroup(this.group, teeCm);
+    this.runtimes = freshRuntimesForGroup(this.group, teeCm, this.bag.slot);
     if (keepWalk) {
       for (const runtime of this.runtimes.values()) {
         runtime.playerX = keepWalk.x;
@@ -578,6 +623,7 @@ export class PracticeScene extends Phaser.Scene {
     if (index === 0) this.scorecard = emptyScorecard(this.course.id);
     this.hyzer = 0;
     this.mode = "walk";
+    this.setBag({ ...starterBagState(this.bag.slot), holding: true });
     this.basketSprite.setPosition(this.layout.basket.x, this.layout.basket.y).setDepth(this.layout.basket.y);
     this.spawnTrees();
     this.applyActiveRuntime();
@@ -602,11 +648,58 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private pickDisc() {
-    if (Phaser.Input.Keyboard.JustDown(this.keys.one)) this.bagSlot = 0;
-    else if (Phaser.Input.Keyboard.JustDown(this.keys.two)) this.bagSlot = 1;
-    else if (Phaser.Input.Keyboard.JustDown(this.keys.three)) this.bagSlot = 2;
+    if (Phaser.Input.Keyboard.JustDown(this.keys.one)) this.setBag(pickSlot(this.bag, 0));
+    else if (Phaser.Input.Keyboard.JustDown(this.keys.two)) this.setBag(pickSlot(this.bag, 1));
+    else if (Phaser.Input.Keyboard.JustDown(this.keys.three)) this.setBag(pickSlot(this.bag, 2));
     else return;
-    this.selectedDisc = discBySlot(this.bagSlot);
+    this.saveDiscChoice();
+    this.syncDiscRest();
+    this.persistActiveRuntime();
+  }
+
+  private openBagMenu() {
+    this.setBag(openBag(this.bag));
+    this.mode = "bag";
+  }
+
+  private steerBag() {
+    if (Phaser.Input.Keyboard.JustDown(this.keys.up) || Phaser.Input.Keyboard.JustDown(this.keys.left)) {
+      this.setBag(moveBagCursor(this.bag, -1));
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.down) || Phaser.Input.Keyboard.JustDown(this.keys.right)) {
+      this.setBag(moveBagCursor(this.bag, 1));
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.one)) this.setBag({ ...this.bag, cursor: 0 });
+    else if (Phaser.Input.Keyboard.JustDown(this.keys.two)) this.setBag({ ...this.bag, cursor: 1 });
+    else if (Phaser.Input.Keyboard.JustDown(this.keys.three)) this.setBag({ ...this.bag, cursor: 2 });
+  }
+
+  private confirmBag() {
+    this.setBag(selectFromBag(this.bag));
+    this.mode = "walk";
+    this.saveDiscChoice();
+    this.syncDiscRest();
+    this.persistActiveRuntime();
+  }
+
+  private closeBagMenu() {
+    this.setBag(closeBag(this.bag));
+    this.mode = "walk";
+  }
+
+  private setBag(next: BagState) {
+    this.bag = next;
+    this.selectedDisc = selectedDisc(next);
+  }
+
+  private saveDiscChoice() {
+    this.profile = {
+      ...this.profile,
+      discSlot: this.bag.slot,
+      updatedAt: new Date().toISOString(),
+    };
+    saveProfile(window.localStorage, this.profile);
+    this.registry.set("profile", this.profile);
   }
 
   private onEsc() {
@@ -614,6 +707,10 @@ export class PracticeScene extends Phaser.Scene {
       this.mode = "walk";
       this.hyzer = 0;
       this.syncDiscRest();
+      return;
+    }
+    if (this.mode === "bag") {
+      this.closeBagMenu();
       return;
     }
     if (this.mode === "clothes") this.closeClothes();
@@ -645,8 +742,19 @@ export class PracticeScene extends Phaser.Scene {
     this.paintCurrentPlayer();
   }
 
+  private autoPickUpIfAtLie() {
+    if (this.discInBasket || this.roundDone) return;
+    if (this.activePlayer().complete) return;
+    if (this.bag.holding) return;
+    const player = { x: this.playerX, y: this.playerY };
+    if (!canThrowFrom(player, this.discCm, this.obMark, this.obRetrieved)) return;
+    this.setBag(pickUpDisc(this.bag));
+    this.persistActiveRuntime();
+  }
+
   private throwDisc(time: number) {
     const playerId = this.group.activePlayerId;
+    this.setBag(releaseAfterThrow(this.bag));
     const started = beginThrowFromOb(this.discCm, this.obMark);
     const origin = started.origin;
     this.previousLie = { ...origin };
@@ -739,9 +847,26 @@ export class PracticeScene extends Phaser.Scene {
     const x = this.cmToPx(this.discCm.x);
     const y = this.cmToPx(this.discCm.y);
     const lift = this.discInBasket ? 12 : 0;
-    this.discShadow.setPosition(x, y).setDepth(y).setVisible(true);
-    this.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
+    const hideGround = this.bag.holding && !this.discInBasket;
+    this.discShadow.setPosition(x, y).setDepth(y).setVisible(!hideGround);
+    this.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(!hideGround);
     this.disc.setRotation(0);
+  }
+
+  private placeHeldDisc() {
+    if (this.mode === "aim" || this.mode === "power" || this.mode === "fly" || !this.bag.holding) {
+      this.heldDisc.setVisible(false);
+      this.heldShadow.setVisible(false);
+      return;
+    }
+    const px = this.cmToPx(this.playerX);
+    const py = this.cmToPx(this.playerY);
+    const side = this.facingLeft ? -5 : 5;
+    const hx = px + (this.pose === "side" ? side : 3);
+    const hy = py - 7;
+    this.heldShadow.setPosition(hx, py - 1).setDepth(py - 1).setVisible(true);
+    this.heldDisc.setPosition(hx, hy).setDepth(py + 2).setVisible(true);
+    this.heldDisc.setRotation(0);
   }
 
   private showSample(flight: Flight, index: number) {
@@ -806,7 +931,8 @@ export class PracticeScene extends Phaser.Scene {
       const round = `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`;
       paintText(this.hud, round, 8, 56, 0xf4f1e4, 1);
     }
-    paintText(this.hud, this.selectedDisc.name, VIEW_W - 8 - textWidth(this.selectedDisc.name), 8, 0xe7f0c4, 1);
+    const discHud = this.bag.holding ? this.selectedDisc.name : `TOM  ${this.selectedDisc.name}`;
+    paintText(this.hud, discHud, VIEW_W - 8 - textWidth(discHud), 8, 0xe7f0c4, 1);
 
     if (time < this.hintFlashUntil) {
       const flash =
@@ -887,6 +1013,25 @@ export class PracticeScene extends Phaser.Scene {
       paintText(this.hud, "ENTER SPARAR", 112, 66, 0xe7f0c4, 1);
     }
 
+    if (this.mode === "bag") {
+      this.hud.fillStyle(0x0f380f, 1);
+      this.hud.fillRect(88, 16, 336, 102);
+      this.hud.fillStyle(0xe7f0c4, 1);
+      this.hud.fillRect(88, 16, 336, 1);
+      const grip = this.bag.holding ? `HÅLLER ${this.selectedDisc.name}` : "TOMHÄNT";
+      paintText(this.hud, "VÄSKA", 104, 24, 0xf4f1e4, 1);
+      paintText(this.hud, grip, 104 + textWidth("VÄSKA  "), 24, 0xf0c93a, 1);
+      let rowY = 40;
+      for (const row of bagMenuRows(this.bag)) {
+        const prefix = row.cursor ? "> " : "  ";
+        const line = `${prefix}${row.label}`;
+        const color = row.cursor ? 0xf0c93a : 0xe7f0c4;
+        paintText(this.hud, line, 104, rowY, color, 1);
+        rowY += 14;
+      }
+      paintText(this.hud, "ENTER BYTER  ESC STÄNGER", 104, 86, 0xe7f0c4, 1);
+    }
+
     if (time < this.korgUntil) {
       const label = "KORG";
       paintText(this.hud, label, Math.round((VIEW_W - textWidth(label, 2)) / 2), 120, 0xf0c93a, 2);
@@ -894,10 +1039,24 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private hint(): string {
-    if (this.mode === "aim") return "VÄNSTER HÖGER VINKEL  UPP NER HYZER  SPACE";
-    if (this.mode === "power") return "SPACE LÅSER  ESC AVBRYTER";
-    if (this.mode === "fly") return this.selectedDisc.name;
-    if (this.mode === "clothes") return "ESC STÄNGER";
+    switch (this.mode) {
+      case "aim":
+        return "VÄNSTER HÖGER VINKEL  UPP NER HYZER  SPACE";
+      case "power":
+        return "SPACE LÅSER  ESC AVBRYTER";
+      case "fly":
+        return this.selectedDisc.name;
+      case "clothes":
+        return "ESC STÄNGER";
+      case "bag":
+        return "UPP NER  ENTER BYTER  ESC";
+      case "walk":
+        break;
+      default: {
+        const _exhaustive: never = this.mode;
+        throw new Error(`Okänt läge: ${_exhaustive}`);
+      }
+    }
     if (this.roundDone) return "SPACE NY RUNDA";
     if (shouldAllowAdvance(this.group) && this.course.holes[this.holeIndex + 1]) {
       return "GÅ TILL NÄSTA TEE  SPACE";
@@ -908,9 +1067,9 @@ export class PracticeScene extends Phaser.Scene {
     if (this.obMark) return "GÅ TILL MARKERINGEN  SPACE KASTAR";
     if (this.discInBasket) return "I KORGEN";
     if (this.group.players.length === 1) {
-      return "PILAR  SPACE  H GÄST  1-3 DISC  B JÄRVA  O ÖVNING";
+      return "PILAR  SPACE  V VÄSKA  H GÄST  B JÄRVA";
     }
-    return "PILAR  SPACE  T BYTER  H GÄST AV  1-3 DISC";
+    return "PILAR  SPACE  V VÄSKA  T BYTER";
   }
 }
 

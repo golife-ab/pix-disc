@@ -34,6 +34,7 @@ Gång, när kastläget är av:
 
 - Pilar: gå upp, ner, vänster, höger. Åtta riktningar om två pilar hålls inne.
 - `C`: kläder. Vänster och höger byter tröjfärg. Upp och ner byter mössfärg. Enter stänger och sparar.
+- `V`: väska. Öppnar en meny över discarna. Upp och ner bläddrar. Enter eller Space byter till den markerade discen, även om man redan håller en. Esc eller `V` igen stänger utan byte. `1`–`3` byter direkt under gång.
 - `Esc`: stäng meny, eller avbryt kast.
 
 Kast, tre steg. Spelaren står still under kastet.
