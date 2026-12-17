@@ -435,6 +435,11 @@ export class PracticeScene extends Phaser.Scene {
       this.throwUnsub = null;
       this.presenceUnsub?.();
       this.presenceUnsub = null;
+      const uid = this.youUid;
+      if (this.presenceSync && uid) {
+        void this.presenceSync.clearPresence(uid).catch(() => undefined);
+      }
+      this.presenceSync = null;
       this.clearRemoteSeats();
     });
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
