@@ -63,16 +63,21 @@ function withDefaults(
   };
 }
 
-export function loadProfile(store: ProfileStore, now: string, createId: () => string): Profile {
+export function readStoredProfile(store: ProfileStore): Profile | null {
   const raw = store.getItem(PROFILE_KEY);
-  if (raw) {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (isProfile(parsed)) return withDefaults(parsed);
-    } catch {
-      // Skriv över en trasig profil.
-    }
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (isProfile(parsed)) return withDefaults(parsed);
+  } catch {
+    // Trasig cache räknas som saknad.
   }
+  return null;
+}
+
+export function loadProfile(store: ProfileStore, now: string, createId: () => string): Profile {
+  const stored = readStoredProfile(store);
+  if (stored) return stored;
 
   const look = lookFromProfile({ shirt: 0, hat: 1 });
   const profile: Profile = {

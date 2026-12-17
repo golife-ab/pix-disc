@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { persistProfile } from "@/cloud/firebase-client";
 import { holeFieldCm } from "@/content/courses/field";
 import { JARVA_FRONT9 } from "@/content/courses/jarva-front9";
 import { practiceCourse } from "@/content/courses/practice";
@@ -95,7 +96,7 @@ import {
   type ClothesKey,
   type ClothesSlot,
 } from "@/profile/clothes";
-import { saveProfile, type Profile } from "@/profile/profile";
+import type { Profile } from "@/profile/profile";
 
 const VIEW_W = 512;
 const VIEW_H = 288;
@@ -817,8 +818,32 @@ export class PracticeScene extends Phaser.Scene {
       discSlot: this.bag.slot,
       updatedAt: new Date().toISOString(),
     };
-    saveProfile(window.localStorage, this.profile);
+    persistProfile(window.localStorage, this.profile);
     this.registry.set("profile", this.profile);
+  }
+
+  applyCloudProfile(profile: Profile) {
+    if (
+      this.profile.profileId === profile.profileId &&
+      this.profile.updatedAt === profile.updatedAt &&
+      this.profile.hat === profile.hat &&
+      this.profile.hair === profile.hair &&
+      this.profile.shirt === profile.shirt &&
+      this.profile.pants === profile.pants &&
+      this.profile.shoes === profile.shoes &&
+      this.profile.discSlot === profile.discSlot &&
+      this.profile.name === profile.name
+    ) {
+      return;
+    }
+    this.profile = profile;
+    this.registry.set("profile", profile);
+    if (this.mode !== "bag" && this.mode !== "aim" && this.mode !== "power") {
+      this.bag = starterBagState(profile.discSlot);
+      this.selectedDisc = selectedDisc(this.bag);
+    }
+    this.paintCurrentPlayer();
+    this.syncPlayerSprite();
   }
 
   private onEsc() {
@@ -843,7 +868,7 @@ export class PracticeScene extends Phaser.Scene {
       ...look,
       updatedAt: new Date().toISOString(),
     };
-    saveProfile(window.localStorage, this.profile);
+    persistProfile(window.localStorage, this.profile);
     this.registry.set("profile", this.profile);
     this.mode = "walk";
   }
