@@ -33,7 +33,7 @@ Do **not** put this in `vercel.json` as `ignoreCommand` (overrides project setti
 
 ## Repo `vercel.json`
 
-Zendy test shape:
+Zendy test shape for git deploy gates, plus Fas 5 morning stock refill crons:
 
 ```json
 "git": {
@@ -41,8 +41,14 @@ Zendy test shape:
     "main": true,
     "*": false
   }
-}
+},
+"crons": [
+  { "path": "/api/shop/refill", "schedule": "0 4 * * *" },
+  { "path": "/api/shop/refill", "schedule": "0 5 * * *" }
+]
 ```
+
+Crons only run on **production** (main). Handler auth is `Authorization: Bearer $CRON_SECRET`; refill is idempotent per Europe/Stockholm calendar date and only applies during Stockholm hour 06 (04:00 UTC summer / 05:00 UTC winter).
 
 ## Pull requests
 

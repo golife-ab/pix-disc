@@ -5,5 +5,15 @@
       "main": true,
       "*": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/shop/refill",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/shop/refill",
+      "schedule": "0 5 * * *"
+    }
+  ]
 }
