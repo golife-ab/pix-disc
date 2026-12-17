@@ -182,8 +182,8 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     expect(hostLobby0.backend).toBe("rtdb");
     await shot(host, "01-host-firebase-rum.png");
 
-    // 3 = SKAPA RUM
-    await tapKey(host, "3");
+    // 5 = SKAPA RUM
+    await tapKey(host, "5");
     await expect.poll(async () => (await readLobby(host)).screen).toBe("room");
     await expect
       .poll(async () => (await readLobby(host)).roomCode, { timeout: 20_000 })
@@ -198,8 +198,8 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     await focusGame(guest);
     assertFriendsFirebaseRum((await readLobby(guest)).networkLabel, "guest");
 
-    // 4 = GÅ MED → type code → Enter
-    await tapKey(guest, "4");
+    // 6 = GÅ MED → type code → Enter
+    await tapKey(guest, "6");
     await expect.poll(async () => (await readLobby(guest)).screen).toBe("join");
     await guest.keyboard.type(code.toLowerCase(), { delay: 40 });
     await expect.poll(async () => (await readLobby(guest)).joinCode).toBe(code);

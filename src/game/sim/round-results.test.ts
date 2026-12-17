@@ -39,7 +39,7 @@ describe("round-results", () => {
     });
     const summary = buildResultsSummary(launch);
     expect(summary.title).toBe("RESULTATTAVLA");
-    expect(summary.courseLabel).toBe("JÄRVA");
+    expect(summary.courseLabel).toBe("FRONT9");
     expect(summary.holes).toEqual([
       { hole: 1, strokes: 4, par: 3, toParLabel: "+1" },
       { hole: 2, strokes: 2, par: 3, toParLabel: "-1" },

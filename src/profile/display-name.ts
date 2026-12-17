@@ -1,3 +1,4 @@
+import type { HomeItem } from "@/game/sim/lobby";
 import { DEFAULT_PROFILE_NAME } from "@/profile/profile";
 
 export const MAX_DISPLAY_NAME_LEN = 24;
@@ -41,7 +42,7 @@ export function compactDisplayName(name: string): string {
  */
 export function friendsConfirmNeedsDisplayName(
   screen: "home" | "join" | "room",
-  homeItem: "practice" | "jarva" | "create" | "join" | null,
+  homeItem: HomeItem | null,
   name: string,
 ): boolean {
   if (!needsFriendsDisplayName(name)) return false;

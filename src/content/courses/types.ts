@@ -57,6 +57,9 @@ export type CourseScenery = {
   paths?: ReadonlyArray<SceneryPath>;
 };
 
+/** Banvind i samma enheter som `ThrowInput.wind` (−20…20). Saknas = stiltje. */
+export type CourseWind = { x: number; y: number };
+
 export type CourseDef = {
   id: string;
   name: string;
@@ -65,4 +68,5 @@ export type CourseDef = {
   world: { w: number; h: number };
   holes: readonly HoleDef[];
   scenery?: CourseScenery;
+  wind?: CourseWind;
 };

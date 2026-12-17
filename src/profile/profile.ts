@@ -9,7 +9,7 @@ import { lookFromProfile, type ClothesLook } from "@/profile/clothes";
 
 export const PROFILE_KEY = "pixdisc.profile";
 export const DEFAULT_PROFILE_NAME = "Spelare";
-export const BEST_COURSE_IDS = ["practice", "jarva-front9"] as const;
+export const BEST_COURSE_IDS = ["practice", "jarva-front9", "skogsbana", "jarva-back18"] as const;
 export type BestCourseId = (typeof BEST_COURSE_IDS)[number];
 
 export type ProfileBest = {

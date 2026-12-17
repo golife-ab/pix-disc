@@ -163,7 +163,7 @@ test.describe("Fas 3 feel play-pass (friends path)", () => {
     assertFriendsFirebaseRum((await readLobby(host)).networkLabel, "host");
     await shot(host, "01-lobby-home.png");
 
-    await tapKey(host, "3");
+    await tapKey(host, "5");
     await expect.poll(async () => (await readLobby(host)).screen).toBe("room");
     await expect
       .poll(async () => (await readLobby(host)).roomCode, { timeout: 20_000 })
@@ -179,7 +179,7 @@ test.describe("Fas 3 feel play-pass (friends path)", () => {
     await waitForLobby(guest);
     await focusGame(guest);
     assertFriendsFirebaseRum((await readLobby(guest)).networkLabel, "guest");
-    await tapKey(guest, "4");
+    await tapKey(guest, "6");
     await expect.poll(async () => (await readLobby(guest)).screen).toBe("join");
     await guest.keyboard.type(code.toLowerCase(), { delay: 40 });
     await expect.poll(async () => (await readLobby(guest)).joinCode).toBe(code);

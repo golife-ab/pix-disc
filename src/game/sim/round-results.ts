@@ -1,4 +1,9 @@
-import { COURSE_LABELS, type CourseChoice, type LaunchConfig } from "@/game/sim/lobby";
+import {
+  asCourseChoice,
+  COURSE_LABELS,
+  type CourseChoice,
+  type LaunchConfig,
+} from "@/game/sim/lobby";
 import {
   toPar,
   totalStrokes,
@@ -44,8 +49,7 @@ export function resultsLaunchFromRound(input: {
   playerName: string;
   launch: LaunchConfig | undefined;
 }): ResultsLaunch {
-  const courseId =
-    input.scorecard.courseId === "jarva-front9" ? "jarva-front9" : "practice";
+  const courseId = asCourseChoice(input.scorecard.courseId);
   return {
     scorecard: input.scorecard,
     klirrEarned: input.klirrEarned,
