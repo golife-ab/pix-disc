@@ -34,6 +34,7 @@ import {
 } from "@/game/sim/bag";
 import type { LaunchConfig } from "@/game/sim/lobby";
 import { simulateThrow, type Flight } from "@/game/sim/flight";
+import { pushOutOfTrees, trunkRadiusCm } from "@/game/sim/trees";
 import { cos1024, sin1024 } from "@/game/sim/trig";
 import { type HoleState } from "@/game/sim/hole";
 import {
@@ -667,15 +668,31 @@ export class PracticeScene extends Phaser.Scene {
       this.walkFacingLeft = facing.facingLeft;
     }
     this.walkClock = tickWalkClock(this.walkClock, dt, moving);
-    if (!moving) return;
-    if (mx !== 0 && my !== 0) {
-      mx *= 0.7071;
-      my *= 0.7071;
-    }
-    const step = WALK_CM_PER_SEC * dt;
     const margin = this.pxToCm(8);
-    this.playerX = Phaser.Math.Clamp(this.playerX + mx * step, margin, this.pxToCm(this.worldW) - margin);
-    this.playerY = Phaser.Math.Clamp(this.playerY + my * step, margin, this.pxToCm(this.worldH) - margin);
+    if (moving) {
+      if (mx !== 0 && my !== 0) {
+        mx *= 0.7071;
+        my *= 0.7071;
+      }
+      const step = WALK_CM_PER_SEC * dt;
+      this.playerX = Phaser.Math.Clamp(this.playerX + mx * step, margin, this.pxToCm(this.worldW) - margin);
+      this.playerY = Phaser.Math.Clamp(this.playerY + my * step, margin, this.pxToCm(this.worldH) - margin);
+    }
+    // Soft push-out from trunks so overlap never soft-locks movement (even when idle).
+    // Aim/release stays available under the canopy (flight still uses full rCm).
+    this.freeFromTreeTrunks(margin);
+  }
+
+  private freeFromTreeTrunks(margin: number) {
+    if (this.layout.trees.length === 0) return;
+    const trunks = this.layout.trees.map((tree) => ({
+      x: this.pxToCm(tree.x),
+      y: this.pxToCm(tree.y),
+      r: trunkRadiusCm(tree.rCm),
+    }));
+    const freed = pushOutOfTrees({ x: this.playerX, y: this.playerY }, trunks);
+    this.playerX = Phaser.Math.Clamp(freed.x, margin, this.pxToCm(this.worldW) - margin);
+    this.playerY = Phaser.Math.Clamp(freed.y, margin, this.pxToCm(this.worldH) - margin);
   }
 
   private steer(dt: number) {

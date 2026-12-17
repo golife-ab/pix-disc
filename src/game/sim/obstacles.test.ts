@@ -59,15 +59,57 @@ describe("hinder i bestämd flykt", () => {
     const midSample = plain.samples[Math.floor(plain.samples.length / 2)];
     expect(midSample).toBeDefined();
 
-    const flight = simulateThrow(
-      throwFrom({ field: { trees: [{ x: midSample!.x, y: midSample!.y, r: 150 }] } }),
-    );
+    const tree = { x: midSample!.x, y: midSample!.y, r: 150 };
+    const flight = simulateThrow(throwFrom({ field: { trees: [tree] } }));
 
     expect(flight.outcome).toBe("tree");
     expect(flight.samples.length).toBeLessThan(plain.samples.length);
-    const dx = flight.landing.x - midSample!.x;
-    const dy = flight.landing.y - midSample!.y;
-    expect(Math.sqrt(dx * dx + dy * dy)).toBeLessThanOrEqual(150);
+    const hit = flight.samples.at(-1)!;
+    const hitDx = hit.x - midSample!.x;
+    const hitDy = hit.y - midSample!.y;
+    expect(Math.sqrt(hitDx * hitDx + hitDy * hitDy)).toBeLessThanOrEqual(150);
+    // Lie is pushed just outside so the next throw is not born inside the trunk.
+    const lieDx = flight.landing.x - tree.x;
+    const lieDy = flight.landing.y - tree.y;
+    expect(Math.sqrt(lieDx * lieDx + lieDy * lieDy)).toBeGreaterThan(tree.r);
+  });
+
+  test("omkast från trädläge soft-lockar inte i samma träd", () => {
+    const plain = simulateThrow(throwFrom({}));
+    const midSample = plain.samples[Math.floor(plain.samples.length / 2)];
+    expect(midSample).toBeDefined();
+
+    const tree = { x: midSample!.x, y: midSample!.y, r: 150 };
+    const first = simulateThrow(throwFrom({ field: { trees: [tree] } }));
+    expect(first.outcome).toBe("tree");
+
+    const retry = simulateThrow(
+      throwFrom({
+        x: first.landing.x,
+        y: first.landing.y,
+        aimDegrees: 0,
+        power: 90,
+        field: { trees: [tree] },
+      }),
+    );
+    // Must leave the origin tree; may hit another obstacle later, but not die on sample 0.
+    expect(retry.samples.length).toBeGreaterThan(1);
+    expect(retry.landing).not.toEqual(first.landing);
+  });
+
+  test("kast som startar inne i trädet får lämna kronan innan träff räknas", () => {
+    const tree = { x: 0, y: 0, r: 200 };
+    const flight = simulateThrow(
+      throwFrom({
+        x: 0,
+        y: 0,
+        aimDegrees: 0,
+        power: 100,
+        field: { trees: [tree] },
+      }),
+    );
+    expect(flight.outcome).toBe("ground");
+    expect(flight.landing.x).toBeGreaterThan(tree.r);
   });
 
   test("träd långt från linjen påverkar inte flykten", () => {
