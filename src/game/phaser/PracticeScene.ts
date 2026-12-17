@@ -80,6 +80,14 @@ import {
 import { pointerInView } from "@/game/phaser/pointer";
 import { hitThrowHud, throwHudRows, type ThrowHudAction } from "@/game/phaser/throwHud";
 import {
+  bendSignFromSamples,
+  DISC_SIZE,
+  discFlightPose,
+  headingFromSamples,
+  REST_DISC_VIEW,
+  type DiscView,
+} from "@/game/phaser/discView";
+import {
   paintDisc,
   paintPlayer,
   poseFromAim,
@@ -178,6 +186,10 @@ export class PracticeScene extends Phaser.Scene {
   private waterFlashUntil = 0;
   private playerCanvas!: HTMLCanvasElement;
   private playerTexture!: Phaser.Textures.CanvasTexture;
+  private discCanvas!: HTMLCanvasElement;
+  private discTexture!: Phaser.Textures.CanvasTexture;
+  private paintedDiscKey = "";
+  private discHeading = 0;
   private player!: Phaser.GameObjects.Image;
   private playerShadow!: Phaser.GameObjects.Image;
   private disc!: Phaser.GameObjects.Image;
@@ -255,6 +267,15 @@ export class PracticeScene extends Phaser.Scene {
     if (!added) throw new Error("Spelaren fick ingen textur.");
     this.playerTexture = added;
     this.paintCurrentPlayer();
+
+    this.discCanvas = document.createElement("canvas");
+    this.discCanvas.width = DISC_SIZE;
+    this.discCanvas.height = DISC_SIZE;
+    if (this.textures.exists("disc")) this.textures.remove("disc");
+    const discAdded = this.textures.addCanvas("disc", this.discCanvas);
+    if (!discAdded) throw new Error("Discen fick ingen textur.");
+    this.discTexture = discAdded;
+    this.applyDiscView(REST_DISC_VIEW);
 
     this.playerShadow = this.add.image(this.layout.tee.x, this.layout.tee.y, "shadow").setOrigin(0.5, 0.5);
     this.player = this.add.image(this.layout.tee.x, this.layout.tee.y, "player").setOrigin(0.5, 1);
@@ -342,14 +363,6 @@ export class PracticeScene extends Phaser.Scene {
     if (!basketCtx) throw new Error("Korgen fick ingen rityta.");
     paintBasket(basketCtx);
     this.textures.addCanvas("basket", basket);
-
-    const disc = document.createElement("canvas");
-    disc.width = 8;
-    disc.height = 8;
-    const discCtx = disc.getContext("2d");
-    if (!discCtx) throw new Error("Discen fick ingen rityta.");
-    paintDisc(discCtx);
-    this.textures.addCanvas("disc", disc);
 
     const shadow = document.createElement("canvas");
     shadow.width = SHADOW_W;
@@ -471,6 +484,22 @@ export class PracticeScene extends Phaser.Scene {
     const colors = resolveClothes(lookFromProfile(this.profile));
     paintPlayer(ctx, this.pose, colors, this.playerFrame);
     this.playerTexture.refresh();
+  }
+
+  private applyDiscView(view: DiscView) {
+    const key = `${view.tilt}:${String(view.spin)}:${String(view.headingDeg)}`;
+    if (key === this.paintedDiscKey) {
+      this.disc.setRotation(0);
+      this.heldDisc.setRotation(0);
+      return;
+    }
+    this.paintedDiscKey = key;
+    const ctx = this.discCanvas.getContext("2d");
+    if (!ctx) return;
+    paintDisc(ctx, view);
+    this.discTexture.refresh();
+    this.disc.setRotation(0);
+    this.heldDisc.setRotation(0);
   }
 
   private resolvePlayerFrame(): PlayerFrame {
@@ -1184,7 +1213,7 @@ export class PracticeScene extends Phaser.Scene {
     const hideGround = this.bag.holding && !this.discInBasket;
     this.discShadow.setPosition(x, y).setDepth(y).setVisible(!hideGround);
     this.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(!hideGround);
-    this.disc.setRotation(0);
+    this.applyDiscView(discFlightPose({ headingDeg: this.discHeading, hyzer: 0, tick: 0 }));
   }
 
   private placeHeldDisc() {
@@ -1208,7 +1237,7 @@ export class PracticeScene extends Phaser.Scene {
     const hy = py - 7;
     this.heldShadow.setPosition(hx, py - 1).setDepth(py - 1).setVisible(true);
     this.heldDisc.setPosition(hx, hy).setDepth(py + 2).setVisible(true);
-    this.heldDisc.setRotation(0);
+    this.applyDiscView(REST_DISC_VIEW);
   }
 
   private showSample(flight: Flight, index: number) {
@@ -1219,8 +1248,16 @@ export class PracticeScene extends Phaser.Scene {
     const lift = this.cmToPx(sample.z);
     this.discShadow.setPosition(x, y).setDepth(y).setVisible(true);
     this.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
-    const tilt = this.hyzer > 0.35 ? -0.5 : this.hyzer < -0.35 ? 0.5 : 0;
-    this.disc.setRotation(tilt);
+    const heading = headingFromSamples(flight.samples, index, this.aim);
+    this.discHeading = heading;
+    this.applyDiscView(
+      discFlightPose({
+        headingDeg: heading,
+        hyzer: this.hyzer,
+        bendSign: bendSignFromSamples(flight.samples, index),
+        tick: index,
+      }),
+    );
   }
 
   private drawAim() {
@@ -1246,7 +1283,8 @@ export class PracticeScene extends Phaser.Scene {
     this.discShadow.setPosition(x2, y2 + 8).setVisible(true).setDepth(y2);
     const lift = Math.max(2, 6 + Math.round(this.nose * 5) + Math.round(Math.abs(this.hyzer) * 4));
     this.disc.setPosition(x2, y2 + 8 - lift).setVisible(true).setDepth(y2 + 1);
-    this.disc.setRotation(this.hyzer * 0.8);
+    this.discHeading = this.aim;
+    this.applyDiscView(discFlightPose({ headingDeg: this.aim, hyzer: this.hyzer, tick: 0 }));
   }
 
   private drawHud(time: number) {
