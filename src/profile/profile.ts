@@ -1,3 +1,5 @@
+import { lookFromProfile, type ClothesLook } from "@/profile/clothes";
+
 export const PROFILE_KEY = "pixdisc.profile";
 
 export type Profile = {
@@ -5,6 +7,9 @@ export type Profile = {
   name: string;
   shirt: number;
   hat: number;
+  hair: number;
+  pants: number;
+  shoes: number;
   /** Senast valda disc i startväskan (0 putter, 1 mid, 2 fairway). */
   discSlot: number;
   updatedAt: string;
@@ -19,7 +24,14 @@ function wrapDiscSlot(slot: number): number {
   return ((slot % 3) + 3) % 3;
 }
 
-function isProfile(value: unknown): value is Omit<Profile, "discSlot"> & { discSlot?: number } {
+function isProfile(
+  value: unknown,
+): value is Omit<Profile, "discSlot" | "hair" | "pants" | "shoes"> & {
+  discSlot?: number;
+  hair?: number;
+  pants?: number;
+  shoes?: number;
+} {
   if (!value || typeof value !== "object") return false;
   const profile = value as Partial<Profile>;
   return (
@@ -28,13 +40,25 @@ function isProfile(value: unknown): value is Omit<Profile, "discSlot"> & { discS
     typeof profile.shirt === "number" &&
     typeof profile.hat === "number" &&
     typeof profile.updatedAt === "string" &&
-    (profile.discSlot === undefined || typeof profile.discSlot === "number")
+    (profile.discSlot === undefined || typeof profile.discSlot === "number") &&
+    (profile.hair === undefined || typeof profile.hair === "number") &&
+    (profile.pants === undefined || typeof profile.pants === "number") &&
+    (profile.shoes === undefined || typeof profile.shoes === "number")
   );
 }
 
-function withDiscSlot(profile: Omit<Profile, "discSlot"> & { discSlot?: number }): Profile {
+function withDefaults(
+  profile: Omit<Profile, "discSlot" | "hair" | "pants" | "shoes"> & {
+    discSlot?: number;
+    hair?: number;
+    pants?: number;
+    shoes?: number;
+  },
+): Profile {
+  const look: ClothesLook = lookFromProfile(profile);
   return {
     ...profile,
+    ...look,
     discSlot: wrapDiscSlot(profile.discSlot ?? 2),
   };
 }
@@ -44,17 +68,17 @@ export function loadProfile(store: ProfileStore, now: string, createId: () => st
   if (raw) {
     try {
       const parsed: unknown = JSON.parse(raw);
-      if (isProfile(parsed)) return withDiscSlot(parsed);
+      if (isProfile(parsed)) return withDefaults(parsed);
     } catch {
       // Skriv över en trasig profil.
     }
   }
 
+  const look = lookFromProfile({ shirt: 0, hat: 1 });
   const profile: Profile = {
     profileId: createId(),
     name: "Spelare",
-    shirt: 0,
-    hat: 1,
+    ...look,
     discSlot: 2,
     updatedAt: now,
   };
@@ -63,5 +87,5 @@ export function loadProfile(store: ProfileStore, now: string, createId: () => st
 }
 
 export function saveProfile(store: ProfileStore, profile: Profile): void {
-  store.setItem(PROFILE_KEY, JSON.stringify(profile));
+  store.setItem(PROFILE_KEY, JSON.stringify(withDefaults(profile)));
 }

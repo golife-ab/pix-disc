@@ -23,6 +23,9 @@ test("saknad profil blir Spelare med tröja 0 och mössa 1", () => {
     name: "Spelare",
     shirt: 0,
     hat: 1,
+    hair: 0,
+    pants: 0,
+    shoes: 0,
     discSlot: 2,
     updatedAt: "2026-12-17T00:00:00.000Z",
   });
@@ -36,6 +39,9 @@ test("tröja och mössa finns kvar efter sparning", () => {
     ...created,
     shirt: 3,
     hat: 6,
+    hair: 2,
+    pants: 4,
+    shoes: 1,
     updatedAt: "2026-12-17T01:00:00.000Z",
   });
 
@@ -44,6 +50,9 @@ test("tröja och mössa finns kvar efter sparning", () => {
   expect(loaded.profileId).toBe("id-1");
   expect(loaded.shirt).toBe(3);
   expect(loaded.hat).toBe(6);
+  expect(loaded.hair).toBe(2);
+  expect(loaded.pants).toBe(4);
+  expect(loaded.shoes).toBe(1);
   expect(loaded.name).toBe("Spelare");
   expect(loaded.discSlot).toBe(2);
 });
@@ -63,5 +72,8 @@ test("gammal profil utan discSlot får fairway", () => {
 
   const loaded = loadProfile(store, "2026-12-17T02:00:00.000Z", () => "annat-id");
   expect(loaded.discSlot).toBe(2);
+  expect(loaded.hair).toBe(0);
+  expect(loaded.pants).toBe(0);
+  expect(loaded.shoes).toBe(0);
   expect(loaded.profileId).toBe("id-1");
 });
