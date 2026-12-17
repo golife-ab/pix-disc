@@ -124,12 +124,15 @@ export type PlayHudKind =
 export function playActionButtons(input: {
   mode: "walk" | "aim" | "power" | "fly" | "clothes" | "bag";
   twoPlayers: boolean;
+  /** Local hot-seat chrome (GÄST/TUR). Hidden during online friends play. */
+  hotSeat?: boolean;
   bagOpen: boolean;
   spaceLabel?: string;
   spaceEnabled?: boolean;
 }): HudButton[] {
   const y = VIEW_H - 20;
-  const walk: HudButton[] = [
+  const hotSeat = input.hotSeat !== false;
+  const walkCore: HudButton[] = [
     {
       id: "space",
       x: 4,
@@ -143,10 +146,18 @@ export function playActionButtons(input: {
     { id: "bag", x: 78, y, w: 64, h: 16, label: "VÄSKA", shortcut: "V", enabled: true, selected: input.bagOpen },
     { id: "clothes", x: 144, y, w: 64, h: 16, label: "KLÄDER", shortcut: "C", enabled: true },
     { id: "shop", x: 210, y, w: 64, h: 16, label: "BUTIK", shortcut: "K", enabled: true },
-    { id: "guest", x: 276, y, w: 56, h: 16, label: "GÄST", shortcut: "H", enabled: true },
-    { id: "turn", x: 334, y, w: 56, h: 16, label: "TUR", shortcut: "T", enabled: input.twoPlayers },
-    { id: "lobby", x: 392, y, w: 116, h: 16, label: "LOBBY", shortcut: "L", enabled: true },
   ];
+  const walk: HudButton[] = hotSeat
+    ? [
+        ...walkCore,
+        { id: "guest", x: 276, y, w: 56, h: 16, label: "GÄST", shortcut: "H", enabled: true },
+        { id: "turn", x: 334, y, w: 56, h: 16, label: "TUR", shortcut: "T", enabled: input.twoPlayers },
+        { id: "lobby", x: 392, y, w: 116, h: 16, label: "LOBBY", shortcut: "L", enabled: true },
+      ]
+    : [
+        ...walkCore,
+        { id: "lobby", x: 276, y, w: 232, h: 16, label: "LOBBY", shortcut: "L", enabled: true },
+      ];
   switch (input.mode) {
     case "walk":
     case "bag":

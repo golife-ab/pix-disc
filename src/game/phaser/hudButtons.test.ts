@@ -65,6 +65,19 @@ describe("klickbara knappar", () => {
     expect(buttons.find((btn) => btn.id === "bag")?.selected).toBeFalsy();
   });
 
+  test("online-spelrad döljer hot-seat GÄST/TUR", () => {
+    const buttons = playActionButtons({
+      mode: "walk",
+      twoPlayers: true,
+      hotSeat: false,
+      bagOpen: false,
+    });
+    expect(buttons.map((btn) => btn.id)).toEqual(["space", "bag", "clothes", "shop", "lobby"]);
+    expect(buttons.find((btn) => btn.id === "guest")).toBeUndefined();
+    expect(buttons.find((btn) => btn.id === "turn")).toBeUndefined();
+    expect(hitHudButton(buttons, 300, 276)).toBe("lobby");
+  });
+
   test("KAST är av när spelaren inte står vid läget", () => {
     const locked = playActionButtons({
       mode: "walk",
