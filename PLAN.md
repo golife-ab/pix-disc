@@ -227,9 +227,10 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 ### Fas 3 — Nio hål
 
-- Järva DiscgolfPark, hål 1–9, par per hål, gångstig mellan hålen som på kartan.
-- Efter korg går man till nästa tee. Man skickas inte dit.
-- Scorekort, mot par, personbästa i `localStorage`.
+- [x] Järva Front9 data: hål 1–9, par, längd (UDisc short), provisorisk geometri + källa. OSM-ritning kommer.
+- [x] Scorekort-modul: slag, mot par, personbästa i `localStorage`.
+- [ ] Spela Front9 i Phaser: efter korg går man till nästa tee (skickas inte).
+- [ ] Scorekort-HUD under rundan.
 - Hot-seat. Turmarkering enligt regeln längst från korgen. Kast är inte låsta. Man kan byta spelare och kasta utan att vänta.
 - Nästa hål öppnar inte förrän alla är klara med hålet.
 - Korta chiptune-signaler via Web Audio för kast, korg och birdie.
