@@ -1,0 +1,6 @@
+# PixDisc HUD button — cream plate with GBC bevel, matches paintPixelButton.
+units("mm")
+btn = box(48, 6, 16)
+ | bevel(all, 1.5)
+ | mat("gbc_btn", color=(0.906, 0.941, 0.769), roughness=0.4)
+features(btn)
