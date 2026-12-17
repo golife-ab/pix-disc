@@ -91,9 +91,11 @@ import { paintTextOutlined } from "@/game/phaser/font";
 import { courseButtons, drawButtons, hitHudButton, playActionButtons } from "@/game/phaser/hudButtons";
 import type { ShopLaunch } from "@/game/phaser/shopHud";
 import {
+  courseSwitcherY,
   drawBagPanel,
   drawBanner,
   drawDpad,
+  drawKlirrChip,
   drawLieMarker,
   drawMessageBar,
   drawScorePlate,
@@ -103,6 +105,7 @@ import {
   hitBagSlot,
   holeInfoLine,
   type DpadDir,
+  type ScoreHud,
 } from "@/game/phaser/pixelUi";
 import { pointerInView } from "@/game/phaser/pointer";
 import { hitThrowHud, throwHudRows, type ThrowHudAction } from "@/game/phaser/throwHud";
@@ -1207,7 +1210,7 @@ export class PracticeScene extends Phaser.Scene {
       this.clickPlay(id);
       return;
     }
-    const courseId = hitHudButton(courseButtons(this.course.id), at.x, at.y);
+    const courseId = hitHudButton(this.courseHudButtons(), at.x, at.y);
     if (courseId === "practice" || courseId === "jarva") {
       this.registry.set("courseId", courseId === "jarva" ? "jarva-front9" : "practice");
       this.scene.restart();
@@ -1848,30 +1851,9 @@ export class PracticeScene extends Phaser.Scene {
     this.hud.clear();
     drawMessageBar(this.hud, this.hintLines());
 
-    const turnId = turnPlayerId(this.group);
-    const turn = turnId ? this.group.players.find((player) => player.id === turnId) : undefined;
-    const throwing = this.mode === "aim" || this.mode === "power";
-    drawScorePlate(this.hud, {
-      hole: holeInfoLine({
-        number: this.layout.number,
-        par: this.layout.par,
-        lengthM: this.layout.lengthM,
-      }),
-      strokes: `SLAG ${this.hole.strokes}`,
-      active: this.activePlayer().name.toUpperCase(),
-      turn: turn ? `TUR ${turn.name.toUpperCase()}` : null,
-      round:
-        this.scorecard.holes.length > 0
-          ? `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`
-          : null,
-      disc:
-        throwing || this.mode === "bag" || this.mode === "clothes"
-          ? null
-          : this.bag.holding
-            ? this.selectedDisc.name
-            : `TOM ${this.selectedDisc.name}`,
-      klirr: `${this.profile.klirr} KLIRR`,
-    });
+    const score = this.scoreHud();
+    drawScorePlate(this.hud, score);
+    drawKlirrChip(this.hud, this.profile.klirr, score);
 
     if (time < this.hintFlashUntil) {
       const flash =
@@ -1946,7 +1928,37 @@ export class PracticeScene extends Phaser.Scene {
     }
     if (this.padVisible()) drawDpad(this.hud, this.padArmed ? this.padDir : null);
     drawButtons(this.hud, this.playButtons());
-    if (this.mode === "walk") drawButtons(this.hud, courseButtons(this.course.id));
+    if (this.mode === "walk") drawButtons(this.hud, this.courseHudButtons());
+  }
+
+  private scoreHud(): ScoreHud {
+    const turnId = turnPlayerId(this.group);
+    const turn = turnId ? this.group.players.find((player) => player.id === turnId) : undefined;
+    const throwing = this.mode === "aim" || this.mode === "power";
+    return {
+      hole: holeInfoLine({
+        number: this.layout.number,
+        par: this.layout.par,
+        lengthM: this.layout.lengthM,
+      }),
+      strokes: `SLAG ${this.hole.strokes}`,
+      active: this.activePlayer().name.toUpperCase(),
+      turn: turn ? `TUR ${turn.name.toUpperCase()}` : null,
+      round:
+        this.scorecard.holes.length > 0
+          ? `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`
+          : null,
+      disc:
+        throwing || this.mode === "bag" || this.mode === "clothes"
+          ? null
+          : this.bag.holding
+            ? this.selectedDisc.name
+            : `TOM ${this.selectedDisc.name}`,
+    };
+  }
+
+  private courseHudButtons() {
+    return courseButtons(this.course.id, courseSwitcherY(this.scoreHud()));
   }
 
   private hintLines(): string[] {
