@@ -1,0 +1,95 @@
+import { describe, expect, test } from "vitest";
+import { starterBagState } from "@/game/sim/bag";
+import { throwHudRows } from "@/game/phaser/throwHud";
+import {
+  UI,
+  cursorPixels,
+  drawBagPanel,
+  drawThrowFill,
+  drawWindow,
+  hexColor,
+  scorePlateSize,
+  windowNineSlicePixels,
+} from "@/game/phaser/pixelUi";
+
+type Rect = { color: number; x: number; y: number; w: number; h: number };
+
+function mockGfx() {
+  const rects: Rect[] = [];
+  let color = 0;
+  const gfx = {
+    fillStyle: (next: number) => {
+      color = next;
+    },
+    fillRect: (x: number, y: number, w: number, h: number) => {
+      rects.push({ color, x, y, w, h });
+    },
+  };
+  return { gfx, rects };
+}
+
+describe("pixel-UI", () => {
+  test("hexColor läser palett", () => {
+    expect(hexColor("#c43028")).toBe(UI.rust);
+    expect(hexColor("f7eed4")).toBe(UI.cream);
+  });
+
+  test("drawWindow är ink/navy/sky/cream med skugga", () => {
+    const { gfx, rects } = mockGfx();
+    drawWindow(gfx, 10, 20, 40, 30);
+    expect(rects[0]).toEqual({ color: UI.shadow, x: 12, y: 22, w: 40, h: 30 });
+    expect(rects[1]).toEqual({ color: UI.ink, x: 10, y: 20, w: 40, h: 30 });
+    expect(rects[2]).toEqual({ color: UI.navy, x: 11, y: 21, w: 38, h: 28 });
+    expect(rects[3]).toEqual({ color: UI.sky, x: 12, y: 22, w: 36, h: 26 });
+    expect(rects[4]).toEqual({ color: UI.cream, x: 13, y: 23, w: 34, h: 24 });
+  });
+
+  test("scorePlate rymmer svenska namn", () => {
+    const size = scorePlateSize({
+      hole: "H1",
+      strokes: "SLAG 0",
+      active: "SPELARE",
+      turn: "TUR GÄST",
+      round: "12 (+3)",
+      disc: "FAIRWAY",
+    });
+    expect(size.w).toBeGreaterThanOrEqual(108);
+    expect(size.h).toBe(10 + 6 * 11);
+  });
+
+  test("hårdhetsmätare fyller innermått", () => {
+    const { gfx, rects } = mockGfx();
+    const row = throwHudRows({
+      mode: "power",
+      aimDegrees: 0,
+      hyzer: 0,
+      nose: 0,
+      power: 50,
+    }).find((item) => item.kind === "power")!;
+    drawThrowFill(gfx, 0, 0, 82, 7, row);
+    const fill = rects.find((rect) => rect.color === UI.meterHot);
+    expect(fill?.w).toBe(40);
+    expect(fill?.x).toBe(1);
+  });
+
+  test("väska ritar pergamentruta", () => {
+    const { gfx, rects } = mockGfx();
+    drawBagPanel(gfx, starterBagState(2));
+    expect(rects.some((rect) => rect.color === UI.cream && rect.w === 154)).toBe(true);
+    expect(rects.some((rect) => rect.color === UI.ink && rect.w === 160)).toBe(true);
+  });
+
+  test("9-slice har ink-kant och cream-mitt", () => {
+    const pixels = windowNineSlicePixels();
+    expect(pixels[0]).toBe(UI.ink);
+    expect(pixels[8 * 16 + 8]).toBe(UI.cream);
+    expect(pixels[1 * 16 + 1]).toBe(UI.navy);
+    expect(pixels[2 * 16 + 2]).toBe(UI.sky);
+  });
+
+  test("markör har rust-pixlar", () => {
+    const pixels = cursorPixels();
+    expect(pixels.some((px) => px === UI.rust)).toBe(true);
+    expect(pixels.filter((px) => px === 0).length).toBeGreaterThan(10);
+  });
+});

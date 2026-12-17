@@ -1,4 +1,6 @@
 import { paintText } from "@/game/phaser/font";
+import { UI, drawCursor, drawWindow, strokeRect } from "@/game/phaser/pixelUi";
+import { paintPixelButton } from "@/game/phaser/pixelPanel";
 import {
   CLOSE_LABEL,
   CLOTHES_HELP_COLOR,
@@ -22,65 +24,49 @@ type HudG = {
   fillRect: (x: number, y: number, w: number, h: number) => void;
 };
 
-function strokeRect(hud: HudG, rect: UiRect, color: number) {
-  hud.fillStyle(color, 1);
-  hud.fillRect(rect.x, rect.y, rect.w, 1);
-  hud.fillRect(rect.x, rect.y + rect.h - 1, rect.w, 1);
-  hud.fillRect(rect.x, rect.y, 1, rect.h);
-  hud.fillRect(rect.x + rect.w - 1, rect.y, 1, rect.h);
-}
-
 function fillRect(hud: HudG, rect: UiRect, color: number) {
   hud.fillStyle(color, 1);
   hud.fillRect(rect.x, rect.y, rect.w, rect.h);
 }
 
-function drawButton(hud: HudG, rect: UiRect, label: string, active: boolean) {
-  fillRect(hud, rect, active ? 0x3a6b2a : 0x14331c);
-  strokeRect(hud, rect, active ? 0xf0c93a : 0xe7f0c4);
-  paintText(hud, label, rect.x + 6, rect.y + 3, active ? 0xf0c93a : 0xe7f0c4, 1);
-}
-
 export function drawClothesOpenButton(hud: HudG) {
   const { openBtn } = clothesLayout();
-  drawButton(hud, openBtn, OPEN_LABEL, false);
+  paintPixelButton(hud, openBtn.x, openBtn.y, openBtn.w, openBtn.h, false);
+  paintText(hud, OPEN_LABEL, openBtn.x + 6, openBtn.y + 3, UI.ink, 1);
 }
 
 export function drawClothesPanel(hud: HudG, look: ClothesLook, cursor: ClothesSlot) {
   const layout = clothesLayout();
-  fillRect(hud, layout.panel, 0x0f380f);
-  hud.fillStyle(0xe7f0c4, 1);
-  hud.fillRect(layout.panel.x, layout.panel.y, layout.panel.w, 1);
-  paintText(hud, "KLÄDER", layout.panel.x + 8, layout.panel.y + 6, 0xf4f1e4, 1);
+  drawWindow(hud, layout.panel.x, layout.panel.y, layout.panel.w, layout.panel.h);
+  paintText(hud, "KLÄDER", layout.panel.x + 8, layout.panel.y + 6, UI.rust, 1);
 
   for (const row of layout.rows) {
     const selected = row.slot === cursor;
     if (selected) {
-      hud.fillStyle(0x14331c, 1);
+      hud.fillStyle(UI.paper, 1);
       hud.fillRect(row.row.x, row.row.y, row.row.w, row.row.h);
+      hud.fillStyle(UI.gold, 1);
+      hud.fillRect(row.row.x, row.row.y, 2, row.row.h);
+      drawCursor(hud, row.row.x + 4, row.row.y + 4);
     }
-    const mark = selected ? ">" : " ";
-    paintText(hud, mark, row.row.x + 2, row.row.y + 3, selected ? 0xf0c93a : 0xe7f0c4, 1);
-    fillRect(hud, row.prev, 0x14331c);
-    strokeRect(hud, row.prev, 0xe7f0c4);
-    paintText(hud, "<", row.prev.x + 3, row.prev.y + 2, 0xe7f0c4, 1);
+    paintPixelButton(hud, row.prev.x, row.prev.y, row.prev.w, row.prev.h, false);
+    paintText(hud, "<", row.prev.x + 3, row.prev.y + 2, UI.ink, 1);
     paintText(
       hud,
       SLOT_LABELS[row.slot],
       row.prev.x + row.prev.w + 4,
       row.row.y + 3,
-      selected ? 0xf0c93a : 0xe7f0c4,
+      selected ? UI.rust : UI.ink,
       1,
     );
-    fillRect(hud, row.next, 0x14331c);
-    strokeRect(hud, row.next, 0xe7f0c4);
-    paintText(hud, ">", row.next.x + 3, row.next.y + 2, 0xe7f0c4, 1);
+    paintPixelButton(hud, row.next.x, row.next.y, row.next.w, row.next.h, false);
+    paintText(hud, ">", row.next.x + 3, row.next.y + 2, UI.ink, 1);
     paintText(
       hud,
       slotValueLabel(row.slot, look[row.slot]),
       row.next.x + row.next.w + 4,
       row.row.y + 3,
-      selected ? 0xf0c93a : 0xe7f0c4,
+      selected ? UI.rust : UI.ink,
       1,
     );
   }
@@ -90,18 +76,20 @@ export function drawClothesPanel(hud: HudG, look: ClothesLook, cursor: ClothesSl
     if (swatch.index >= visible) continue;
     const hex = swatchHex(cursor, swatch.index);
     if (hex) fillRect(hud, swatch.rect, hexColor(hex));
-    else fillRect(hud, swatch.rect, 0x14331c);
+    else fillRect(hud, swatch.rect, UI.well);
     const chosen = look[cursor] === swatch.index;
-    strokeRect(hud, swatch.rect, chosen ? 0xf0c93a : 0xe7f0c4);
+    strokeRect(hud, swatch.rect.x, swatch.rect.y, swatch.rect.w, swatch.rect.h, chosen ? UI.gold : UI.ink);
     if (!hex) {
-      hud.fillStyle(0xe7f0c4, 1);
+      hud.fillStyle(UI.cream, 1);
       hud.fillRect(swatch.rect.x + 2, swatch.rect.y + 4, 6, 1);
     }
   }
 
-  drawButton(hud, layout.saveBtn, SAVE_LABEL, false);
-  drawButton(hud, layout.closeBtn, CLOSE_LABEL, false);
-  paintText(hud, CLOTHES_HELP_ROW, layout.panel.x + 8, layout.panel.y + 172, 0xe7f0c4, 1);
-  paintText(hud, CLOTHES_HELP_COLOR, layout.panel.x + 8, layout.panel.y + 186, 0xe7f0c4, 1);
-  paintText(hud, CLOTHES_HELP_SAVE, layout.panel.x + 8, layout.panel.y + 200, 0xe7f0c4, 1);
+  paintPixelButton(hud, layout.saveBtn.x, layout.saveBtn.y, layout.saveBtn.w, layout.saveBtn.h, false);
+  paintText(hud, SAVE_LABEL, layout.saveBtn.x + 6, layout.saveBtn.y + 3, UI.ink, 1);
+  paintPixelButton(hud, layout.closeBtn.x, layout.closeBtn.y, layout.closeBtn.w, layout.closeBtn.h, false);
+  paintText(hud, CLOSE_LABEL, layout.closeBtn.x + 6, layout.closeBtn.y + 3, UI.ink, 1);
+  paintText(hud, CLOTHES_HELP_ROW, layout.panel.x + 8, layout.panel.y + 172, UI.muted, 1);
+  paintText(hud, CLOTHES_HELP_COLOR, layout.panel.x + 8, layout.panel.y + 186, UI.muted, 1);
+  paintText(hud, CLOTHES_HELP_SAVE, layout.panel.x + 8, layout.panel.y + 200, UI.muted, 1);
 }
