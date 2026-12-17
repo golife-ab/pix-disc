@@ -170,12 +170,13 @@ export function playActionButtons(input: {
   }
 }
 
-export function courseButtons(courseId: string): HudButton[] {
+/** Course switcher sits under the score plate + Klirr chip (pass Y from courseSwitcherY). */
+export function courseButtons(courseId: string, y = 68): HudButton[] {
   return [
     {
       id: "practice",
       x: 8,
-      y: 68,
+      y,
       w: 72,
       h: 14,
       label: "ÖVNING",
@@ -186,7 +187,7 @@ export function courseButtons(courseId: string): HudButton[] {
     {
       id: "jarva",
       x: 82,
-      y: 68,
+      y,
       w: 64,
       h: 14,
       label: "JÄRVA",

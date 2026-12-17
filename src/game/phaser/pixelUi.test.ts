@@ -4,17 +4,22 @@ import { throwHudRows } from "@/game/phaser/throwHud";
 import {
   UI,
   VIEW_W,
+  courseSwitcherY,
   cursorPixels,
   drawBagPanel,
+  drawKlirrChip,
   drawLieMarker,
   drawThrowFill,
   drawToast,
   drawWindow,
   hexColor,
   holeInfoLine,
+  klirrChipLabel,
+  klirrChipY,
   scorePlateSize,
   windowNineSlicePixels,
 } from "@/game/phaser/pixelUi";
+import { courseButtons } from "@/game/phaser/hudButtons";
 
 type Rect = { color: number; x: number; y: number; w: number; h: number };
 
@@ -57,10 +62,34 @@ describe("pixel-UI", () => {
       turn: "TUR GÄST",
       round: "12 (+3)",
       disc: "FAIRWAY",
-      klirr: "60 KLIRR",
     });
     expect(size.w).toBeGreaterThanOrEqual(108);
-    expect(size.h).toBe(10 + 7 * 11);
+    expect(size.h).toBe(10 + 6 * 11);
+  });
+
+  test("Klirr-chip syns under scoreplåt utan att kursknappar klipper", () => {
+    const score = {
+      hole: "H1  PAR3  70M",
+      strokes: "SLAG 0",
+      active: "SPELARE",
+      turn: "TUR SPELARE",
+      round: null,
+      disc: "FAIRWAY",
+    };
+    expect(klirrChipLabel(60)).toBe("60 KLIRR");
+    expect(klirrChipLabel(-3.7)).toBe("0 KLIRR");
+    const chipY = klirrChipY(score);
+    expect(chipY).toBe(4 + scorePlateSize(score).h + 2);
+    const switchY = courseSwitcherY(score);
+    expect(switchY).toBe(chipY + 16 + 2);
+    const buttons = courseButtons("practice", switchY);
+    expect(buttons.every((btn) => btn.y === switchY)).toBe(true);
+    expect(switchY).toBeGreaterThan(chipY + 15);
+
+    const { gfx, rects } = mockGfx();
+    drawKlirrChip(gfx, 60, score);
+    expect(rects.some((rect) => rect.color === UI.gold && rect.y === chipY + 5)).toBe(true);
+    expect(rects.some((rect) => rect.color === UI.cream && rect.y === chipY + 3)).toBe(true);
   });
 
   test("hårdhetsmätare fyller innermått", () => {
