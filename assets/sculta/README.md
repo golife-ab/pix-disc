@@ -19,6 +19,10 @@ Källklon: `/Users/anton/Git/sculta`. Sätt `PATH` med `~/.local/bin` om `sculta
 sculta eval --strict --unit mm --out disc.glb --render disc-top.png --view top --size 64 disc.sculta
 sculta eval --strict --scene --unit mm --out ui-panel.glb --render ui-panel-front.png --view front --size 320 ui-panel.sculta
 sculta eval --strict --unit mm --out ui-button.glb --render ui-button-front.png --view front --size 128 ui-button.sculta
+sculta eval --strict --scene --unit mm --out tree.glb --render tree-front.png --view front --size 256 tree.sculta
+sculta eval --strict --scene --unit mm --out basket.glb --render basket-front.png --view front --size 256 basket.sculta
+sculta eval --strict --scene --unit mm --out pond.glb --render pond-top.png --view top --size 256 pond.sculta
+sculta eval --strict --unit mm --out tuft.glb --render tuft-front.png --view front --size 128 tuft.sculta
 ```
 
 ## Filer
@@ -28,5 +32,9 @@ sculta eval --strict --unit mm --out ui-button.glb --render ui-button-front.png 
 | `disc.sculta` | Fairway ~21 cm. Toppvy till `paintDisc`. |
 | `ui-panel.sculta` | Dialogplatta. Silhuett till `paintPixelPanel`. |
 | `ui-button.sculta` | Knappplatta. Silhuett till `paintPixelButton`. |
+| `tree.sculta` | Fairwayträd. Front/iso-studie till `paintTree` (16×24, två varianter). |
+| `basket.sculta` | Kedjekorg. Front/iso-studie till `paintBasket`. |
+| `pond.sculta` | Vatten + sandbank. Toppvy till `paintWaterPond`. |
+| `tuft.sculta` | Tre grässtrån. Studie till sparse GBA-tufts. |
 
-Nästa: korg (`pipe` + kedjor), low-poly spelare som top-down sprite-studie. Inte HUD-chrome via sculta-PNG.
+In-game bana är `worldArt.ts` — krispa pixlar, mint-gräs, 1 px kanter. Inte uppskalad Sculta-PNG.

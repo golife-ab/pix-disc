@@ -1,0 +1,7 @@
+# PixDisc water hazard — sand bank + pool. Top view studies the 1px bank edge.
+units("mm")
+bank = box(240, 140, 18, z0=0)
+  | bevel(top_rim, 10, segs=2)
+  | mat("sand", color=(0.82, 0.72, 0.42), roughness=0.82)
+water = box(200, 104, 7, z0=14)
+  | mat("water", color=(0.30, 0.56, 0.80), roughness=0.18)
