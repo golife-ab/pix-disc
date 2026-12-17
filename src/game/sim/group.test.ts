@@ -7,6 +7,7 @@ import {
   distanceToBasket,
   markComplete,
   recordPlayerBasket,
+  recordPlayerPenalty,
   recordPlayerThrow,
   setActivePlayer,
   turnPlayerId,
@@ -122,6 +123,12 @@ describe("hot-seat-grupp", () => {
     expect(state.players[0]!.strokes).toBe(1);
     state = recordPlayerBasket(state, "p0");
     expect(recordPlayerThrow(state, "p0")).toBe(state);
+  });
+
+  test("recordPlayerPenalty ger extra slag", () => {
+    let state = recordPlayerThrow(group(["Ada"]), "p0");
+    state = recordPlayerPenalty(state, "p0");
+    expect(state.players[0]!.strokes).toBe(2);
   });
 
   test("par plus fyra låser spelaren på hålet", () => {
