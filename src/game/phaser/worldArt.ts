@@ -766,9 +766,14 @@ export const LOBBY_TOWN_SCENERY: CourseScenery = {
     { ax: 20, ay: 214, bx: 492, by: 214 },
     { ax: 52, ay: 190, bx: 52, by: 214 },
     { ax: 460, ay: 190, bx: 460, by: 214 },
-    { ax: 256, ay: 214, bx: 256, by: 168 },
+    { ax: 256, ay: 214, bx: 256, by: 186 },
     { ax: 96, ay: 236, bx: 96, by: 214 },
     { ax: 416, ay: 236, bx: 416, by: 214 },
+    // Plaza ring under home menu (window ~120–392×64–172 stays clear).
+    { ax: 168, ay: 186, bx: 344, by: 186 },
+    { ax: 168, ay: 186, bx: 168, by: 214 },
+    { ax: 344, ay: 186, bx: 344, by: 214 },
+    { ax: 200, ay: 200, bx: 312, by: 200 },
   ],
 };
 
