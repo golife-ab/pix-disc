@@ -16,7 +16,13 @@ import {
   totalStrokes,
   type RoundScorecard,
 } from "@/game/sim/scorecard";
-import { canRetrieve, canThrowFrom, throwOrigin, type Point } from "@/game/sim/throwgate";
+import {
+  beginThrowFromOb,
+  canRetrieve,
+  canThrowFrom,
+  throwOrigin,
+  type Point,
+} from "@/game/sim/throwgate";
 import { paintText, textWidth } from "@/game/phaser/font";
 import { paintBasket, paintDisc, paintGrass, paintPlayer, paintShadow, paintTree, type Pose } from "@/game/phaser/sprites";
 import { saveProfile, type Profile } from "@/profile/profile";
@@ -517,10 +523,11 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private throwDisc(time: number) {
-    const origin = throwOrigin(this.discCm, this.obMark);
+    const started = beginThrowFromOb(this.discCm, this.obMark);
+    const origin = started.origin;
     this.previousLie = { ...origin };
-    this.obMark = null;
-    this.obRetrieved = true;
+    this.obMark = started.obCrossing;
+    this.obRetrieved = started.retrieved;
     this.discInBasket = false;
     this.hole = recordThrow(this.hole);
     this.flight = simulateThrow({
@@ -553,6 +560,8 @@ export class PracticeScene extends Phaser.Scene {
       case "basket":
         this.discInBasket = true;
         this.discCm = { x: this.pxToCm(this.layout.basket.x), y: this.pxToCm(this.layout.basket.y) };
+        this.obMark = null;
+        this.obRetrieved = true;
         this.hole = recordBasket(this.hole);
         this.finishCurrentHole();
         this.korgUntil = time + 1600;
@@ -573,6 +582,8 @@ export class PracticeScene extends Phaser.Scene {
       case "tree":
       case "ground":
         this.discCm = flight.landing;
+        this.obMark = null;
+        this.obRetrieved = true;
         break;
       default: {
         const _exhaustive: never = flight.outcome;
