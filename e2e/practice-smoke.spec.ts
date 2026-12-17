@@ -1,0 +1,179 @@
+import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+
+/** Project Agent Store media folder (absolute). */
+const SCREENSHOT_DIR =
+  "/Users/anton/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-cd6a0407-b373-4644-b00c-4b0f0b1e57ca/files/media/playwright-smoke";
+
+type PixScene = {
+  mode: string;
+  course: { id: string };
+  obMark: { x: number; y: number } | null;
+  hole: { strokes: number; complete: boolean };
+  group: {
+    activePlayerId: string;
+    players: Array<{ id: string; name: string }>;
+  };
+};
+
+type PixWindow = Window & { __pix?: PixScene };
+
+async function waitForPix(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    const pix = (window as unknown as PixWindow).__pix;
+    return Boolean(pix && pix.mode === "walk");
+  });
+}
+
+async function readPix(page: Page): Promise<PixScene> {
+  return page.evaluate(() => {
+    const pix = (window as unknown as PixWindow).__pix;
+    if (!pix) throw new Error("__pix saknas");
+    return {
+      mode: pix.mode,
+      course: { id: pix.course.id },
+      obMark: pix.obMark,
+      hole: { strokes: pix.hole.strokes, complete: pix.hole.complete },
+      group: {
+        activePlayerId: pix.group.activePlayerId,
+        players: pix.group.players.map((p) => ({ id: p.id, name: p.name })),
+      },
+    };
+  });
+}
+
+/** Phaser JustDown needs the key held across at least one update frame. */
+async function tapKey(page: Page, key: string, holdMs = 80): Promise<void> {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(holdMs);
+  await page.keyboard.up(key);
+  await page.waitForTimeout(40);
+}
+
+async function focusGame(page: Page): Promise<void> {
+  await page.locator("canvas").click({ force: true });
+  await page.evaluate(() => {
+    const canvas = document.querySelector("canvas");
+    if (canvas) {
+      canvas.tabIndex = 0;
+      canvas.focus();
+    }
+  });
+}
+
+async function shot(page: Page, name: string): Promise<string> {
+  mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  const file = path.join(SCREENSHOT_DIR, name);
+  await page.screenshot({ path: file, fullPage: true });
+  return file;
+}
+
+function isBenignConsole(msg: ConsoleMessage): boolean {
+  const text = msg.text();
+  if (msg.type() === "warning") return true;
+  if (text.includes("Download the React DevTools")) return true;
+  if (text.includes("[HMR]")) return true;
+  if (text.includes("[Fast Refresh]")) return true;
+  if (text.includes("webpack-hmr")) return true;
+  return false;
+}
+
+test.describe("practice / Front9 smoke", () => {
+  test("loads, throws, hot-seat H/T, Front9, no console errors", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (err) => errors.push(String(err)));
+    page.on("console", (msg) => {
+      if (msg.type() === "error" && !isBenignConsole(msg)) {
+        errors.push(msg.text());
+      }
+    });
+
+    await page.goto("/");
+    await page.waitForSelector("canvas", { state: "visible" });
+    await waitForPix(page);
+    await focusGame(page);
+
+    const loaded = await readPix(page);
+    expect(loaded.mode).toBe("walk");
+    expect(loaded.course.id).toBe("practice");
+    expect(loaded.group.players.length).toBe(1);
+    const shotLoaded = await shot(page, "01-app-loaded.png");
+
+    // Hot-seat before any strokes: H adds Gäst, T cycles active player
+    await tapKey(page, "h");
+    await expect.poll(async () => (await readPix(page)).group.players.length).toBe(2);
+    const withGuest = await readPix(page);
+    expect(withGuest.group.players.map((p) => p.name)).toEqual(
+      expect.arrayContaining(["Gäst"]),
+    );
+    const firstActive = withGuest.group.activePlayerId;
+    const shotHotseat = await shot(page, "02-hotseat-guest.png");
+
+    await tapKey(page, "t");
+    await expect
+      .poll(async () => (await readPix(page)).group.activePlayerId)
+      .not.toBe(firstActive);
+    const afterSwitch = await readPix(page);
+    expect(afterSwitch.group.activePlayerId).not.toBe(firstActive);
+    const shotSwitch = await shot(page, "03-hotseat-switch.png");
+
+    // Back to solo so throw path stays simple
+    await tapKey(page, "h");
+    await expect.poll(async () => (await readPix(page)).group.players.length).toBe(1);
+
+    // Kastloop: Space → sikte → Space → power → Space → fly
+    await tapKey(page, "Space");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
+    const shotAim = await shot(page, "04-aim.png");
+
+    await tapKey(page, "Space");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("power");
+
+    await tapKey(page, "Space");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("fly");
+    const shotFly = await shot(page, "05-throw-fly.png");
+
+    await expect
+      .poll(async () => (await readPix(page)).mode, { timeout: 15_000 })
+      .toBe("walk");
+    const afterLie = await readPix(page);
+    expect(afterLie.hole.strokes).toBeGreaterThanOrEqual(1);
+    const shotLie = await shot(page, "06-after-lie.png");
+
+    // Front9 via B
+    await tapKey(page, "b");
+    await waitForPix(page);
+    const front9 = await readPix(page);
+    expect(front9.course.id).toBe("jarva-front9");
+    const shotFront9 = await shot(page, "07-front9.png");
+
+    // Optional OB probe on practice: hard throw toward +x OB line
+    await tapKey(page, "o");
+    await waitForPix(page);
+    await focusGame(page);
+    await tapKey(page, "Space");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
+    await tapKey(page, "Space");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("power");
+    await page.waitForTimeout(700);
+    await tapKey(page, "Space");
+    await expect
+      .poll(async () => (await readPix(page)).mode, { timeout: 15_000 })
+      .toBe("walk");
+    const afterObProbe = await readPix(page);
+    const shotOb = await shot(page, "08-ob-or-lie.png");
+
+    expect(errors, `console/page errors: ${errors.join(" | ")}`).toEqual([]);
+
+    expect(shotLoaded).toContain("01-app-loaded.png");
+    expect(shotHotseat).toContain("02-hotseat-guest.png");
+    expect(shotSwitch).toContain("03-hotseat-switch.png");
+    expect(shotAim).toContain("04-aim.png");
+    expect(shotFly).toContain("05-throw-fly.png");
+    expect(shotLie).toContain("06-after-lie.png");
+    expect(shotFront9).toContain("07-front9.png");
+    expect(shotOb).toContain("08-ob-or-lie.png");
+    void afterObProbe.obMark;
+  });
+});
