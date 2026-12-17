@@ -1,10 +1,8 @@
 import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
-import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { screenshotDir } from "./screenshotDir";
 
-/** Project Agent Store media folder (absolute). */
-const SCREENSHOT_DIR =
-  "/Users/anton/Library/Application Support/Cursor/AgentStores/cursor_agent_stores/bc-cd6a0407-b373-4644-b00c-4b0f0b1e57ca/files/media/fas3-smoke";
+const SCREENSHOT_DIR = screenshotDir("fas3-smoke");
 
 type LobbySnap = {
   screen: string;
@@ -148,7 +146,6 @@ async function setPlayerAt(page: Page, x: number, y: number): Promise<void> {
 }
 
 async function shot(page: Page, name: string): Promise<string> {
-  mkdirSync(SCREENSHOT_DIR, { recursive: true });
   const file = path.join(SCREENSHOT_DIR, name);
   await page.screenshot({ path: file, fullPage: true });
   return file;
