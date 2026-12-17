@@ -4,6 +4,9 @@ import { createLocalLobbyBackend } from "@/cloud/lobby-local";
 import { createRtdbLobbyBackend } from "@/cloud/lobby-rtdb";
 import type { LobbyBackend } from "@/game/sim/lobby";
 
+/** One local Map so hydrate/account refresh does not drop rooms mid-lobby. */
+let localBackend: LobbyBackend | null = null;
+
 /**
  * Friends-only lobby backend.
  * Uses in-memory rooms until Auth+RTDB is configured (NEXT_PUBLIC_FIREBASE_*).
@@ -12,7 +15,13 @@ import type { LobbyBackend } from "@/game/sim/lobby";
 export function getLobbyBackend(): LobbyBackend {
   const client = rtdbClient();
   if (client) return createRtdbLobbyBackend(client, () => new Date().toISOString());
-  return createLocalLobbyBackend();
+  localBackend ??= createLocalLobbyBackend();
+  return localBackend;
+}
+
+/** Test helper — drop the singleton between cases. */
+export function resetLocalLobbyBackend(): void {
+  localBackend = null;
 }
 
 export function lobbyNetworkLabel(

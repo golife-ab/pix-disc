@@ -52,12 +52,38 @@ describe("lobby", () => {
     for (const ch of code) join = typeJoinCode(join, ch);
     const seated = await confirmLobby(join, rng, backend);
     expect(seated.state.room?.seats.some((seat) => seat.uid === "u2")).toBe(true);
+    expect(seated.state.room?.code).toBe(code);
     expect(launchFromRoom(seated.state.room!).guest).toBe(true);
+    expect(launchFromRoom(seated.state.room!).roomCode).toBe(code);
 
     let miss = (await confirmLobby(setLobbyCursor(createLobbyState("Bo", "u3"), 3), rng, backend)).state;
     miss = typeJoinCode(miss, "ABCD");
     const denied = await confirmLobby(miss, rng, backend);
     expect(denied.state.joinError).toBe("INGET RUM");
+  });
+
+  test("värd behåller rumskod och ser gäst via watch", async () => {
+    const backend = createLocalLobbyBackend();
+    const created = await confirmLobby(setLobbyCursor(createLobbyState("Anton", "u1"), 2), rng, backend);
+    if (created.type !== "stay" || !created.state.room) throw new Error("rum saknas");
+    const code = created.state.room.code;
+
+    let hostView = created.state.room;
+    const stop = backend.watch(code, "u1", (room) => {
+      hostView = room;
+    });
+
+    let join = createLobbyState("Kim", "u2");
+    join = setLobbyCursor(join, 3);
+    join = (await confirmLobby(join, rng, backend)).state;
+    for (const ch of code) join = typeJoinCode(join, ch);
+    const seated = await confirmLobby(join, rng, backend);
+    expect(seated.state.screen).toBe("room");
+    expect(seated.state.room?.code).toBe(code);
+    expect(hostView.seats[1]?.uid).toBe("u2");
+    expect(hostView.seats[1]?.name).toBe("Kim");
+    expect(hostView.code).toBe(code);
+    stop();
   });
 
   test("klick på kodruta cyklar bokstav", () => {
