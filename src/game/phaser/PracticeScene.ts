@@ -60,6 +60,7 @@ import {
   type Point,
 } from "@/game/sim/throwgate";
 import { ensureAudio, playBasket, playBirdie, playThrow } from "@/game/audio/sfx";
+import { drawClothesOpenButton, drawClothesPanel } from "@/game/phaser/clothesHud";
 import { paintText, textWidth } from "@/game/phaser/font";
 import { throwHudRows, type ThrowHudRow } from "@/game/phaser/throwHud";
 import {
@@ -76,14 +77,23 @@ import {
   type PlayerFrame,
   type Pose,
 } from "@/game/phaser/sprites";
+import {
+  applyClothesHit,
+  clothesHitFromKey,
+  CLOTHES_HINT,
+  hitClothes,
+  lookFromProfile,
+  pointerToHud,
+  resolveClothes,
+  type ClothesHit,
+  type ClothesKey,
+  type ClothesSlot,
+} from "@/profile/clothes";
 import { saveProfile, type Profile } from "@/profile/profile";
 
 const VIEW_W = 512;
 const VIEW_H = 288;
 const WALK_CM_PER_SEC = 1400;
-
-const SHIRTS = ["#e8d5a3", "#d64545", "#3d6fd4", "#f0c93a", "#7d4ea3", "#e07a32", "#2b2b2b", "#f4f4f4"];
-const HATS = ["#8a5a32", "#c43737", "#2c4fa8", "#e2c14b", "#4e8a3a", "#6a3d86", "#1c1c1c", "#ececec"];
 
 type Mode = "walk" | "aim" | "power" | "fly" | "clothes" | "bag";
 
@@ -106,6 +116,7 @@ export class PracticeScene extends Phaser.Scene {
   private worldW = 1024;
   private worldH = 640;
   private mode: Mode = "walk";
+  private clothesCursor: ClothesSlot = "hat";
   private aim = 0;
   private hyzer = 0;
   private nose = 0;
@@ -282,6 +293,9 @@ export class PracticeScene extends Phaser.Scene {
     ]);
     this.beginHole(0, true);
     this.syncPlayerSprite();
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+      this.onHudPointer(pointer);
+    });
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
   }
 
@@ -330,10 +344,16 @@ export class PracticeScene extends Phaser.Scene {
   update(time: number, delta: number) {
     const dt = delta / 1000;
     if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.onEsc();
-    if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.c)) this.mode = "clothes";
+    if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.c)) {
+      this.dispatchClothes({ type: "open" });
+    } else if (this.mode === "clothes" && Phaser.Input.Keyboard.JustDown(this.keys.c)) {
+      this.dispatchClothes({ type: "close" });
+    }
     if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.openBagMenu();
     else if (this.mode === "bag" && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.closeBagMenu();
-    if (this.mode === "clothes" && Phaser.Input.Keyboard.JustDown(this.keys.enter)) this.closeClothes();
+    if (this.mode === "clothes" && Phaser.Input.Keyboard.JustDown(this.keys.enter)) {
+      this.dispatchClothes({ type: "save" });
+    }
     if (this.mode === "bag" && Phaser.Input.Keyboard.JustDown(this.keys.enter)) this.confirmBag();
     if (this.mode === "walk") {
       this.pickDisc();
@@ -353,7 +373,7 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "aim") this.steer(dt);
     if (this.mode === "power") this.sweepPower(time);
     if (this.mode === "fly") this.advanceFlight(time);
-    if (this.mode === "clothes") this.recolor();
+    if (this.mode === "clothes") this.steerClothes();
     this.applyFacing();
     this.syncPlayerSprite();
 
@@ -430,9 +450,8 @@ export class PracticeScene extends Phaser.Scene {
   private paintCurrentPlayer() {
     const ctx = this.playerCanvas.getContext("2d");
     if (!ctx) return;
-    const shirt = SHIRTS[mod(this.profile.shirt, SHIRTS.length)] ?? SHIRTS[0];
-    const hat = HATS[mod(this.profile.hat, HATS.length)] ?? HATS[0];
-    paintPlayer(ctx, this.pose, shirt, hat, this.playerFrame);
+    const colors = resolveClothes(lookFromProfile(this.profile));
+    paintPlayer(ctx, this.pose, colors, this.playerFrame);
     this.playerTexture.refresh();
   }
 
@@ -482,7 +501,8 @@ export class PracticeScene extends Phaser.Scene {
   private syncPlayerSprite() {
     const frame = this.resolvePlayerFrame();
     const flip = this.facingLeft && this.pose === "side";
-    const key = `${this.pose}:${flip ? "L" : "R"}:${frame}`;
+    const look = lookFromProfile(this.profile);
+    const key = `${this.pose}:${flip ? "L" : "R"}:${frame}:${look.hat}:${look.hair}:${look.shirt}:${look.pants}:${look.shoes}`;
     if (key === this.paintedKey) return;
     this.paintedKey = key;
     this.playerFrame = frame;
@@ -800,14 +820,14 @@ export class PracticeScene extends Phaser.Scene {
       this.closeBagMenu();
       return;
     }
-    if (this.mode === "clothes") this.closeClothes();
+    if (this.mode === "clothes") this.dispatchClothes({ type: "close" });
   }
 
   private closeClothes() {
+    const look = lookFromProfile(this.profile);
     this.profile = {
       ...this.profile,
-      shirt: mod(this.profile.shirt, SHIRTS.length),
-      hat: mod(this.profile.hat, HATS.length),
+      ...look,
       updatedAt: new Date().toISOString(),
     };
     saveProfile(window.localStorage, this.profile);
@@ -815,18 +835,54 @@ export class PracticeScene extends Phaser.Scene {
     this.mode = "walk";
   }
 
-  private recolor() {
-    let shirt = this.profile.shirt;
-    let hat = this.profile.hat;
-    if (Phaser.Input.Keyboard.JustDown(this.keys.left)) shirt -= 1;
-    if (Phaser.Input.Keyboard.JustDown(this.keys.right)) shirt += 1;
-    if (Phaser.Input.Keyboard.JustDown(this.keys.up)) hat += 1;
-    if (Phaser.Input.Keyboard.JustDown(this.keys.down)) hat -= 1;
-    shirt = mod(shirt, SHIRTS.length);
-    hat = mod(hat, HATS.length);
-    if (shirt === this.profile.shirt && hat === this.profile.hat) return;
-    this.profile = { ...this.profile, shirt, hat };
+  private steerClothes() {
+    const key = this.clothesKeyJustDown();
+    if (!key) return;
+    const hit = clothesHitFromKey(key, true, this.clothesCursor);
+    if (hit) this.dispatchClothes(hit);
+  }
+
+  private clothesKeyJustDown(): ClothesKey | null {
+    if (Phaser.Input.Keyboard.JustDown(this.keys.up)) return "up";
+    if (Phaser.Input.Keyboard.JustDown(this.keys.down)) return "down";
+    if (Phaser.Input.Keyboard.JustDown(this.keys.left)) return "left";
+    if (Phaser.Input.Keyboard.JustDown(this.keys.right)) return "right";
+    return null;
+  }
+
+  private onHudPointer(pointer: Phaser.Input.Pointer) {
+    if (this.mode !== "walk" && this.mode !== "clothes") return;
+    const event = pointer.event as MouseEvent | TouchEvent;
+    const touch = "changedTouches" in event ? event.changedTouches[0] : undefined;
+    const clientX = "clientX" in event ? event.clientX : touch?.clientX;
+    const clientY = "clientY" in event ? event.clientY : touch?.clientY;
+    if (clientX === undefined || clientY === undefined) return;
+    const hud = pointerToHud(clientX, clientY, this.game.canvas.getBoundingClientRect());
+    const hit = hitClothes(hud.x, hud.y, this.mode === "clothes", this.clothesCursor);
+    if (hit) this.dispatchClothes(hit);
+  }
+
+  private dispatchClothes(hit: ClothesHit) {
+    const next = applyClothesHit(lookFromProfile(this.profile), this.clothesCursor, hit);
+    this.clothesCursor = next.cursor;
+    this.profile = { ...this.profile, ...next.look };
     this.paintCurrentPlayer();
+    switch (next.command) {
+      case "open":
+        this.clothesCursor = "hat";
+        this.mode = "clothes";
+        return;
+      case "close":
+      case "save":
+        this.closeClothes();
+        return;
+      case "stay":
+        return;
+      default: {
+        const _exhaustive: never = next.command;
+        throw new Error(`Okänt klädkommando: ${_exhaustive}`);
+      }
+    }
   }
 
   private autoPickUpIfAtLie() {
@@ -1099,15 +1155,11 @@ export class PracticeScene extends Phaser.Scene {
       paintText(this.hud, wet, Math.round((VIEW_W - textWidth(wet)) / 2), 84, 0x3f8fbf, 1);
     }
 
+    if (this.mode === "walk") {
+      drawClothesOpenButton(this.hud);
+    }
     if (this.mode === "clothes") {
-      this.hud.fillStyle(0x0f380f, 1);
-      this.hud.fillRect(96, 20, 320, 62);
-      this.hud.fillStyle(0xe7f0c4, 1);
-      this.hud.fillRect(96, 20, 320, 1);
-      paintText(this.hud, "KLÄDER", 112, 28, 0xf4f1e4, 1);
-      paintText(this.hud, "VÄNSTER HÖGER TRÖJA", 112, 42, 0xe7f0c4, 1);
-      paintText(this.hud, "UPP NER MÖSSA", 112, 54, 0xe7f0c4, 1);
-      paintText(this.hud, "ENTER SPARAR", 112, 66, 0xe7f0c4, 1);
+      drawClothesPanel(this.hud, lookFromProfile(this.profile), this.clothesCursor);
     }
 
     if (this.mode === "bag") {
@@ -1144,7 +1196,7 @@ export class PracticeScene extends Phaser.Scene {
       case "fly":
         return [this.selectedDisc.name];
       case "clothes":
-        return ["ESC STÄNGER"];
+        return [CLOTHES_HINT];
       case "bag":
         return ["UPP NER  ENTER BYTER  ESC"];
       case "walk":
@@ -1164,9 +1216,9 @@ export class PracticeScene extends Phaser.Scene {
     if (this.obMark) return ["GÅ TILL MARKERINGEN  SPACE KASTAR"];
     if (this.discInBasket) return ["I KORGEN"];
     if (this.group.players.length === 1) {
-      return ["PILAR  SPACE  V VÄSKA  H GÄST  B JÄRVA"];
+      return ["PILAR  SPACE  C KLÄDER  V VÄSKA  H GÄST"];
     }
-    return ["PILAR  SPACE  V VÄSKA  T BYTER"];
+    return ["PILAR  SPACE  C KLÄDER  V VÄSKA  T BYTER"];
   }
 
   private drawThrowHud() {
