@@ -724,6 +724,39 @@ function paintSceneryProps(ctx: CanvasRenderingContext2D, scenery: CourseScenery
   }
 }
 
+/** Lobby plaza — same clubhouse/path language as the course, original silhouettes. */
+export const LOBBY_TOWN_SCENERY: CourseScenery = {
+  buildings: [
+    { x: 52, y: 186, kind: "clubhouse" },
+    { x: 460, y: 186, kind: "cabin" },
+    { x: 96, y: 248, kind: "shed" },
+    { x: 416, y: 248, kind: "cabin" },
+  ],
+  fences: [
+    { x: 8, y: 168, length: 56, axis: "y", kind: "hedge" },
+    { x: 8, y: 168, length: 40, axis: "x", kind: "hedge" },
+    { x: 448, y: 168, length: 56, axis: "x", kind: "rail" },
+    { x: 492, y: 168, length: 56, axis: "y", kind: "rail" },
+    { x: 16, y: 268, length: 120, axis: "x", kind: "hedge" },
+    { x: 376, y: 268, length: 120, axis: "x", kind: "hedge" },
+  ],
+  paths: [
+    { ax: 20, ay: 214, bx: 492, by: 214 },
+    { ax: 52, ay: 190, bx: 52, by: 214 },
+    { ax: 460, ay: 190, bx: 460, by: 214 },
+    { ax: 256, ay: 214, bx: 256, by: 168 },
+    { ax: 96, ay: 236, bx: 96, by: 214 },
+    { ax: 416, ay: 236, bx: 416, by: 214 },
+  ],
+};
+
+/** Mint grass + dirt plaza + town props for the 512×288 lobby viewport. */
+export function paintLobbyTown(ctx: CanvasRenderingContext2D, width: number, height: number) {
+  paintGrass(ctx, width, height);
+  paintSceneryPaths(ctx, LOBBY_TOWN_SCENERY);
+  paintSceneryProps(ctx, LOBBY_TOWN_SCENERY);
+}
+
 export function paintCourseTerrain(
   ctx: CanvasRenderingContext2D,
   holes: readonly HoleDef[],
