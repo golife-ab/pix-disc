@@ -145,15 +145,37 @@ export function playActionButtons(input: {
       return walk;
     case "aim":
       return [
-        { id: "space", x: 4, y, w: 168, h: 16, label: "HÅRDHET", shortcut: "SPACE", enabled: true },
-        { id: "esc", x: 174, y, w: 130, h: 16, label: "AVBRYT", shortcut: "ESC", enabled: true },
-        { id: "lobby", x: 306, y, w: 202, h: 16, label: "LOBBY", shortcut: "L", enabled: true },
+        { id: "space", x: 4, y, w: 120, h: 16, label: "HÅRDHET", shortcut: "SPACE", enabled: true },
+        {
+          id: "bag",
+          x: 126,
+          y,
+          w: 64,
+          h: 16,
+          label: "VÄSKA",
+          shortcut: "V",
+          enabled: true,
+          selected: input.bagOpen,
+        },
+        { id: "esc", x: 192, y, w: 100, h: 16, label: "AVBRYT", shortcut: "ESC", enabled: true },
+        { id: "lobby", x: 294, y, w: 214, h: 16, label: "LOBBY", shortcut: "L", enabled: true },
       ];
     case "power":
       return [
-        { id: "space", x: 4, y, w: 176, h: 16, label: "LÅS KAST", shortcut: "SPACE", enabled: true },
-        { id: "esc", x: 182, y, w: 122, h: 16, label: "AVBRYT", shortcut: "ESC", enabled: true },
-        { id: "lobby", x: 306, y, w: 202, h: 16, label: "LOBBY", shortcut: "L", enabled: true },
+        { id: "space", x: 4, y, w: 120, h: 16, label: "LÅS KAST", shortcut: "SPACE", enabled: true },
+        {
+          id: "bag",
+          x: 126,
+          y,
+          w: 64,
+          h: 16,
+          label: "VÄSKA",
+          shortcut: "V",
+          enabled: true,
+          selected: input.bagOpen,
+        },
+        { id: "esc", x: 192, y, w: 100, h: 16, label: "AVBRYT", shortcut: "ESC", enabled: true },
+        { id: "lobby", x: 294, y, w: 214, h: 16, label: "LOBBY", shortcut: "L", enabled: true },
       ];
     case "fly":
       return [{ id: "space", x: 4, y, w: 504, h: 16, label: "I LUFTEN", shortcut: "", enabled: false }];

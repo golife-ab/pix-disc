@@ -23,6 +23,7 @@ import { resolveFlightRest } from "@/game/sim/flight-resolve";
 import { walkBoundsFromWorld } from "@/game/sim/walkbounds";
 import {
   bagMenuActive,
+  canOpenBag,
   canSwapDisc,
   closeBag,
   moveBagCursor,
@@ -162,6 +163,7 @@ const VIEW_H = 288;
 const WALK_CM_PER_SEC = 1400;
 
 type Mode = "walk" | "aim" | "power" | "fly" | "clothes" | "bag";
+type BagReturnMode = "walk" | "aim" | "power";
 
 type RemoteFlight = {
   id: string;
@@ -245,6 +247,7 @@ export class PracticeScene extends Phaser.Scene {
   private personalBest: PersonalBest | null = null;
   private roundDone = false;
   private bag: BagState = starterBagState(2);
+  private bagReturnMode: BagReturnMode = "walk";
   private selectedDisc: BagDisc = selectedDisc(starterBagState(2));
   private hintFlashUntil = 0;
   private gateFlashUntil = 0;
@@ -537,7 +540,7 @@ export class PracticeScene extends Phaser.Scene {
     } else if (this.mode === "clothes" && Phaser.Input.Keyboard.JustDown(this.keys.c)) {
       this.dispatchClothes({ type: "close" });
     }
-    if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.openBagMenu();
+    if (canOpenBag(this.mode) && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.openBagMenu();
     else if (this.mode === "bag" && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.closeBagMenu();
     if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.k)) this.openShop();
     if (this.mode === "clothes" && Phaser.Input.Keyboard.JustDown(this.keys.enter)) {
@@ -993,7 +996,7 @@ export class PracticeScene extends Phaser.Scene {
   private applyBagSlot(slot: number) {
     if (!canSwapDisc(this.mode)) return;
     this.setBag(pickSlot(this.bag, slot));
-    if (this.mode === "bag") this.mode = "walk";
+    if (this.mode === "bag") this.restoreAfterBag();
     this.saveDiscChoice();
     this.syncDiscRest();
     this.persistActiveRuntime();
@@ -1027,8 +1030,21 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private openBagMenu() {
+    if (!canOpenBag(this.mode)) return;
+    this.bagReturnMode =
+      this.mode === "aim" || this.mode === "power" ? this.mode : "walk";
     this.setBag(openBag(this.bag));
     this.mode = "bag";
+  }
+
+  private restoreAfterBag() {
+    const next = this.bagReturnMode;
+    this.bagReturnMode = "walk";
+    this.mode = next;
+    if (next === "power") {
+      this.powerStartedAt = this.time.now;
+      this.power = 0;
+    }
   }
 
   private steerBag() {
@@ -1045,7 +1061,7 @@ export class PracticeScene extends Phaser.Scene {
 
   private confirmBag() {
     this.setBag(selectFromBag(this.bag));
-    this.mode = "walk";
+    this.restoreAfterBag();
     this.saveDiscChoice();
     this.syncDiscRest();
     this.persistActiveRuntime();
@@ -1053,7 +1069,7 @@ export class PracticeScene extends Phaser.Scene {
 
   private closeBagMenu() {
     this.setBag(closeBag(this.bag));
-    this.mode = "walk";
+    this.restoreAfterBag();
   }
 
   private setBag(next: BagState) {
@@ -1288,7 +1304,7 @@ export class PracticeScene extends Phaser.Scene {
         return;
       case "bag":
         if (this.mode === "bag") this.closeBagMenu();
-        else if (this.mode === "walk") this.openBagMenu();
+        else if (canOpenBag(this.mode)) this.openBagMenu();
         return;
       case "clothes":
         if (this.mode === "clothes") this.dispatchClothes({ type: "save" });
@@ -2012,9 +2028,9 @@ export class PracticeScene extends Phaser.Scene {
   private hintLines(): string[] {
     switch (this.mode) {
       case "aim":
-        return ["VÄNSTER HÖGER SIKTE  UPP NER HYZER", "W S NÄSA  SPACE HÅRDHET  ESC"];
+        return ["VÄNSTER HÖGER SIKTE  UPP NER HYZER", "W S NÄSA  V VÄSKA  SPACE  ESC"];
       case "power":
-        return ["SPACE LÅSER HÅRDHET  ESC AVBRYTER"];
+        return ["V VÄSKA  SPACE LÅSER HÅRDHET  ESC AVBRYTER"];
       case "fly":
         return [this.selectedDisc.name];
       case "clothes":

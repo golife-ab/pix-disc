@@ -199,10 +199,29 @@ test.describe("practice / Front9 smoke", () => {
     await tapKey(page, "h");
     await expect.poll(async () => (await readPix(page)).group.players.length).toBe(1);
 
-    // Kastloop: Space → sikte → Space → power → Space → fly
+    // Kastloop: Space → sikte → (väska under sikte) → Space → power → Space → fly
     await tapKey(page, "Space");
     await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
     const shotAim = await shot(page, "04-aim.png");
+
+    // Prefs: bag anytime except fly — V opens during aim and returns to aim
+    await tapKey(page, "v");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("bag");
+    expect((await readPix(page)).bag.open).toBe(true);
+    await tapKey(page, "v");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
+    expect((await readPix(page)).bag.open).toBe(false);
+
+    await tapKey(page, "2");
+    await expect.poll(async () => (await readPix(page)).selectedDisc.id).toBe("mid");
+    await tapView(page, 140, 276);
+    await expect.poll(async () => (await readPix(page)).mode).toBe("bag");
+    await tapKey(page, "Enter");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
+    expect((await readPix(page)).selectedDisc.id).toBe("mid");
+    // Restore putter so empty-handed ArrowDown later still lands on mid
+    await tapKey(page, "1");
+    await expect.poll(async () => (await readPix(page)).selectedDisc.id).toBe("putter");
 
     await tapKey(page, "Space");
     await expect.poll(async () => (await readPix(page)).mode).toBe("power");
