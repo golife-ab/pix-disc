@@ -5,7 +5,6 @@ import { practiceCourse } from "@/content/courses/practice";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
 import { type BagDisc } from "@/content/discs";
 import {
-  bagMenuRows,
   closeBag,
   moveBagCursor,
   openBag,
@@ -61,9 +60,15 @@ import {
 } from "@/game/sim/throwgate";
 import { ensureAudio, playBasket, playBirdie, playThrow } from "@/game/audio/sfx";
 import { drawClothesOpenButton, drawClothesPanel } from "@/game/phaser/clothesHud";
-import { paintText, textWidth } from "@/game/phaser/font";
-import { paintPixelPanel } from "@/game/phaser/pixelPanel";
-import { throwHudRows, type ThrowHudRow } from "@/game/phaser/throwHud";
+import { paintTextOutlined } from "@/game/phaser/font";
+import {
+  drawBagPanel,
+  drawBanner,
+  drawMessageBar,
+  drawScorePlate,
+  drawThrowPanel,
+} from "@/game/phaser/pixelUi";
+import { throwHudRows } from "@/game/phaser/throwHud";
 import {
   paintBasket,
   paintDisc,
@@ -441,9 +446,16 @@ export class PracticeScene extends Phaser.Scene {
         ctx.fillStyle = "#8a6b3a";
         ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y) - 1, Math.abs(b.x - a.x) + 2, 3);
       }
-      paintText(textCtx, String(hole.number), hole.tee.x - 4, hole.tee.y - 22, 0xe7f0c4);
+      paintTextOutlined(textCtx, String(hole.number), hole.tee.x - 4, hole.tee.y - 22, 0xf7eed4, 0x1a1420);
     }
-    paintText(textCtx, this.course.name.toUpperCase().slice(0, 18), 8, 8, 0xe7f0c4);
+    paintTextOutlined(
+      textCtx,
+      this.course.name.toUpperCase().slice(0, 18),
+      8,
+      8,
+      0xf7eed4,
+      0x1a1420,
+    );
     this.textures.addCanvas("field", grass);
     this.add.image(0, 0, "field").setOrigin(0, 0).setDepth(0);
   }
@@ -1062,42 +1074,27 @@ export class PracticeScene extends Phaser.Scene {
 
   private drawHud(time: number) {
     this.hud.clear();
-    const hintLines = this.hintLines();
-    const barH = hintLines.length > 1 ? 28 : 16;
-    this.hud.fillStyle(0x0f380f, 1);
-    this.hud.fillRect(0, VIEW_H - barH, VIEW_W, barH);
-    hintLines.forEach((line, index) => {
-      paintText(
-        this.hud,
-        line,
-        Math.round((VIEW_W - textWidth(line)) / 2),
-        VIEW_H - barH + 4 + index * 12,
-        0xe7f0c4,
-        1,
-      );
-    });
+    drawMessageBar(this.hud, this.hintLines());
 
-    const holeLabel = `H${this.layout.number}`;
-    paintText(this.hud, holeLabel, 8, 8, 0xe7f0c4, 1);
-    const strokes = `SLAG ${this.hole.strokes}`;
-    paintText(this.hud, strokes, 8, 20, 0xe7f0c4, 1);
-    const active = this.activePlayer();
-    const aktiv = `AKTIV ${active.name.toUpperCase()}`;
-    paintText(this.hud, aktiv, 8, 32, 0xf4f1e4, 1);
     const turnId = turnPlayerId(this.group);
-    if (turnId) {
-      const turn = this.group.players.find((player) => player.id === turnId)!;
-      const tur = `TUR ${turn.name.toUpperCase()}`;
-      paintText(this.hud, tur, 8, 44, 0xf0c93a, 1);
-    }
-    if (this.scorecard.holes.length > 0) {
-      const round = `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`;
-      paintText(this.hud, round, 8, 56, 0xf4f1e4, 1);
-    }
-    if (this.mode !== "aim" && this.mode !== "power") {
-      const discHud = this.bag.holding ? this.selectedDisc.name : `TOM  ${this.selectedDisc.name}`;
-      paintText(this.hud, discHud, VIEW_W - 8 - textWidth(discHud), 8, 0xe7f0c4, 1);
-    }
+    const turn = turnId ? this.group.players.find((player) => player.id === turnId) : undefined;
+    const throwing = this.mode === "aim" || this.mode === "power";
+    drawScorePlate(this.hud, {
+      hole: `H${this.layout.number}`,
+      strokes: `SLAG ${this.hole.strokes}`,
+      active: this.activePlayer().name.toUpperCase(),
+      turn: turn ? `TUR ${turn.name.toUpperCase()}` : null,
+      round:
+        this.scorecard.holes.length > 0
+          ? `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`
+          : null,
+      disc:
+        throwing || this.mode === "bag" || this.mode === "clothes"
+          ? null
+          : this.bag.holding
+            ? this.selectedDisc.name
+            : `TOM ${this.selectedDisc.name}`,
+    });
 
     if (time < this.hintFlashUntil) {
       const flash =
@@ -1106,54 +1103,46 @@ export class PracticeScene extends Phaser.Scene {
           : this.obMark && !this.obRetrieved
             ? "HÄMTA DISCEN"
             : "GÅ TILL DISCEN";
-      paintText(
-        this.hud,
-        flash,
-        Math.round((VIEW_W - textWidth(flash)) / 2),
-        VIEW_H - barH - 12,
-        0xf0c93a,
-        1,
-      );
+      drawBanner(this.hud, flash, null, 214);
     }
 
     if (time < this.gateFlashUntil) {
       const gate = this.group.players.length > 1 ? "VÄNTA PÅ ALLA" : "VÄNTA";
-      paintText(this.hud, gate, Math.round((VIEW_W - textWidth(gate)) / 2), VIEW_H - barH - 12, 0xf0c93a, 1);
+      drawBanner(this.hud, gate, null, 214);
     }
 
-    this.drawThrowHud();
+    if (this.mode === "aim" || this.mode === "power") {
+      drawThrowPanel(
+        this.hud,
+        throwHudRows({
+          mode: this.mode,
+          aimDegrees: this.aim,
+          hyzer: this.hyzer,
+          nose: this.nose,
+          power: this.power,
+        }),
+      );
+    }
 
     if (this.roundDone) {
-      const done = `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`;
-      paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 96, 0xf0c93a, 2);
       const best =
         this.personalBest ?? loadBest(window.localStorage, this.scorecard.courseId);
-      if (best) {
-        const parLabel = `${best.toPar >= 0 ? "+" : ""}${best.toPar}`;
-        const bestLine = `BÄSTA  ${best.total} SLAG  (${parLabel})`;
-        paintText(
-          this.hud,
-          bestLine,
-          Math.round((VIEW_W - textWidth(bestLine)) / 2),
-          120,
-          0xe7f0c4,
-          1,
-        );
-      }
+      const bestLine = best
+        ? `BÄSTA ${best.total} (${best.toPar >= 0 ? "+" : ""}${best.toPar})`
+        : null;
+      drawBanner(this.hud, `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`, bestLine, 88);
     } else if (shouldAllowAdvance(this.group)) {
       const done =
         this.group.players.length === 1
           ? `HÅLET KLART  ${this.activePlayer().strokes} SLAG`
           : "ALLA KLARA";
-      paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 100, 0xf0c93a, 2);
+      drawBanner(this.hud, done, null, 96);
     } else if (this.activePlayer().complete) {
-      const done = `${this.activePlayer().name.toUpperCase()} KLAR`;
-      paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 100, 0xf0c93a, 2);
+      drawBanner(this.hud, `${this.activePlayer().name.toUpperCase()} KLAR`, null, 96);
     }
 
     if (time < this.waterFlashUntil) {
-      const wet = "VATTEN +1";
-      paintText(this.hud, wet, Math.round((VIEW_W - textWidth(wet)) / 2), 84, 0x3f8fbf, 1);
+      drawBanner(this.hud, "VATTEN +1", null, 80);
     }
 
     if (this.mode === "walk") {
@@ -1164,24 +1153,11 @@ export class PracticeScene extends Phaser.Scene {
     }
 
     if (this.mode === "bag") {
-      paintPixelPanel(this.hud, 88, 16, 336, 102);
-      const grip = this.bag.holding ? `HÅLLER ${this.selectedDisc.name}` : "TOMHÄNT";
-      paintText(this.hud, "VÄSKA", 104, 24, 0xf4f1e4, 1);
-      paintText(this.hud, grip, 104 + textWidth("VÄSKA  "), 24, 0xf0c93a, 1);
-      let rowY = 40;
-      for (const row of bagMenuRows(this.bag)) {
-        const prefix = row.cursor ? "> " : "  ";
-        const line = `${prefix}${row.label}`;
-        const color = row.cursor ? 0xf0c93a : 0xe7f0c4;
-        paintText(this.hud, line, 104, rowY, color, 1);
-        rowY += 14;
-      }
-      paintText(this.hud, "ENTER BYTER  ESC STÄNGER", 104, 86, 0xe7f0c4, 1);
+      drawBagPanel(this.hud, this.bag);
     }
 
     if (time < this.korgUntil) {
-      const label = "KORG";
-      paintText(this.hud, label, Math.round((VIEW_W - textWidth(label, 2)) / 2), 120, 0xf0c93a, 2);
+      drawBanner(this.hud, "KORG", null, 112);
     }
   }
 
@@ -1217,60 +1193,6 @@ export class PracticeScene extends Phaser.Scene {
       return ["PILAR  SPACE  C KLÄDER  V VÄSKA  H GÄST"];
     }
     return ["PILAR  SPACE  C KLÄDER  V VÄSKA  T BYTER"];
-  }
-
-  private drawThrowHud() {
-    if (this.mode !== "aim" && this.mode !== "power") return;
-    const rows = throwHudRows({
-      mode: this.mode,
-      aimDegrees: this.aim,
-      hyzer: this.hyzer,
-      nose: this.nose,
-      power: this.power,
-    });
-    const panelX = 148;
-    const panelY = 6;
-    const panelW = 300;
-    const panelH = 8 + rows.length * 14;
-    paintPixelPanel(this.hud, panelX, panelY, panelW, panelH);
-    rows.forEach((row, index) => {
-      const y = panelY + 6 + index * 14;
-      const color = row.active ? 0xf0c93a : 0xe7f0c4;
-      paintText(this.hud, row.title, panelX + 8, y, color, 1);
-      this.drawThrowBar(panelX + 60, y, 72, 7, row);
-      paintText(this.hud, row.valueLabel, panelX + 140, y, color, 1);
-      paintText(this.hud, row.shortcut, panelX + 198, y, 0xe7f0c4, 1);
-    });
-  }
-
-  private drawThrowBar(x: number, y: number, w: number, h: number, row: ThrowHudRow) {
-    this.hud.fillStyle(0x14331c, 1);
-    this.hud.fillRect(x, y, w, h);
-    const fillColor = row.active ? 0xf0c93a : 0x7d9a4a;
-    this.hud.fillStyle(fillColor, 1);
-    switch (row.fillKind) {
-      case "meter":
-        this.hud.fillRect(x, y, Math.round(row.fill * w), h);
-        return;
-      case "heading": {
-        const tick = Math.min(w - 3, Math.round(row.fill * (w - 3)));
-        this.hud.fillRect(x + tick, y, 3, h);
-        return;
-      }
-      case "bipolar": {
-        const mid = x + Math.round(w / 2);
-        const span = Math.round(Math.abs(row.fill) * (w / 2));
-        if (row.fill >= 0) this.hud.fillRect(mid, y, span, h);
-        else this.hud.fillRect(mid - span, y, span, h);
-        this.hud.fillStyle(0xe7f0c4, 1);
-        this.hud.fillRect(mid, y, 1, h);
-        return;
-      }
-      default: {
-        const _exhaustive: never = row.fillKind;
-        throw new Error(`Okänd mätare: ${_exhaustive}`);
-      }
-    }
   }
 }
 

@@ -2,7 +2,7 @@
 
 3D-modeller i [Sculta-Pipe](https://github.com/wrong-nebula/sculta). Primärt verktyg på mini är native `sculta` 0.4.7, inte Aseprite och inte Blender.
 
-Studio-PNG är referens (SSAO, vy-etikett). In-game HUD är `paintPixelPanel` / `paintPixelButton` — krispa pixlar, GBC-palett, ingen uppskalad 3D-render.
+Studio-PNG är referens (SSAO, vy-etikett). In-game HUD är `paintPixelPanel` / `pixelUi` — krispa pixlar, FireRed-pergament (cream fill, ink/navy/sky-ram), ingen uppskalad 3D-render.
 
 ## Verktyg
 

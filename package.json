@@ -7,7 +7,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "ui:export": "node scripts/export-ui-pixels.mjs"
   },
   "dependencies": {
     "@serwist/next": "9.6.0",
