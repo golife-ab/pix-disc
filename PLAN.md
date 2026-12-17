@@ -229,8 +229,8 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 - [x] Järva Front9 data: hål 1–9, par, längd (UDisc short), provisorisk geometri + källa. OSM-ritning kommer.
 - [x] Scorekort-modul: slag, mot par, personbästa i `localStorage`.
-- [ ] Spela Front9 i Phaser: efter korg går man till nästa tee (skickas inte).
-- [ ] Scorekort-HUD under rundan.
+- [x] Spela Front9 i Phaser (`B`): efter korg går man till nästa tee (skickas inte). `O` tillbaka till övning.
+- [x] Scorekort-HUD under rundan + personbästa vid rundslut.
 - Hot-seat. Turmarkering enligt regeln längst från korgen. Kast är inte låsta. Man kan byta spelare och kasta utan att vänta.
 - Nästa hål öppnar inte förrän alla är klara med hålet.
 - Korta chiptune-signaler via Web Audio för kast, korg och birdie.
