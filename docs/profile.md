@@ -42,7 +42,14 @@ type Profile = {
 
 Regler: bara ägaren får läsa och skriva sitt dokument. Ingen delete. `bests` är valfritt så gamla klienter fortfarande kan spara. `klirr` / `owned` / `bagSlots` krävs vid skrivning (klienten fyller defaults). Prototype-regler — granska innan spelet delas brett.
 
-Butik: scen `"shop"`, öppnas med **K** / BUTIK från lobby eller övning. Launch: `shopLaunch = { roomCode, returnTo }`. Öppning **sover** lobby/övning (inte `scene.start`) så rum-watch och hål/scorecard överlever; lämna väcker anroparen. Online-rum delar `shopPresence` (onDisconnect + leave clear). Klirr tjänas vid avslutad scorerunda (övning = 0; par 25, under +10/slag tak 80, över 15, ess +20) — klientstub tills fas 4. Hydrate slår ihop `klirr`/`owned`/`bagSlots` mellan cache och Firestore.
+Butik: scen `"shop"`, öppnas med **K** / BUTIK från lobby eller övning. Launch: `shopLaunch = { roomCode, returnTo }`. Öppning **sover** lobby/övning (inte `scene.start`) så rum-watch och hål/scorecard överlever; lämna väcker anroparen. Online-rum delar `shopPresence` (onDisconnect + leave clear). Klirr (Fas 4): klienten får fortfarande visa och stub-credita lokalt, men **servern** är källan när Admin är konfigurerad:
+
+| Route | Roll |
+| --- | --- |
+| `POST /api/wallet/ensure` | Startpaket 60 Klirr / 5 platser (Bearer ID-token) |
+| `POST /api/wallet/settle` | Räknar om slagloggen mot banans par i repot, betalar en gång per `roundId` |
+
+Övning / `practice` ger 0. Utan `FIREBASE_ADMIN_*` svarar routerna 503 och klientstubben behålls. Hydrate slår ihop `klirr`/`owned`/`bagSlots` mellan cache och Firestore. Klientskrivning av saldo tas bort i senare Fas 4-batch (när butiksköp också går via Admin).
 
 Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pixdisc/rooms/{kod}`. En gäst skriver bara sin egen sits. Ingen öppen matchning.
 

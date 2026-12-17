@@ -259,10 +259,12 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 ### Fas 4 — Klirr
 
-- Anonym Firebase-inloggning, sparad lokalt av SDK:t.
-- Startpaket på servern.
-- Route Handler räknar om kastloggen och betalar Klirr.
-- Praxis utan nät ger noll.
+- [x] Anonym Firebase-inloggning, sparad lokalt av SDK:t.
+- [x] Startpaket på servern (`POST /api/wallet/ensure` + Admin; mjuk 503 utan secrets).
+- [x] Route Handler räknar om slagloggen mot banans par och betalar Klirr (`POST /api/wallet/settle`, ledger per `roundId`).
+- [x] Praxis utan nät ger noll (övning / `practice` avvisas; klientstubben betalar 0).
+- [ ] Klient får inte längre skriva `klirr`/`owned`/`bagSlots` (Firestore-regler + Admin-köp) — senare batch på samma PR.
+- [ ] Butikslager via Admin hör till fas 5.
 
 ### Fas 5 — Butik
 

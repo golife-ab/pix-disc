@@ -1,0 +1,30 @@
+import { NextResponse } from "next/server";
+import { verifyBearerAuth } from "@/server/auth-bearer";
+import { getAdminHandles } from "@/server/firebase-admin";
+import { ensureWalletOnStore, firestoreWalletStore } from "@/server/wallet/store";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request): Promise<Response> {
+  const auth = await verifyBearerAuth(request.headers.get("authorization"));
+  if (!auth.ok) {
+    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+
+  const admin = getAdminHandles();
+  if (!admin) {
+    return NextResponse.json({ ok: false, error: "admin_unavailable" }, { status: 503 });
+  }
+
+  const now = new Date().toISOString();
+  const result = await ensureWalletOnStore(firestoreWalletStore(admin.firestore), auth.uid, now);
+  return NextResponse.json({
+    ok: true,
+    seeded: result.seeded,
+    wallet: {
+      klirr: result.wallet.klirr,
+      owned: [...result.wallet.owned],
+      bagSlots: result.wallet.bagSlots,
+    },
+  });
+}
