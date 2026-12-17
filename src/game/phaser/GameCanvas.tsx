@@ -19,9 +19,12 @@ export function GameCanvas() {
     const fit = () => {
       const canvas = host.querySelector("canvas");
       if (!canvas) return;
+      const chrome = 28;
       const zoom = Math.max(
         1,
-        Math.floor(Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H)),
+        Math.floor(
+          Math.min((window.innerWidth - chrome) / VIEW_W, (window.innerHeight - chrome) / VIEW_H),
+        ),
       );
       canvas.style.setProperty("width", `${VIEW_W * zoom}px`, "important");
       canvas.style.setProperty("height", `${VIEW_H * zoom}px`, "important");
@@ -48,5 +51,5 @@ export function GameCanvas() {
     };
   }, []);
 
-  return <div ref={hostRef} />;
+  return <div ref={hostRef} className="game-shell" />;
 }
