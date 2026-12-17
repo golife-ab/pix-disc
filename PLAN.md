@@ -59,9 +59,16 @@ Första banan är Järva DiscgolfPark, hål 1–9, i den ordning och form som kl
 
 Flera spelare kan kasta samtidigt. Kastet är inte låst till den som har turen. Ett kast från någon annan är giltigt. I hot-seat styr man en spelare i taget och kan byta utan att vänta. Online får flera discar vara i luften.
 
-Turmarkeringen visar vems tur det är: den som är längst från korgen, bland dem som inte är klara med hålet. Vid lika avstånd visas den som står först i gruppens ordning.
+Turordning följer PDGA 802.02 (away). Sim: `turnPlayerId`, `startPlayerThrow` / `recordPlayerThrow` när discen lämnar handen, `resolvePlayerThrow` / `updateLie` när den stannat. Liggläge och tur räknas om först då, inte under flykten.
 
-Ett nytt hål kan inte påbörjas förrän alla är klara med det pågående. Klar betyder att discen ligger i korgen. Man får gå mot nästa tee, men utkastet där är stängt tills alla är klara.
+- Första hålets tee: gruppens ordning (scorekort / hot-seat). Online-rum blandar `teeOrder` i lobbyn (`shuffleTeeOrder`), inte i Firebase-lagret.
+- Nästa håls tee: lägst antal slag på förra hålet kastar först. Lika slag behåller förra hålets tee-ordning (802.02.B).
+- Tills alla har ett vilande läge efter utkast: tee-ordning, inte away. Ett dåligt utkast ger inte extra kast före de andra.
+- När alla har lämnat teen: längst från korgen bland dem som inte är klara (away). Lika avstånd: den vars läge etablerades först (discen stannade först).
+- Omkast från samma läge (vatten, 802.02.D): samma spelare behåller turen.
+- Turmarkeringen tvingar inte vem som får kasta (802.02.E). Den visar bara turen.
+
+Ett nytt hål kan inte påbörjas förrän alla är klara med det pågående. Klar betyder att discen ligger i korgen. Man får gå mot nästa tee, men utkastet där är stängt tills alla är klara. Nästa hål skapas med `startNextHole` (samma id, ny tee-ordning).
 
 ## Kastmodell
 
@@ -180,6 +187,8 @@ På banan, i en grupp, syns de andra vid sitt liggläge. Deras disc simuleras lo
 
 Rum: kort kod, värden väljer bana, turordning slumpas, kast är append-only.
 
+Lobby (fas 6–7, bygg inte Firebase nu): redo-ytan ger `{ playerIds, names, firstTeeOrder, courseId }`. `createGroup(names, tee, basket, par, { playerIds, teeOrder: firstTeeOrder })`. Klienten skickar kastet (sikt, hyzer, hårdhet, disc), inte positioner längs flykten och inte tur-id. Alla replayar flykten, anropar `resolvePlayerThrow` när discen stannat, och läser `turnPlayerId` / `canStartNextHole` ur samma state. Realtime Database för närvaro och append-only kastlogg, Firestore för ekonomi — oförändrat mot arkitekturen ovan.
+
 Hot-seat, samma tangentbord, två namn, inget nät: fas 3.
 
 ## Scoring på banan
@@ -256,7 +265,7 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 ### Fas 7 — Online-runda
 
 - Rum med kod. Gruppen syns på hålet. Samma flykt hos alla.
-- Samma turmarkering och hålspärr som på plats. Flera kast kan vara i luften.
+- Samma turmarkering och hålspärr som på plats (`turnPlayerId`, `canStartNextHole`, `startNextHole`). Flera kast kan vara i luften.
 
 ### Fas 8 — Mer bana
 

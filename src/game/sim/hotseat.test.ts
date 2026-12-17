@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createGroup } from "@/game/sim/group";
+import { createGroup, recordPlayerBasket, recordPlayerThrow, updateLie } from "@/game/sim/group";
 import {
   canChangeGroupSize,
   cloneRuntime,
@@ -94,5 +94,26 @@ describe("hotseat advance och gäst", () => {
     expect(group.players[0]!.lie).toEqual(TEE);
     expect(group.players[0]!.strokes).toBe(0);
     expect(group.players[0]!.complete).toBe(false);
+  });
+
+  test("recreateGroupAtTee tar tee-ordning från förra hålets slag", () => {
+    let previous = createGroup(["Ada", "Bo"], TEE, BASKET, 3);
+    previous = recordPlayerThrow(previous, "p0");
+    previous = updateLie(previous, "p0", { x: 4000, y: 0 });
+    previous = recordPlayerThrow(previous, "p0");
+    previous = updateLie(previous, "p0", { x: 7000, y: 0 });
+    previous = recordPlayerThrow(previous, "p0");
+    previous = updateLie(previous, "p0", BASKET);
+    previous = recordPlayerThrow(previous, "p1");
+    previous = updateLie(previous, "p1", BASKET);
+    previous = recordPlayerBasket(previous, "p0");
+    previous = recordPlayerBasket(previous, "p1");
+    const nextTee = { x: 200, y: 400 };
+    const nextBasket = { x: 8000, y: 400 };
+    const next = recreateGroupAtTee(["Ada", "Bo"], nextTee, nextBasket, 3, "p0", previous);
+    expect(next.teeOrder).toEqual(["p1", "p0"]);
+    expect(next.activePlayerId).toBe("p0");
+    expect(next.players[0]!.lie).toEqual(nextTee);
+    expect(next.basket).toEqual(nextBasket);
   });
 });
