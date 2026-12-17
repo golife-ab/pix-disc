@@ -278,10 +278,10 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 ### Fas 6 — Klubbhus
 
 - [x] Gå omkring (klubbhusgolv + hotspots; lobby `K` / KLUBB).
-- [ ] Se andra (närvaro i huset — senare batch).
-- [x] Anslagstavla med topplista (lokal profil; delad tavla senare).
+- [x] Se andra (`clubPresence/{uid}` — namn, tröja, väska, redo).
+- [x] Anslagstavla med topplista (`GET/POST /api/bulletin` + lokal fallback).
 - [x] Dörr in till butiken (hotspot → ShopScene, returnerar till klubbhuset).
-- [ ] Redo-yta för gruppen (placeholder hotspot).
+- [x] Redo-yta för gruppen (toggle + `buildReadyGroup` → host STARTA).
 
 ### Fas 7 — Online-runda
 

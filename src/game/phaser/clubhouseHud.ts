@@ -12,6 +12,7 @@ import {
 } from "@/game/phaser/pixelUi";
 import { WORLD } from "@/game/phaser/worldArt";
 import type { LeaderboardRow } from "@/game/sim/leaderboard";
+import type { CourseChoice } from "@/game/sim/lobby";
 
 const FLOOR_A = hexColor(WORLD.woodShade);
 const FLOOR_B = hexColor(WORLD.wood);
@@ -26,19 +27,26 @@ const MAT = hexColor(WORLD.awningB);
 export type ClubhouseLaunch = {
   roomCode: string | null;
   returnTo: "lobby" | "practice";
+  courseId: CourseChoice;
+  host: boolean;
+  /** Online roster uids when entering from an RTDB room (for ready-pad launch). */
+  seatUids: string[];
 };
 
 export function clubhouseActionButtons(input: {
   atHotspot: boolean;
   boardOpen: boolean;
   hotspotLabel: string | null;
+  canStart?: boolean;
 }): HudButton[] {
   const y = VIEW_H - 20;
   const spaceLabel = input.boardOpen
     ? "STÄNG"
-    : input.atHotspot
-      ? (input.hotspotLabel ?? "ÖPPNA")
-      : "GÅ";
+    : input.canStart
+      ? "STARTA"
+      : input.atHotspot
+        ? (input.hotspotLabel ?? "ÖPPNA")
+        : "GÅ";
   return [
     {
       id: "club:space",
@@ -109,6 +117,24 @@ export function drawHotspotHint(g: PixelGfx, label: string, x: number, y: number
   g.fillRect(lx - 4, ly - 2, tw + 8, 11);
   drawCursor(g, lx - 14, ly);
   paintText(g, label, lx, ly, UI.cream, 1);
+}
+
+/** Name + väska plate above a remote (or local) body. */
+export function drawPresenceTag(
+  g: PixelGfx,
+  name: string,
+  bagSlots: number,
+  x: number,
+  y: number,
+  ready: boolean,
+) {
+  const label = `${name.trim() || "SPELARE"} · ${bagSlots}${ready ? " ★" : ""}`;
+  const tw = textWidth(label);
+  const lx = Math.round(x - tw / 2);
+  const ly = Math.round(y - 18);
+  g.fillStyle(UI.ink, 0.85);
+  g.fillRect(lx - 3, ly - 2, tw + 6, 11);
+  paintText(g, label, lx, ly, ready ? UI.gold : UI.cream, 1);
 }
 
 export function paintClubHotspot(g: PixelGfx, spot: ClubHotspot) {

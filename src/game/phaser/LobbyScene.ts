@@ -48,6 +48,7 @@ import {
   homeItemAt,
   launchFromRoom,
   moveLobbyCursor,
+  onlineSeatsFromRoom,
   renameLobbyPlayer,
   roomItemAt,
   setLobbyCursor,
@@ -529,9 +530,14 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private openClubhouse() {
+    const room = this.state.room;
+    const online = room?.network === "rtdb";
     const launch: ClubhouseLaunch = {
-      roomCode: this.state.room?.network === "rtdb" ? this.state.room.code : null,
+      roomCode: online && room ? room.code : null,
       returnTo: "lobby",
+      courseId: room?.courseId ?? "practice",
+      host: room?.host === true,
+      seatUids: room && online ? onlineSeatsFromRoom(room).map((seat) => seat.uid) : [],
     };
     this.registry.set("clubhouseLaunch", launch);
     // Sleep (not start) so room watch + seat UI survive klubbhus round-trip.

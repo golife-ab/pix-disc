@@ -27,6 +27,11 @@ export const PIXDISC_RTDB_RULES = {
               ".write": "auth != null && auth.uid === $uid",
             },
           },
+          clubPresence: {
+            $uid: {
+              ".write": "auth != null && auth.uid === $uid",
+            },
+          },
           throws: {
             $id: {
               ".write":
