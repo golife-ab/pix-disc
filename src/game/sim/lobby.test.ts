@@ -12,6 +12,7 @@ import {
   launchSolo,
   moveLobbyCursor,
   normalizeRoomCode,
+  renameLobbyPlayer,
   setLobbyCursor,
   typeJoinCode,
 } from "@/game/sim/lobby";
@@ -175,5 +176,14 @@ describe("lobby", () => {
     );
     expect(guestStart.type).toBe("stay");
     expect(guestStart.state.room?.status).toBe("lobby");
+  });
+
+  test("renameLobbyPlayer uppdaterar namn och din sits", async () => {
+    const backend = createLocalLobbyBackend();
+    const created = await confirmLobby(setLobbyCursor(createLobbyState("Anton", "u1"), 2), rng, backend);
+    if (created.type !== "stay" || !created.state.room) throw new Error("rum saknas");
+    const renamed = renameLobbyPlayer(created.state, "Kim");
+    expect(renamed.playerName).toBe("Kim");
+    expect(renamed.room?.seats.find((seat) => seat.you)?.name).toBe("Kim");
   });
 });

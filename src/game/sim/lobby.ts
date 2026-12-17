@@ -108,6 +108,20 @@ export function createLobbyState(playerName: string, playerUid: string): LobbySt
   };
 }
 
+/** Updates local playerName and your seat label inside a room. */
+export function renameLobbyPlayer(state: LobbyState, playerName: string): LobbyState {
+  const name = playerName.trim() || "Spelare";
+  const room = state.room
+    ? {
+        ...state.room,
+        seats: state.room.seats.map((seat) =>
+          seat.uid === state.playerUid || seat.you ? { ...seat, name } : seat,
+        ),
+      }
+    : null;
+  return { ...state, playerName: name, room };
+}
+
 export function homeItemAt(cursor: number): HomeItem {
   return HOME_ITEMS[wrapIndex(cursor, HOME_ITEMS.length)]!;
 }

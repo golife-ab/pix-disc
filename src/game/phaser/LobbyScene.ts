@@ -6,12 +6,13 @@ import {
   connectGoogle,
   hydrateCloudProfile,
   peekAccount,
+  persistProfile,
 } from "@/cloud/firebase-client";
 import { getLobbyBackend, lobbyNetworkLabel } from "@/cloud/lobby";
+import { promptDisplayName } from "@/cloud/name-form";
 import {
   accountPanelButtons,
   accountStatusLine,
-  lobbyAccountButton,
   lobbyShopButton,
   wrapAccountCursor,
 } from "@/game/phaser/accountHud";
@@ -25,6 +26,7 @@ import {
   lobbyJoinSlots,
   lobbyRoomButtons,
 } from "@/game/phaser/hudButtons";
+import { lobbyAccountButtonBesideName, lobbyNameButton, lobbyRoomNameButton } from "@/game/phaser/nameHud";
 import { UI, VIEW_H, VIEW_W, drawWindow } from "@/game/phaser/pixelUi";
 import { pointerInView } from "@/game/phaser/pointer";
 import {
@@ -36,6 +38,7 @@ import {
   cycleJoinSlot,
   launchFromRoom,
   moveLobbyCursor,
+  renameLobbyPlayer,
   roomItemAt,
   setLobbyCursor,
   typeJoinCode,
@@ -43,6 +46,7 @@ import {
   type LobbyState,
   type LaunchConfig,
 } from "@/game/sim/lobby";
+import { normalizeDisplayName } from "@/profile/display-name";
 import { type Profile } from "@/profile/profile";
 
 export class LobbyScene extends Phaser.Scene {
@@ -55,6 +59,7 @@ export class LobbyScene extends Phaser.Scene {
   private accountCursor = 0;
   private accountBusy = false;
   private accountMsg = "";
+  private renaming = false;
   private keys!: {
     up: Phaser.Input.Keyboard.Key;
     down: Phaser.Input.Keyboard.Key;
@@ -73,6 +78,7 @@ export class LobbyScene extends Phaser.Scene {
     b: Phaser.Input.Keyboard.Key;
     g: Phaser.Input.Keyboard.Key;
     k: Phaser.Input.Keyboard.Key;
+    n: Phaser.Input.Keyboard.Key;
   };
 
   constructor() {
@@ -110,6 +116,7 @@ export class LobbyScene extends Phaser.Scene {
       b: Phaser.Input.Keyboard.KeyCodes.B,
       g: Phaser.Input.Keyboard.KeyCodes.G,
       k: Phaser.Input.Keyboard.KeyCodes.K,
+      n: Phaser.Input.Keyboard.KeyCodes.N,
     }) as LobbyScene["keys"];
     keyboard.addCapture([
       "UP",
@@ -128,6 +135,7 @@ export class LobbyScene extends Phaser.Scene {
       "E",
       "G",
       "K",
+      "N",
     ]);
     keyboard.on("keydown", this.onKey, this);
     this.input.on("pointerdown", this.onPointer, this);
@@ -170,12 +178,13 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   update() {
-    if (this.hydrating || this.confirming || this.accountBusy) return;
+    if (this.hydrating || this.confirming || this.accountBusy || this.renaming) return;
     if (this.accountOpen) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.up)) this.moveAccount(-1);
       if (Phaser.Input.Keyboard.JustDown(this.keys.down)) this.moveAccount(1);
       if (Phaser.Input.Keyboard.JustDown(this.keys.g)) void this.runGoogle();
       if (Phaser.Input.Keyboard.JustDown(this.keys.e)) void this.runEmail();
+      if (Phaser.Input.Keyboard.JustDown(this.keys.n)) void this.runRename();
       if (Phaser.Input.Keyboard.JustDown(this.keys.enter) || Phaser.Input.Keyboard.JustDown(this.keys.space)) {
         this.confirmAccount();
       }
@@ -184,6 +193,13 @@ export class LobbyScene extends Phaser.Scene {
     }
     if (this.state.screen === "home" && Phaser.Input.Keyboard.JustDown(this.keys.a)) {
       this.openAccount();
+      return;
+    }
+    if (
+      (this.state.screen === "home" || this.state.screen === "room") &&
+      Phaser.Input.Keyboard.JustDown(this.keys.n)
+    ) {
+      void this.runRename();
       return;
     }
     if (
@@ -250,7 +266,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private onKey(event: KeyboardEvent) {
-    if (this.accountOpen || this.accountBusy) return;
+    if (this.accountOpen || this.accountBusy || this.renaming) return;
     if (this.state.screen !== "join") return;
     if (event.key === "Backspace" || event.key === "Enter" || event.key === " ") return;
     if (event.key.length !== 1) return;
@@ -344,6 +360,42 @@ export class LobbyScene extends Phaser.Scene {
     this.applyCloudProfile(profile);
   }
 
+  private async runRename() {
+    if (this.renaming || this.accountBusy) return;
+    this.renaming = true;
+    const keyboard = this.input.keyboard;
+    if (keyboard) keyboard.enabled = false;
+    try {
+      const next = await promptDisplayName(this.state.playerName);
+      if (!next) return;
+      await this.applyDisplayName(next);
+    } finally {
+      if (keyboard) keyboard.enabled = true;
+      this.renaming = false;
+      this.draw();
+    }
+  }
+
+  private async applyDisplayName(raw: string) {
+    const name = normalizeDisplayName(raw);
+    this.profile = {
+      ...this.profile,
+      name,
+      updatedAt: new Date().toISOString(),
+    };
+    persistProfile(window.localStorage, this.profile);
+    this.registry.set("profile", this.profile);
+    this.state = renameLobbyPlayer(this.state, name);
+    if (this.state.room) {
+      try {
+        const room = await this.backend.patch(this.state.room);
+        this.state = { ...this.state, room };
+      } catch {
+        // Local name still applies; seat sync retries on next patch.
+      }
+    }
+  }
+
   private back() {
     if (this.accountOpen) {
       this.closeAccount();
@@ -356,7 +408,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private async confirm() {
-    if (this.hydrating || this.confirming || this.accountOpen) return;
+    if (this.hydrating || this.confirming || this.accountOpen || this.renaming) return;
     this.confirming = true;
     try {
       const result = await confirmLobby(this.state, Math.random, this.backend);
@@ -426,6 +478,10 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private click(id: string) {
+    if (id === "name") {
+      void this.runRename();
+      return;
+    }
     if (id === "shop") {
       this.openShop();
       return;
@@ -489,11 +545,20 @@ export class LobbyScene extends Phaser.Scene {
     if (this.accountOpen) return accountPanelButtons(this.accountCursor, this.accountBusy);
     switch (this.state.screen) {
       case "home":
-        return [...lobbyHomeButtons(this.state), lobbyAccountButton(), lobbyShopButton()];
+        return [
+          ...lobbyHomeButtons(this.state),
+          lobbyNameButton(),
+          lobbyAccountButtonBesideName(),
+          lobbyShopButton(),
+        ];
       case "join":
         return [...lobbyJoinSlots(this.state), ...lobbyJoinButtons()];
       case "room":
-        return [...lobbyRoomButtons(this.state), lobbyShopButton()];
+        return [
+          ...lobbyRoomButtons(this.state),
+          lobbyRoomNameButton(),
+          lobbyShopButton(),
+        ];
       default: {
         const _exhaustive: never = this.state.screen;
         throw new Error(`Okänd lobby: ${_exhaustive}`);
@@ -574,8 +639,9 @@ export class LobbyScene extends Phaser.Scene {
     paintText(this.gfx, this.account.hint, 128, 102, UI.navy, 1);
     paintText(this.gfx, "GOOGLE ELLER E-POST", 128, 116, UI.ink, 1);
     paintText(this.gfx, "HÄMTAR KLÄDER PÅ NY ENHET", 128, 128, UI.navy, 1);
+    paintText(this.gfx, `NAMN  ${this.state.playerName.toUpperCase()}  N`, 128, 140, UI.ink, 1);
     if (this.accountMsg) {
-      paintText(this.gfx, this.accountMsg, 128, 140, UI.rust, 1);
+      paintText(this.gfx, this.accountMsg, 128, 152, UI.rust, 1);
     }
   }
 
