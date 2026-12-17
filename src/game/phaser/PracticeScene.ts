@@ -1,11 +1,15 @@
 import Phaser from "phaser";
 import { persistProfile } from "@/cloud/firebase-client";
 import { withProfileBest } from "@/cloud/profile-merge";
+import { getRoundSync } from "@/cloud/round";
+import { newThrowsSince, type RoundSync } from "@/cloud/round-sync";
+import { discFromId, type RoomThrow } from "@/cloud/room-throw";
 import { holeFieldCm } from "@/content/courses/field";
 import { JARVA_FRONT9 } from "@/content/courses/jarva-front9";
 import { practiceCourse } from "@/content/courses/practice";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
 import { type BagDisc } from "@/content/discs";
+import { resolveFlightRest } from "@/game/sim/flight-resolve";
 import {
   bagMenuActive,
   canSwapDisc,
@@ -38,8 +42,6 @@ import {
 import {
   canStartNextHole,
   cycleActivePlayer,
-  recordPlayerBasket,
-  recordPlayerPenalty,
   recordPlayerThrow,
   turnPlayerId,
   updateLie,
@@ -140,6 +142,14 @@ const WALK_CM_PER_SEC = 1400;
 
 type Mode = "walk" | "aim" | "power" | "fly" | "clothes" | "bag";
 
+type RemoteFlight = {
+  id: string;
+  playerId: string;
+  flight: Flight;
+  startedAt: number;
+  previousLie: Point;
+};
+
 function mod(value: number, span: number): number {
   const remainder = value % span;
   return remainder < 0 ? remainder + span : remainder;
@@ -183,6 +193,13 @@ export class PracticeScene extends Phaser.Scene {
   private previousLie: Point = { x: 0, y: 0 };
   private hole: HoleState = holeStateFromPlayer(0, false, 3);
   private rosterNames: string[] = ["Spelare"];
+  private rosterIds: string[] | null = null;
+  private online = false;
+  private youUid: string | null = null;
+  private roundSync: RoundSync | null = null;
+  private throwUnsub: (() => void) | null = null;
+  private seenThrowIds = new Set<string>();
+  private remoteFlights: RemoteFlight[] = [];
   private group!: GroupHoleState;
   private runtimes = new Map<string, PlayerRuntime>();
   private scorecard: RoundScorecard = emptyScorecard("practice");
@@ -204,6 +221,8 @@ export class PracticeScene extends Phaser.Scene {
   private playerShadow!: Phaser.GameObjects.Image;
   private disc!: Phaser.GameObjects.Image;
   private discShadow!: Phaser.GameObjects.Image;
+  private remoteDisc!: Phaser.GameObjects.Image;
+  private remoteDiscShadow!: Phaser.GameObjects.Image;
   private heldDisc!: Phaser.GameObjects.Image;
   private heldShadow!: Phaser.GameObjects.Image;
   private basketSprite!: Phaser.GameObjects.Image;
@@ -266,6 +285,8 @@ export class PracticeScene extends Phaser.Scene {
     this.holeIndex = 0;
     this.scorecard = emptyScorecard(this.course.id);
     this.roundDone = false;
+    this.online = launch?.online === true && !!launch.roomCode;
+    this.youUid = launch?.youUid ?? this.profile.profileId;
     this.layout = this.course.holes[0]!;
     this.ensureTextures();
     this.drawField();
@@ -290,6 +311,8 @@ export class PracticeScene extends Phaser.Scene {
     this.player = this.add.image(this.layout.tee.x, this.layout.tee.y, "player").setOrigin(0.5, 1);
     this.discShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
     this.disc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
+    this.remoteDiscShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
+    this.remoteDisc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
     this.heldShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
     this.heldDisc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
     this.applyDiscView(REST_DISC_VIEW);
@@ -310,7 +333,13 @@ export class PracticeScene extends Phaser.Scene {
     if (!keyboard) throw new Error("Tangentbordet saknas.");
     const storedRoster = this.registry.get("rosterNames") as string[] | undefined;
     const playerName = this.profile.name || "Spelare";
-    this.rosterNames = storedRoster ?? (launch?.guest ? [playerName, "Gäst"] : [playerName]);
+    if (this.online && launch?.seats && launch.seats.length > 0) {
+      this.rosterNames = launch.seats.map((seat) => seat.name);
+      this.rosterIds = launch.seats.map((seat) => seat.uid);
+    } else {
+      this.rosterNames = storedRoster ?? (launch?.guest ? [playerName, "Gäst"] : [playerName]);
+      this.rosterIds = null;
+    }
     this.registry.set("rosterNames", this.rosterNames);
     this.bag = starterBagState(this.profile.discSlot);
     this.selectedDisc = selectedDisc(this.bag);
@@ -361,6 +390,14 @@ export class PracticeScene extends Phaser.Scene {
     this.input.on("pointerdown", this.onPointer, this);
     this.input.on("pointerup", this.onPointerUp, this);
     this.input.on("pointerupoutside", this.onPointerUp, this);
+    if (this.online && launch?.roomCode) {
+      this.roundSync = getRoundSync(launch.roomCode);
+      this.throwUnsub = this.roundSync?.watchThrows((throws) => this.onRemoteThrows(throws)) ?? null;
+    }
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.throwUnsub?.();
+      this.throwUnsub = null;
+    });
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
   }
 
@@ -418,8 +455,8 @@ export class PracticeScene extends Phaser.Scene {
     this.trySwapDisc();
     if (this.mode === "walk") {
       this.switchCourse();
-      if (Phaser.Input.Keyboard.JustDown(this.keys.t)) this.switchHotSeat();
-      if (Phaser.Input.Keyboard.JustDown(this.keys.h)) this.toggleGuest();
+      if (!this.online && Phaser.Input.Keyboard.JustDown(this.keys.t)) this.switchHotSeat();
+      if (!this.online && Phaser.Input.Keyboard.JustDown(this.keys.h)) this.toggleGuest();
       if (Phaser.Input.Keyboard.JustDown(this.keys.l)) this.goLobby();
     }
     if (this.mode === "bag") this.steerBag();
@@ -434,6 +471,7 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "aim") this.steer(dt);
     if (this.mode === "power") this.sweepPower(time);
     if (this.mode === "fly") this.advanceFlight(time);
+    this.advanceRemoteFlights(time);
     if (this.mode === "clothes") this.steerClothes();
     this.applyFacing();
     this.syncPlayerSprite();
@@ -662,6 +700,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private switchHotSeat() {
+    if (this.online) return;
     if (this.group.players.length < 2) return;
     this.persistActiveRuntime();
     this.group = cycleActivePlayer(this.group);
@@ -669,6 +708,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private toggleGuest() {
+    if (this.online) return;
     if (!canChangeGroupSize(this.holeIndex, this.group, this.scorecard.holes.length)) {
       this.gateFlashUntil = this.time.now + 1400;
       return;
@@ -763,7 +803,8 @@ export class PracticeScene extends Phaser.Scene {
       !teleport && this.group
         ? { x: this.playerX, y: this.playerY }
         : null;
-    const previousActive = this.group?.activePlayerId;
+    const previousActive =
+      this.online && this.youUid ? this.youUid : this.group?.activePlayerId;
     this.group = recreateGroupAtTee(
       this.rosterNames,
       teeCm,
@@ -771,8 +812,12 @@ export class PracticeScene extends Phaser.Scene {
       this.layout.par,
       previousActive,
       teleport ? undefined : this.group,
+      this.rosterIds ?? undefined,
     );
     this.runtimes = freshRuntimesForGroup(this.group, teeCm, this.bag.slot);
+    this.remoteFlights = [];
+    this.remoteDisc.setVisible(false);
+    this.remoteDiscShadow.setVisible(false);
     if (keepWalk) {
       for (const runtime of this.runtimes.values()) {
         runtime.playerX = keepWalk.x;
@@ -792,7 +837,8 @@ export class PracticeScene extends Phaser.Scene {
 
   private finishActivePlayerHole() {
     const player = this.activePlayer();
-    if (player.id === "p0") {
+    const trackScore = this.online ? player.id === this.youUid : player.id === "p0";
+    if (trackScore) {
       this.scorecard = recordHole(
         this.scorecard,
         this.layout.number,
@@ -1030,7 +1076,7 @@ export class PracticeScene extends Phaser.Scene {
             : walkSpaceLabel(action);
     return playActionButtons({
       mode: this.mode,
-      twoPlayers: this.group.players.length > 1,
+      twoPlayers: !this.online && this.group.players.length > 1,
       bagOpen: this.mode === "bag",
       spaceLabel: walkSpace,
       spaceEnabled: this.canPressWalkSpace(),
@@ -1172,13 +1218,17 @@ export class PracticeScene extends Phaser.Scene {
     this.discInBasket = false;
     this.group = recordPlayerThrow(this.group, playerId);
     this.syncHoleFromGroup();
+    const aimDegrees = Math.round(this.aim);
+    const power = this.power;
+    const hyzer = this.hyzer;
+    const nose = this.nose;
     this.flight = simulateThrow({
       x: Math.round(origin.x),
       y: Math.round(origin.y),
-      aimDegrees: Math.round(this.aim),
-      hyzer: this.hyzer,
-      nose: this.nose,
-      power: this.power,
+      aimDegrees,
+      hyzer,
+      nose,
+      power,
       disc: this.selectedDisc.stats,
       wind: { x: 0, y: 0 },
       field: holeFieldCm(this.layout, this.pxPerMeter),
@@ -1188,6 +1238,128 @@ export class PracticeScene extends Phaser.Scene {
     this.disc.setVisible(true);
     this.discShadow.setVisible(true);
     playThrow();
+    if (this.online && this.roundSync) {
+      void this.roundSync
+        .publishThrow({
+          uid: playerId,
+          holeIndex: this.holeIndex,
+          x: Math.round(origin.x),
+          y: Math.round(origin.y),
+          aimDegrees,
+          hyzer,
+          nose,
+          power,
+          discId: this.selectedDisc.id,
+        })
+        .then((published) => {
+          this.seenThrowIds.add(published.id);
+        })
+        .catch(() => {
+          /* local flight still runs if publish fails */
+        });
+    }
+  }
+
+  private onRemoteThrows(throws: RoomThrow[]) {
+    for (const entry of newThrowsSince(this.seenThrowIds, throws)) {
+      this.seenThrowIds.add(entry.id);
+      if (entry.uid === this.youUid) continue;
+      this.beginRemoteThrow(entry);
+    }
+  }
+
+  private beginRemoteThrow(entry: RoomThrow) {
+    if (entry.holeIndex !== this.holeIndex) return;
+    const player = this.group.players.find((p) => p.id === entry.uid);
+    if (!player || player.complete || player.inFlight) return;
+    const disc = discFromId(entry.discId);
+    const previousLie = { ...player.lie };
+    this.group = recordPlayerThrow(this.group, entry.uid);
+    const flight = simulateThrow({
+      x: Math.round(entry.x),
+      y: Math.round(entry.y),
+      aimDegrees: Math.round(entry.aimDegrees),
+      hyzer: entry.hyzer,
+      nose: entry.nose,
+      power: entry.power,
+      disc: disc.stats,
+      wind: { x: 0, y: 0 },
+      field: holeFieldCm(this.layout, this.pxPerMeter),
+    });
+    const runtime = this.runtimes.get(entry.uid);
+    if (runtime) {
+      this.runtimes.set(entry.uid, { ...runtime, holding: false });
+    }
+    this.remoteFlights.push({
+      id: entry.id,
+      playerId: entry.uid,
+      flight,
+      startedAt: this.time.now,
+      previousLie,
+    });
+    playThrow();
+  }
+
+  private advanceRemoteFlights(time: number) {
+    if (this.remoteFlights.length === 0) {
+      this.remoteDisc.setVisible(false);
+      this.remoteDiscShadow.setVisible(false);
+      return;
+    }
+    const active = this.remoteFlights[0]!;
+    const index = Math.min(
+      active.flight.samples.length - 1,
+      Math.floor((time - active.startedAt) / (1000 / 60)),
+    );
+    this.showRemoteSample(active, index);
+    if (index < active.flight.samples.length - 1) return;
+
+    const basketCm = {
+      x: this.pxToCm(this.layout.basket.x),
+      y: this.pxToCm(this.layout.basket.y),
+    };
+    const rest = resolveFlightRest(
+      this.group,
+      active.playerId,
+      active.flight,
+      active.previousLie,
+      basketCm,
+    );
+    this.group = rest.group;
+    const runtime = this.runtimes.get(active.playerId);
+    if (runtime) {
+      this.runtimes.set(active.playerId, {
+        ...runtime,
+        discCm: { ...rest.discCm },
+        discInBasket: rest.discInBasket,
+        obMark: rest.obMark ? { ...rest.obMark } : null,
+        obRetrieved: rest.obRetrieved,
+        previousLie: rest.discInBasket ? runtime.previousLie : { ...rest.discCm },
+        holding: false,
+      });
+    }
+    if (rest.waterFlash) this.waterFlashUntil = time + 1600;
+    if (active.flight.outcome === "basket") {
+      playBasket();
+      this.korgUntil = time + 1600;
+    }
+    this.remoteFlights.shift();
+    if (this.remoteFlights.length === 0) {
+      this.remoteDisc.setVisible(false);
+      this.remoteDiscShadow.setVisible(false);
+    }
+  }
+
+  private showRemoteSample(remote: RemoteFlight, index: number) {
+    const sample = remote.flight.samples[index];
+    if (!sample) return;
+    const x = this.cmToPx(sample.x);
+    const y = this.cmToPx(sample.y);
+    const lift = this.cmToPx(sample.z);
+    this.remoteDiscShadow.setPosition(x, y).setDepth(y).setVisible(true);
+    this.remoteDisc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
+    resetDiscSpriteRotation(this.remoteDisc, null);
+    this.remoteDisc.setFlipX(false);
   }
 
   private advanceFlight(time: number) {
@@ -1201,54 +1373,26 @@ export class PracticeScene extends Phaser.Scene {
 
     const playerId = this.group.activePlayerId;
     const flight = this.flight;
-    switch (flight.outcome) {
-      case "basket":
-        this.discInBasket = true;
-        this.discCm = { x: this.pxToCm(this.layout.basket.x), y: this.pxToCm(this.layout.basket.y) };
-        this.obMark = null;
-        this.obRetrieved = true;
-        this.persistActiveRuntime();
-        this.syncActiveLie();
-        this.group = recordPlayerBasket(this.group, playerId);
-        this.syncHoleFromGroup();
-        playBasket();
-        if (this.hole.strokes < this.hole.par) playBirdie();
-        this.finishActivePlayerHole();
-        this.korgUntil = time + 1600;
-        break;
-      case "ob":
-        this.obMark = flight.obCrossing ?? null;
-        this.obRetrieved = false;
-        this.discCm = flight.landing;
-        this.group = recordPlayerPenalty(this.group, playerId);
-        this.persistActiveRuntime();
-        this.syncActiveLie();
-        this.syncHoleFromGroup();
-        break;
-      case "water":
-        this.discCm = { ...this.previousLie };
-        this.obMark = null;
-        this.obRetrieved = true;
-        this.group = recordPlayerPenalty(this.group, playerId, { sameLie: true });
-        this.persistActiveRuntime();
-        this.syncActiveLie();
-        this.syncHoleFromGroup();
-        this.waterFlashUntil = time + 1600;
-        break;
-      case "tree":
-      case "ground":
-        this.discCm = flight.landing;
-        this.obMark = null;
-        this.obRetrieved = true;
-        this.persistActiveRuntime();
-        this.syncActiveLie();
-        this.syncHoleFromGroup();
-        break;
-      default: {
-        const _exhaustive: never = flight.outcome;
-        throw new Error(`Okänt utfall: ${_exhaustive}`);
-      }
+    const basketCm = {
+      x: this.pxToCm(this.layout.basket.x),
+      y: this.pxToCm(this.layout.basket.y),
+    };
+    const rest = resolveFlightRest(this.group, playerId, flight, this.previousLie, basketCm);
+    this.group = rest.group;
+    this.discCm = rest.discCm;
+    this.obMark = rest.obMark;
+    this.obRetrieved = rest.obRetrieved;
+    this.discInBasket = rest.discInBasket;
+    this.persistActiveRuntime();
+    this.syncHoleFromGroup();
+    if (rest.waterFlash) this.waterFlashUntil = time + 1600;
+    if (flight.outcome === "basket") {
+      playBasket();
+      if (this.hole.strokes < this.hole.par) playBirdie();
+      this.finishActivePlayerHole();
+      this.korgUntil = time + 1600;
     }
+    this.flight = null;
     this.syncDiscRest();
     this.mode = "walk";
   }

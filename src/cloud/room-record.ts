@@ -1,4 +1,9 @@
-import { type CourseChoice, type LobbyRoom, type RoomSeat } from "@/game/sim/lobby";
+import {
+  type CourseChoice,
+  type LobbyRoom,
+  type RoomSeat,
+  type RoomStatus,
+} from "@/game/sim/lobby";
 
 /** JSON stored at `pixdisc/rooms/{code}` in Realtime Database. */
 export type RtdbRoomMeta = {
@@ -7,7 +12,7 @@ export type RtdbRoomMeta = {
   courseId: CourseChoice;
   guest: boolean;
   visibility: "friends";
-  status: "lobby" | "playing";
+  status: RoomStatus;
   createdAt: string;
 };
 
@@ -70,6 +75,7 @@ export function recordToLobbyRoom(
     courseId: record.meta.courseId,
     guest: record.meta.guest,
     visibility: "friends",
+    status: record.meta.status === "playing" ? "playing" : "lobby",
     network,
     seats,
   };
@@ -89,7 +95,7 @@ export function lobbyRoomToRecord(room: LobbyRoom, now: string): RtdbRoomRecord 
       courseId: room.courseId,
       guest: room.guest,
       visibility: "friends",
-      status: "lobby",
+      status: room.status,
       createdAt: now,
     },
     seats,

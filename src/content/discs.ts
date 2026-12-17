@@ -25,3 +25,7 @@ export function discBySlot(slot: number): BagDisc {
   const index = ((slot % STARTER_BAG.length) + STARTER_BAG.length) % STARTER_BAG.length;
   return STARTER_BAG[index] ?? STARTER_BAG[0]!;
 }
+
+export function discById(id: BagDisc["id"]): BagDisc {
+  return STARTER_BAG.find((disc) => disc.id === id) ?? STARTER_BAG[0]!;
+}
