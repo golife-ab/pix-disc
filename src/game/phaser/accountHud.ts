@@ -68,7 +68,7 @@ export function accountPanelButtons(cursor: number, busy: boolean): HudButton[] 
 }
 
 export function accountStatusLine(account: AccountSnapshot): string {
-  if (account.kind === "offline") return "LOKALT";
+  if (account.kind === "offline") return "INGET KONTO";
   if (account.durable) return `KONTO  ${account.headline}`;
   return "GÄST  A KONTO";
 }

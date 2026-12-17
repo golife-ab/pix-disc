@@ -259,15 +259,15 @@ async function connectDurable(
   const sdk = firebaseHandles();
   if (!sdk) {
     const profile = readStoredProfile(store);
-    if (!profile) throw new Error("INGET MOLN");
-    return { profile, account: peekAccount(), message: "INGET MOLN" };
+    if (!profile) throw new Error("ONLINE SAKNAS");
+    return { profile, account: peekAccount(), message: "ONLINE SAKNAS" };
   }
   await ensureAnonymousUid();
   const prev = sdk.auth.currentUser;
   if (!prev) {
     const profile = readStoredProfile(store);
-    if (!profile) throw new Error("INGET MOLN");
-    return { profile, account: peekAccount(), message: "INGET MOLN" };
+    if (!profile) throw new Error("ONLINE SAKNAS");
+    return { profile, account: peekAccount(), message: "ONLINE SAKNAS" };
   }
   const source =
     readStoredProfile(store) ??

@@ -85,7 +85,7 @@ export function drawClubhouseChrome(g: PixelGfx, message: string | null, online:
   drawWindow(g, 8, 8, 200, 28);
   paintText(g, "KLUBBHUS", 16, 16, UI.rust, 1);
 
-  const net = online ? "ONLINE" : "LOKALT";
+  const net = online ? "ONLINE" : "BARA DENNA FLIK";
   paintText(g, net, VIEW_W - 8 - textWidth(net), 12, online ? UI.gold : UI.cream, 1);
   if (message) {
     paintText(g, message, Math.round((VIEW_W - textWidth(message)) / 2), 44, UI.rust, 1);

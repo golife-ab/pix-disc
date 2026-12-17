@@ -59,7 +59,7 @@ Crons only run on **production** (main). Handler auth is `Authorization: Bearer 
 | E2E | `npm run test:e2e` (includes **friends two-browser smoke**) |
 | **CI passed** | Aggregate gate |
 
-Friends gate (`e2e/friends-firebase-smoke.spec.ts`): host sees joiner → shared hole → avatars → synced throw. CI copies `.env.example` → `.env.local` so the Next build inlines **FIREBASE RUM**. If the lobby shows **LOKALT RUM**, the smoke **fails** with a clear message (does not skip in CI). Local-only: `npm run test:e2e:friends`.
+Friends gate (`e2e/friends-firebase-smoke.spec.ts`): host sees joiner → shared hole → avatars → synced throw. CI copies `.env.example` → `.env.local` so the Next build inlines **ONLINE RUM**. If the lobby shows **BARA DENNA FLIK**, the smoke **fails** with a clear message (does not skip in CI). Local-only: `npm run test:e2e:friends`.
 
 **Fas 3:** one shared feature branch `cursor/fas3-friends-ready` → one PR to `main`. Workers push commits there; do not open separate PRs.
 

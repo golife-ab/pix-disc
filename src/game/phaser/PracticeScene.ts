@@ -44,6 +44,8 @@ import {
   type BagState,
 } from "@/game/sim/bag";
 import type { LaunchConfig } from "@/game/sim/lobby";
+import { lobbyResumeHome } from "@/game/sim/lobby-resume";
+import { resultsLaunchFromRound } from "@/game/sim/round-results";
 import { simulateThrow, type Flight } from "@/game/sim/flight";
 import { pushOutOfTrees, trunkRadiusCm } from "@/game/sim/trees";
 import { cos1024, sin1024 } from "@/game/sim/trig";
@@ -1002,7 +1004,24 @@ export class PracticeScene extends Phaser.Scene {
       if (trackScore && earned >= 0 && this.scorecard.courseId !== "practice") {
         void this.settleKlirrWithServer(finishedAt);
       }
+      this.openResults(earned);
     }
+  }
+
+  /** Dedicated resultattavla scene — not a corner toast. */
+  private openResults(klirrEarned: number) {
+    const launch = this.registry.get("launch") as LaunchConfig | undefined;
+    this.registry.set(
+      "resultsLaunch",
+      resultsLaunchFromRound({
+        scorecard: this.scorecard,
+        klirrEarned,
+        personalBest: this.personalBest,
+        playerName: this.profile.name || this.activePlayer().name,
+        launch,
+      }),
+    );
+    this.scene.start("results");
   }
 
   private async settleKlirrWithServer(finishedAt: string) {
@@ -1038,6 +1057,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private goLobby() {
+    this.registry.set("lobbyResume", lobbyResumeHome());
     this.scene.start("lobby");
   }
 

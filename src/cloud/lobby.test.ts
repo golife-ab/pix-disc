@@ -9,12 +9,17 @@ import { roomPath, roomThrowsPath } from "@/cloud/rtdb-paths";
 import { PIXDISC_RTDB_RULES } from "@/cloud/rtdb-rules";
 import { createRtdbLobbyBackend, joinRtdbRoom, roomFromSnapshot } from "@/cloud/lobby-rtdb";
 import { confirmLobby, createLobbyState, setLobbyCursor } from "@/game/sim/lobby";
+import {
+  LOBBY_LABEL_LOCAL,
+  LOBBY_LABEL_NO_CLOUD,
+  LOBBY_LABEL_ONLINE,
+} from "@/game/sim/lobby-status";
 
 describe("firebase-lobby", () => {
   test("utan env är Firebase av och backend lokal", () => {
     expect(readFirebaseWebConfig({})).toBeNull();
     expect(isFirebaseConfigured({})).toBe(false);
-    expect(lobbyNetworkLabel({}, {})).toBe("LOKALT RUM");
+    expect(lobbyNetworkLabel({}, {})).toBe(LOBBY_LABEL_LOCAL);
     expect(
       lobbyNetworkLabel(
         {
@@ -26,13 +31,16 @@ describe("firebase-lobby", () => {
         },
         { VERCEL_ENV: "production" },
       ),
-    ).toBe("FIREBASE RUM");
+    ).toBe(LOBBY_LABEL_ONLINE);
+    expect(LOBBY_LABEL_ONLINE).not.toMatch(/FIREBASE/i);
   });
 
-  test("prod utan Firebase visar INGET MOLN aldrig LOKALT RUM", () => {
-    expect(lobbyNetworkLabel({}, { VERCEL_ENV: "production" })).toBe("INGET MOLN");
-    expect(lobbyNetworkLabel({}, { NEXT_PUBLIC_VERCEL_ENV: "production" })).toBe("INGET MOLN");
-    expect(lobbyNetworkLabel({}, { VERCEL_ENV: "preview" })).toBe("LOKALT RUM");
+  test("prod utan Firebase visar ONLINE SAKNAS aldrig BARA DENNA FLIK", () => {
+    expect(lobbyNetworkLabel({}, { VERCEL_ENV: "production" })).toBe(LOBBY_LABEL_NO_CLOUD);
+    expect(lobbyNetworkLabel({}, { NEXT_PUBLIC_VERCEL_ENV: "production" })).toBe(
+      LOBBY_LABEL_NO_CLOUD,
+    );
+    expect(lobbyNetworkLabel({}, { VERCEL_ENV: "preview" })).toBe(LOBBY_LABEL_LOCAL);
   });
 
   test("unavailable backend vägrar skapa/gå med (prod-misconfig)", async () => {
@@ -44,9 +52,9 @@ describe("firebase-lobby", () => {
         courseId: "practice",
         code: "ABCD",
       }),
-    ).rejects.toThrow("INGET MOLN");
+    ).rejects.toThrow("ONLINE SAKNAS");
     expect(await backend.join({ code: "ABCD", uid: "u2", playerName: "Kim" })).toEqual({
-      error: "INGET MOLN",
+      error: "ONLINE SAKNAS",
     });
 
     const created = await confirmLobby(
@@ -55,7 +63,7 @@ describe("firebase-lobby", () => {
       backend,
     );
     expect(created.type).toBe("stay");
-    expect(created.state.joinError).toBe("INGET MOLN");
+    expect(created.state.joinError).toBe("ONLINE SAKNAS");
     expect(created.state.room).toBeNull();
   });
 

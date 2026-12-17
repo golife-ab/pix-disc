@@ -66,8 +66,8 @@ Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pix
 3. Firestore-dokumentet jämförs med cachen via `updatedAt` för kläder. Personbästa slås ihop (lägre total vinner per bana) så inget score tappas.
 4. Sparning från kläder (`Enter` / Esc), discval eller avslutad runda skriver cache **och** Firestore.
 5. **KONTO**: länk om Google/e-post är ledigt (samma uid). Finns kontot redan: byt uid, slå ihop båda profilerna, skriv till det varaktiga uid. Default-kläder skriver inte över en custom look.
-6. Lobby hydrerar samma uid innan SKAPA RUM / GÅ MED. Utan env lokalt: `LOKALT RUM` i fliken (tab-Map). På Vercel Production utan nycklar: `INGET MOLN` + create/join vägrar — aldrig `LOKALT RUM`.
-7. Prod (Vercel `pix-disc`) måste alltid visa **FIREBASE RUM** — samma `NEXT_PUBLIC_FIREBASE_*` som i `.env.example`, satta för Production + Preview + Development. `next.config.ts` failar production-build om nycklarna saknas.
+6. Lobby hydrerar samma uid innan SKAPA RUM / GÅ MED. Utan env lokalt: `BARA DENNA FLIK` i fliken (tab-Map). På Vercel Production utan nycklar: `ONLINE SAKNAS` + create/join vägrar — aldrig `BARA DENNA FLIK`.
+7. Prod (Vercel `pix-disc`) måste alltid visa **ONLINE RUM** (delat online-rum) — samma `NEXT_PUBLIC_FIREBASE_*` som i `.env.example`, satta för Production + Preview + Development. `next.config.ts` failar production-build om nycklarna saknas. Utan nycklar lokalt: **BARA DENNA FLIK**; prod-misconfig: **ONLINE SAKNAS**.
 
 Env (kopiera till lokal fil):
 
@@ -83,7 +83,7 @@ NEXT_PUBLIC_FIREBASE_APP_ID
 NEXT_PUBLIC_FIREBASE_DATABASE_URL=https://pixdisc-golife-default-rtdb.firebaseio.com
 ```
 
-Vercel: `vercel env ls` på `go-life-ab/pix-disc` ska lista alla fem nycklar. Playwright `e2e/friends-firebase-smoke.spec.ts` är merge-gate: två webbläsare mot riktig RTDB (via `.env.local` / `.env.example` / CI). Visar lobby **LOKALT RUM** → **fail** med tydligt fel (inte tyst skip). Lokalt utan nycklar: skip + copy-hint; i CI: hard-fail. Kör ensamt: `npm run test:e2e:friends`.
+Vercel: `vercel env ls` på `go-life-ab/pix-disc` ska lista alla fem nycklar. Playwright `e2e/friends-firebase-smoke.spec.ts` är merge-gate: två webbläsare mot riktig RTDB (via `.env.local` / `.env.example` / CI). Visar lobby **BARA DENNA FLIK** → **fail** med tydligt fel (inte tyst skip). Lokalt utan nycklar: skip + copy-hint; i CI: hard-fail. Kör ensamt: `npm run test:e2e:friends`. Avslutad runda öppnar **resultattavla** (`ResultsScene`) med TILL RUM / LÄMNA (eller NY RUNDA solo).
 
 CLI: `npx firebase-tools@latest login` som **anton@golife.se**, sedan `npx firebase-tools@latest use pixdisc-golife`.
 Deploy: `npx firebase-tools@latest deploy --only firestore,database,auth --project pixdisc-golife`.

@@ -57,6 +57,11 @@ import {
   type LobbyState,
   type LaunchConfig,
 } from "@/game/sim/lobby";
+import { applyLobbyResume, type LobbyResume } from "@/game/sim/lobby-resume";
+import {
+  roomNetworkStatusLabel,
+  roomStatusLabel,
+} from "@/game/sim/lobby-status";
 import {
   friendsConfirmNeedsDisplayName,
   friendsFallbackName,
@@ -217,10 +222,20 @@ export class LobbyScene extends Phaser.Scene {
         () => this.profile.profileId,
       );
       this.applyCloudProfile(synced);
+      await this.resumeFromResults();
     } finally {
       this.hydrating = false;
       this.draw();
     }
+  }
+
+  /** After resultattavla: re-enter room or land on home. */
+  private async resumeFromResults() {
+    const resume = this.registry.get("lobbyResume") as LobbyResume | undefined;
+    if (!resume) return;
+    this.registry.remove("lobbyResume");
+    this.state = await applyLobbyResume(this.state, resume, this.backend);
+    if (this.state.screen === "room" && this.state.room) this.startRoomWatch();
   }
 
   update() {
@@ -714,7 +729,14 @@ export class LobbyScene extends Phaser.Scene {
           drawWindow(this.gfx, 96, 62, 320, 176);
           if (this.state.room) {
             paintText(this.gfx, `RUM  ${this.state.room.code}`, 112, 72, UI.rust, 1);
-            paintText(this.gfx, "BARA VÄNNER", 112, 86, UI.navy, 1);
+            paintText(
+              this.gfx,
+              `${roomStatusLabel(this.state.room.status)}  ·  ${roomNetworkStatusLabel(this.state.room.network)}`,
+              112,
+              86,
+              UI.navy,
+              1,
+            );
             paintText(this.gfx, "SPELARE", ROOM_SEAT_CHROME.x, ROOM_SEAT_CHROME.headerY, UI.navy, 1);
             seatChromeLines(this.state.room.seats).forEach((line, index) => {
               paintText(
