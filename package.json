@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:friends": "playwright test e2e/friends-firebase-smoke.spec.ts",
     "ui:export": "node scripts/export-ui-pixels.mjs"
   },
   "dependencies": {

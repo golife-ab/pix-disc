@@ -1,6 +1,12 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import path from "node:path";
 import { isFirebaseConfigured, publicFirebaseEnv } from "../src/cloud/config";
+import {
+  assertFriendsFirebaseRum,
+  assertFriendsRoomNetwork,
+  friendsFirebaseMissingMessage,
+  isFriendsCiGate,
+} from "../src/cloud/friends-gate";
 import { isBenignConsole, isBenignErrorText } from "./benignErrors";
 import { screenshotDir } from "./screenshotDir";
 
@@ -48,6 +54,7 @@ type GameWindow = Window & {
 };
 
 const firebaseReady = isFirebaseConfigured(publicFirebaseEnv());
+const missingFirebaseMsg = friendsFirebaseMissingMessage(firebaseReady);
 
 async function waitForLobby(page: Page): Promise<void> {
   await page.waitForFunction(() => {
@@ -138,12 +145,14 @@ async function throwOnce(page: Page): Promise<void> {
 }
 
 test.describe("Friends Firebase smoke (two browsers)", () => {
-  test.skip(
-    !firebaseReady,
-    "NEXT_PUBLIC_FIREBASE_* missing — copy .env.example → .env.local (or set Vercel/CI env) for FIREBASE RUM",
-  );
+  // Local without keys: skip with a clear hint. CI must never skip — hard-fail instead.
+  test.skip(!firebaseReady && !isFriendsCiGate(), missingFirebaseMsg ?? "Firebase missing");
 
   test("host sees joiner, shared hole, avatars, synced throw", async ({ browser }) => {
+    if (!firebaseReady) {
+      throw new Error(missingFirebaseMsg ?? "Friends CI gate FAILED: Firebase missing");
+    }
+
     const errors: string[] = [];
     const host = await openFreshPage(browser);
     const guest = await openFreshPage(browser);
@@ -163,7 +172,7 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     await focusGame(host);
 
     const hostLobby0 = await readLobby(host);
-    expect(hostLobby0.networkLabel).toBe("FIREBASE RUM");
+    assertFriendsFirebaseRum(hostLobby0.networkLabel, "host");
     expect(hostLobby0.backend).toBe("rtdb");
     await shot(host, "01-host-firebase-rum.png");
 
@@ -174,14 +183,14 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
       .poll(async () => (await readLobby(host)).roomCode, { timeout: 20_000 })
       .toMatch(/^[A-HJ-NP-Z]{4}$/);
     const code = (await readLobby(host)).roomCode!;
-    expect((await readLobby(host)).roomNetwork).toBe("rtdb");
+    assertFriendsRoomNetwork((await readLobby(host)).roomNetwork, "host-room");
     await shot(host, "02-host-room.png");
 
     await guest.goto("/");
     await guest.waitForSelector("canvas", { state: "visible" });
     await waitForLobby(guest);
     await focusGame(guest);
-    expect((await readLobby(guest)).networkLabel).toBe("FIREBASE RUM");
+    assertFriendsFirebaseRum((await readLobby(guest)).networkLabel, "guest");
 
     // 4 = GÅ MED → type code → Enter
     await tapKey(guest, "4");
@@ -193,6 +202,7 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
       .poll(async () => (await readLobby(guest)).screen, { timeout: 20_000 })
       .toBe("room");
     expect((await readLobby(guest)).roomCode).toBe(code);
+    assertFriendsRoomNetwork((await readLobby(guest)).roomNetwork, "guest-room");
     await shot(guest, "03-guest-joined.png");
 
     // Host must see joiner seat (not empty).

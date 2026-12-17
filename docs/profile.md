@@ -70,7 +70,7 @@ NEXT_PUBLIC_FIREBASE_APP_ID
 NEXT_PUBLIC_FIREBASE_DATABASE_URL=https://pixdisc-golife-default-rtdb.firebaseio.com
 ```
 
-Vercel: `vercel env ls` på `go-life-ab/pix-disc` ska lista alla fem nycklar. Playwright `e2e/friends-firebase-smoke.spec.ts` kör två webbläsare mot riktig RTDB när nycklarna finns (via `.env.local` / `.env.example` / CI); annars skip med tydlig orsak.
+Vercel: `vercel env ls` på `go-life-ab/pix-disc` ska lista alla fem nycklar. Playwright `e2e/friends-firebase-smoke.spec.ts` är merge-gate: två webbläsare mot riktig RTDB (via `.env.local` / `.env.example` / CI). Visar lobby **LOKALT RUM** → **fail** med tydligt fel (inte tyst skip). Lokalt utan nycklar: skip + copy-hint; i CI: hard-fail. Kör ensamt: `npm run test:e2e:friends`.
 
 CLI: `npx firebase-tools@latest login` som **anton@golife.se**, sedan `npx firebase-tools@latest use pixdisc-golife`.
 Deploy: `npx firebase-tools@latest deploy --only firestore,database,auth --project pixdisc-golife`.
