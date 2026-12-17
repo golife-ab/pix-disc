@@ -15,9 +15,11 @@ export type PlayerRuntime = {
   previousLie: Point;
   playerX: number;
   playerY: number;
+  bagSlot: number;
+  holding: boolean;
 };
 
-export function createPlayerRuntime(teeCm: Point): PlayerRuntime {
+export function createPlayerRuntime(teeCm: Point, bagSlot = 2): PlayerRuntime {
   return {
     discCm: { ...teeCm },
     discInBasket: false,
@@ -26,6 +28,8 @@ export function createPlayerRuntime(teeCm: Point): PlayerRuntime {
     previousLie: { ...teeCm },
     playerX: teeCm.x,
     playerY: teeCm.y,
+    bagSlot,
+    holding: true,
   };
 }
 
@@ -38,6 +42,8 @@ export function cloneRuntime(runtime: PlayerRuntime): PlayerRuntime {
     previousLie: { ...runtime.previousLie },
     playerX: runtime.playerX,
     playerY: runtime.playerY,
+    bagSlot: runtime.bagSlot,
+    holding: runtime.holding,
   };
 }
 
@@ -107,10 +113,11 @@ export function recreateGroupAtTee(
 export function freshRuntimesForGroup(
   group: GroupHoleState,
   teeCm: Point,
+  bagSlot = 2,
 ): Map<string, PlayerRuntime> {
   const runtimes = new Map<string, PlayerRuntime>();
   for (const player of group.players) {
-    runtimes.set(player.id, createPlayerRuntime(teeCm));
+    runtimes.set(player.id, createPlayerRuntime(teeCm, bagSlot));
   }
   return runtimes;
 }

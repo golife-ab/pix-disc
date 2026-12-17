@@ -25,6 +25,8 @@ describe("hotseat runtime", () => {
     expect(runtime.discInBasket).toBe(false);
     expect(runtime.obMark).toBeNull();
     expect(runtime.obRetrieved).toBe(true);
+    expect(runtime.bagSlot).toBe(2);
+    expect(runtime.holding).toBe(true);
   });
 
   test("cloneRuntime deep-copies mutable points", () => {
@@ -36,6 +38,8 @@ describe("hotseat runtime", () => {
     expect(cloned.obMark).not.toBe(runtime.obMark);
     cloned.discCm.x = 999;
     expect(runtime.discCm.x).toBe(TEE.x);
+    expect(cloned.bagSlot).toBe(2);
+    expect(cloned.holding).toBe(true);
   });
 
   test("lieFromRuntime follows disc", () => {
