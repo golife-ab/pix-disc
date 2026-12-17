@@ -192,7 +192,7 @@ export function playActionButtons(input: {
   }
 }
 
-/** Course switcher sits under the score plate + Klirr chip (pass Y from courseSwitcherY). */
+/** Course switcher sits under the score plate (pass Y from courseSwitcherY). */
 export function courseButtons(courseId: string, y = 68): HudButton[] {
   return [
     {

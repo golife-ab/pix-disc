@@ -150,13 +150,15 @@ export type ScoreHud = {
   hole: string;
   strokes: string;
   active: string;
+  /** Multi only — null in solo so we skip TUR/name noise. */
   turn: string | null;
   round: string | null;
   disc: string | null;
+  /** Klirr balance drawn as the gold last row of the plate. */
+  klirr: number;
 };
 
 export const SCORE_PLATE_ORIGIN = { x: 4, y: 4 } as const;
-export const KLIRR_CHIP_H = 16;
 export const HUD_STACK_GAP = 2;
 
 export type ScorePlateRow = {
@@ -164,9 +166,17 @@ export type ScorePlateRow = {
   color: number;
 };
 
+/** Format Klirr for the score plate (and shop HUD). */
+export function klirrChipLabel(balance: number): string {
+  const amount =
+    typeof balance === "number" && Number.isFinite(balance) ? Math.max(0, Math.floor(balance)) : 0;
+  return `${amount} KLIRR`;
+}
+
 /**
- * One readable turn/score block: merge strokes+disc, drop solo TUR echo.
- * Klirr stays on its own chip under the plate.
+ * One readable turn/score block:
+ * hole → strokes(+disc) → TUR only when multi → round → Klirr.
+ * Solo drops the SPELARE/TUR echo (nameplate covers identity).
  */
 export function scorePlateRows(score: ScoreHud): ScorePlateRow[] {
   const rows: ScorePlateRow[] = [{ text: score.hole, color: UI.ink }];
@@ -174,20 +184,21 @@ export function scorePlateRows(score: ScoreHud): ScorePlateRow[] {
   rows.push({ text: strokeLine, color: UI.ink });
 
   const turnLabel = score.turn?.trim() || null;
-  const activeUpper = score.active.trim().toUpperCase();
-  const turnIsEcho =
-    !turnLabel ||
-    turnLabel === activeUpper ||
-    turnLabel === `TUR ${activeUpper}`;
-  if (turnIsEcho) {
-    rows.push({ text: activeUpper, color: UI.navy });
-  } else {
-    rows.push({ text: turnLabel, color: UI.rust });
+  if (turnLabel) {
+    const activeUpper = score.active.trim().toUpperCase();
+    const turnIsEcho = turnLabel === activeUpper || turnLabel === `TUR ${activeUpper}`;
+    if (turnIsEcho) {
+      rows.push({ text: activeUpper, color: UI.navy });
+    } else {
+      rows.push({ text: turnLabel, color: UI.rust });
+    }
   }
 
   if (score.round) {
     rows.push({ text: score.round, color: UI.ink });
   }
+
+  rows.push({ text: klirrChipLabel(score.klirr), color: UI.gold });
   return rows;
 }
 
@@ -206,25 +217,9 @@ export function scorePlateSize(score: ScoreHud): { w: number; h: number } {
   return { w: Math.max(108, widest + 16), h: 10 + rows.length * 11 };
 }
 
-/** Own chip so Klirr stays readable (score plate + course buttons used to clip it). */
-export function klirrChipLabel(balance: number): string {
-  const amount =
-    typeof balance === "number" && Number.isFinite(balance) ? Math.max(0, Math.floor(balance)) : 0;
-  return `${amount} KLIRR`;
-}
-
-export function klirrChipSize(balance: number): { w: number; h: number } {
-  return { w: Math.max(72, textWidth(klirrChipLabel(balance)) + 16), h: KLIRR_CHIP_H };
-}
-
-/** Y of the Klirr chip under the score plate. */
-export function klirrChipY(score: ScoreHud): number {
-  return SCORE_PLATE_ORIGIN.y + scorePlateSize(score).h + HUD_STACK_GAP;
-}
-
-/** Y of course switcher under score plate + Klirr chip. */
+/** Y of course switcher under the single score plate. */
 export function courseSwitcherY(score: ScoreHud): number {
-  return klirrChipY(score) + KLIRR_CHIP_H + HUD_STACK_GAP;
+  return SCORE_PLATE_ORIGIN.y + scorePlateSize(score).h + HUD_STACK_GAP;
 }
 
 export function drawScorePlate(g: PixelGfx, score: ScoreHud) {
@@ -250,15 +245,6 @@ export function drawNameplate(g: PixelGfx, name: string, cx: number, footY: numb
   g.fillStyle(UI.ink, 1);
   g.fillRect(lx - 2, ly - 2, tw + 4, 11);
   paintText(g, label, lx, ly, UI.cream, 1);
-}
-
-export function drawKlirrChip(g: PixelGfx, balance: number, score: ScoreHud) {
-  const label = klirrChipLabel(balance);
-  const { w, h } = klirrChipSize(balance);
-  const x = SCORE_PLATE_ORIGIN.x;
-  const y = klirrChipY(score);
-  drawWindow(g, x, y, w, h);
-  paintText(g, label, x + 8, y + 5, UI.gold, 1);
 }
 
 export function drawMessageBar(g: PixelGfx, lines: string[]) {
