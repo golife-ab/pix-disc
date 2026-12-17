@@ -23,6 +23,7 @@ import {
   throwOrigin,
   type Point,
 } from "@/game/sim/throwgate";
+import { ensureAudio, playBasket, playBirdie, playThrow } from "@/game/audio/sfx";
 import { paintText, textWidth } from "@/game/phaser/font";
 import { paintBasket, paintDisc, paintGrass, paintPlayer, paintShadow, paintTree, type Pose } from "@/game/phaser/sprites";
 import { saveProfile, type Profile } from "@/profile/profile";
@@ -387,6 +388,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private onSpace(time: number) {
+    ensureAudio();
     if (this.mode === "walk") {
       const player = { x: this.playerX, y: this.playerY };
       if (this.roundDone) {
@@ -544,6 +546,7 @@ export class PracticeScene extends Phaser.Scene {
     this.mode = "fly";
     this.disc.setVisible(true);
     this.discShadow.setVisible(true);
+    playThrow();
   }
 
   private advanceFlight(time: number) {
@@ -563,6 +566,8 @@ export class PracticeScene extends Phaser.Scene {
         this.obMark = null;
         this.obRetrieved = true;
         this.hole = recordBasket(this.hole);
+        playBasket();
+        if (this.hole.strokes < this.hole.par) playBirdie();
         this.finishCurrentHole();
         this.korgUntil = time + 1600;
         break;
