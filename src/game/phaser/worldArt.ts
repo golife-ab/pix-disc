@@ -712,7 +712,9 @@ export function paintTreeAt(
   const oy = Math.round(footY - TREE_H);
   rows.forEach((row, y) => {
     for (let x = 0; x < row.length; x += 1) {
-      const color = TREE_COLORS[row[x] ?? ""];
+      const key = row[x] ?? "";
+      const color =
+        key in TREE_COLORS ? TREE_COLORS[key as keyof typeof TREE_COLORS] : undefined;
       if (!color) continue;
       paintPixel(ctx, ox + x, oy + y, color);
     }
