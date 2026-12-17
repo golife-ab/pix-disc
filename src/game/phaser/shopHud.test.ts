@@ -4,7 +4,12 @@ import { shelfLabelMaxWidth, shopShelves } from "@/content/shop-floor";
 import { textWidth } from "@/game/phaser/font";
 import { hitHudButton } from "@/game/phaser/hudButtons";
 import { UI, hexColor } from "@/game/phaser/pixelUi";
-import { fitShelfLabel, paintShopRoom, shopActionButtons } from "@/game/phaser/shopHud";
+import {
+  fitShelfLabel,
+  paintShopRoom,
+  paintShopShelf,
+  shopActionButtons,
+} from "@/game/phaser/shopHud";
 import { WORLD } from "@/game/phaser/worldArt";
 import { canBuyItem } from "@/game/sim/shop";
 
@@ -38,8 +43,26 @@ describe("butiks-HUD", () => {
     expect(colors.has(hexColor(WORLD.wood))).toBe(true);
     expect(colors.has(hexColor(WORLD.wall))).toBe(true);
     expect(colors.has(hexColor(WORLD.path))).toBe(true);
+    expect(colors.has(hexColor(WORLD.door))).toBe(true);
+    expect(colors.has(hexColor(WORLD.awningA))).toBe(true);
     expect(colors.has(0x6b4a2e)).toBe(false);
-    expect(colors.has(UI.ink)).toBe(false);
+    // Counter rim + clerk use ink/navy; muddy shop browns stay banned
+    expect(colors.has(UI.navy)).toBe(true);
+  });
+
+  test("hylla kastar skugga under sig", () => {
+    const rects: Array<{ color: number; h: number }> = [];
+    const gfx = {
+      fillStyle: (color: number) => {
+        rects.push({ color, h: 0 });
+      },
+      fillRect: (_x: number, _y: number, _w: number, h: number) => {
+        const last = rects[rects.length - 1];
+        if (last) last.h = h;
+      },
+    };
+    paintShopShelf(gfx, { id: "approach", x: 40, y: 72, w: 64, h: 40, label: "APPROACH" });
+    expect(rects.some((r) => r.color === UI.shadow && r.h === 3)).toBe(true);
   });
 
   test("knappar: titta, lämna, esc", () => {

@@ -44,4 +44,5 @@ test("rum NAMN visar display name och BUTIK ligger under sätena", () => {
 test("truncateHudName kortar långa namn", () => {
   expect(truncateHudName("Kim", 10)).toBe("KIM");
   expect(truncateHudName("SuperLångtNamnHär", 10)).toBe("SUPERLÅNG.");
+  expect(truncateHudName("Spelare-JXI2", 10)).toBe("S-JXI2");
 });

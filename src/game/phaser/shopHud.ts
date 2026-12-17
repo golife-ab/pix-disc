@@ -131,7 +131,18 @@ export function drawShelfHint(g: PixelGfx, label: string, x: number, y: number) 
   paintText(g, label, lx, ly, UI.cream, 1);
 }
 
-/** Walkable butik: FireRed wood floor, plaster wall, aisle path — not muddy hex dumps. */
+function paintShopCrate(g: PixelGfx, x: number, y: number) {
+  g.fillStyle(SHOP_WALL_EDGE, 1);
+  g.fillRect(x, y, 20, 16);
+  g.fillStyle(SHOP_FLOOR_B, 1);
+  g.fillRect(x + 1, y + 1, 18, 14);
+  g.fillStyle(SHOP_PATH_EDGE, 1);
+  g.fillRect(x + 1, y + 7, 18, 1);
+  g.fillStyle(SHOP_FLOOR_A, 1);
+  g.fillRect(x + 3, y + 3, 4, 3);
+}
+
+/** Walkable butik: FireRed wood floor, plaster wall, aisle, counter, crates. */
 export function paintShopRoom(g: PixelGfx, w: number, h: number) {
   g.fillStyle(SHOP_FLOOR_A, 1);
   g.fillRect(0, 0, w, h);
@@ -146,11 +157,26 @@ export function paintShopRoom(g: PixelGfx, w: number, h: number) {
   g.fillRect(232, 120, 48, h - 120);
   g.fillStyle(SHOP_PATH, 1);
   g.fillRect(234, 122, 44, h - 122);
-  // Door mat at spawn
+
+  // Shelf runner rugs (one under each catalog bay)
+  for (const sx of [40, 114, 188, 262, 336, 410]) {
+    g.fillStyle(SHOP_PATH_EDGE, 1);
+    g.fillRect(sx + 4, 114, 56, 6);
+    g.fillStyle(hexColor(WORLD.awningA), 1);
+    g.fillRect(sx + 6, 115, 52, 4);
+  }
+
+  // Door mat + exit door at spawn
   g.fillStyle(SHOP_MAT, 1);
   g.fillRect(236, 248, 40, 12);
   g.fillStyle(SHOP_WALL_EDGE, 1);
   g.fillRect(236, 248, 40, 1);
+  g.fillStyle(hexColor(WORLD.door), 1);
+  g.fillRect(244, 268, 24, 14);
+  g.fillStyle(hexColor(WORLD.roofEdge), 1);
+  g.fillRect(244, 268, 24, 2);
+  g.fillStyle(UI.gold, 1);
+  g.fillRect(262, 276, 2, 2);
 
   // Back wall + shelf ledge
   g.fillStyle(SHOP_WALL_SHADE, 1);
@@ -168,9 +194,35 @@ export function paintShopRoom(g: PixelGfx, w: number, h: number) {
     g.fillStyle(hexColor(WORLD.roofHi), 1);
     g.fillRect(wx + 2, 30, 10, 6);
   }
+
+  // Service counter (left flank — clear of aisle walk)
+  g.fillStyle(UI.ink, 1);
+  g.fillRect(8, 140, 60, 30);
+  g.fillStyle(SHOP_FLOOR_A, 1);
+  g.fillRect(9, 141, 58, 28);
+  g.fillStyle(SHOP_FLOOR_B, 1);
+  g.fillRect(10, 142, 56, 10);
+  g.fillStyle(SHOP_WALL_EDGE, 1);
+  g.fillRect(10, 152, 56, 1);
+  // Clerk silhouette behind the desk
+  g.fillStyle(UI.navy, 1);
+  g.fillRect(30, 126, 12, 16);
+  g.fillStyle(UI.cream, 1);
+  g.fillRect(32, 120, 8, 8);
+  g.fillStyle(UI.gold, 1);
+  g.fillRect(34, 122, 4, 2);
+
+  // Side crates / stock piles
+  paintShopCrate(g, 460, 156);
+  paintShopCrate(g, 478, 178);
+  paintShopCrate(g, 12, 200);
+  paintShopCrate(g, 34, 214);
 }
 
 export function paintShopShelf(g: PixelGfx, shelf: ShopShelf) {
+  // Soft drop shadow under shelf
+  g.fillStyle(UI.shadow, 1);
+  g.fillRect(shelf.x + 2, shelf.y + shelf.h, shelf.w - 2, 3);
   g.fillStyle(UI.ink, 1);
   g.fillRect(shelf.x, shelf.y, shelf.w, shelf.h);
   g.fillStyle(SHOP_FLOOR_A, 1);

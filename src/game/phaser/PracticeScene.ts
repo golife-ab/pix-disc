@@ -1837,7 +1837,7 @@ export class PracticeScene extends Phaser.Scene {
 
   private drawNameplates() {
     const localName = this.rosterNameFor(this.youUid ?? this.group.activePlayerId);
-    drawNameplate(this.worldGfx, localName, this.playerX, this.playerY);
+    drawNameplate(this.worldGfx, localName, this.playerX, this.playerY, { you: true });
     for (const visual of this.remoteSeats.values()) {
       const name = this.rosterNameFor(visual.uid);
       drawNameplate(
@@ -1845,6 +1845,7 @@ export class PracticeScene extends Phaser.Scene {
         name,
         this.cmToPx(visual.presence.x),
         this.cmToPx(visual.presence.y),
+        { you: false },
       );
     }
   }

@@ -25,6 +25,17 @@ export function friendsFallbackName(uid: string): string {
 }
 
 /**
+ * Compact HUD form so Spelare-XXXX keeps its seat id when truncated
+ * (otherwise SPELARE-JXI2 → SPELARE. and two guests look identical).
+ */
+export function compactDisplayName(name: string): string {
+  const raw = normalizeDisplayName(name).toUpperCase();
+  const m = /^SPELARE-([A-Z0-9]{2,8})$/.exec(raw);
+  if (m) return `S-${m[1]}`;
+  return raw;
+}
+
+/**
  * When SKAPA RUM / join-submit should auto-assign friendsFallbackName.
  * Opening GÅ MED (home→join) stays free so key `4` reaches the join screen.
  */

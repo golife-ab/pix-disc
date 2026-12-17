@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  compactDisplayName,
   friendsConfirmNeedsDisplayName,
   friendsFallbackName,
   needsFriendsDisplayName,
@@ -32,6 +33,12 @@ test("friendsFallbackName ger unik Spelare-XXXX från uid", () => {
   expect(friendsFallbackName("abc-McABQIGpBeQSi1xJRmhSw7mmjXI2")).toBe("Spelare-JXI2");
   expect(needsFriendsDisplayName(friendsFallbackName("u1"))).toBe(false);
   expect(friendsFallbackName("!!!")).toBe("Spelare-GAST");
+});
+
+test("compactDisplayName behåller Spelare-XXXX-id", () => {
+  expect(compactDisplayName("Spelare-JXI2")).toBe("S-JXI2");
+  expect(compactDisplayName("Anton")).toBe("ANTON");
+  expect(compactDisplayName("Spelare")).toBe("SPELARE");
 });
 
 test("normalize trimmar och kapar till 24", () => {
