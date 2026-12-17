@@ -1,8 +1,16 @@
+:root {
+  --shell: #121018;
+  --bezel: #d8c89a;
+  --bezel-mid: #8a7848;
+  --bezel-ink: #1a1420;
+  --grass: #14331c;
+}
+
 html,
 body {
   margin: 0;
   height: 100%;
-  background: #0f380f;
+  background: var(--shell);
 }
 
 body {
@@ -15,7 +23,21 @@ main {
   place-items: center;
 }
 
+.game-shell {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  background: var(--bezel-mid);
+  box-shadow:
+    0 0 0 2px var(--bezel-ink),
+    0 0 0 4px var(--bezel),
+    0 0 0 6px var(--bezel-ink),
+    0 10px 28px rgb(0 0 0 / 45%);
+}
+
 canvas {
+  display: block;
+  background: var(--grass);
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }

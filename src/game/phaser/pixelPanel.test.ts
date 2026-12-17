@@ -2,11 +2,13 @@ import { describe, expect, test } from "vitest";
 import {
   PANEL_FILL,
   PANEL_LIP,
-  PANEL_SHADE,
+  PANEL_NAVY,
+  PANEL_SKY,
   paintPixelButton,
   paintPixelPanel,
   type PixelHud,
 } from "@/game/phaser/pixelPanel";
+import { UI } from "@/game/phaser/pixelUi";
 
 function record(): { hud: PixelHud; at: (x: number, y: number) => number | undefined } {
   let color = 0;
@@ -38,22 +40,22 @@ describe("paintPixelPanel", () => {
     expect(at(0, 0)).toBeUndefined();
   });
 
-  test("ritar cream-lip och bevelhörn, inte bara en flat fill", () => {
+  test("ritar FireRed-ram: ink, navy, sky, cream", () => {
     const { hud, at } = record();
     paintPixelPanel(hud, 10, 20, 24, 16);
-    expect(at(12, 20)).toBe(PANEL_LIP);
-    expect(at(11, 21)).toBe(PANEL_LIP);
-    expect(at(12, 21)).toBe(PANEL_FILL);
-    expect(at(12, 22)).toBe(PANEL_SHADE);
-    expect(at(33, 22)).toBe(PANEL_LIP);
+    expect(at(10, 20)).toBe(PANEL_LIP);
+    expect(at(11, 21)).toBe(PANEL_NAVY);
+    expect(at(12, 22)).toBe(PANEL_SKY);
+    expect(at(13, 23)).toBe(PANEL_FILL);
+    expect(at(12, 22)).not.toBe(UI.well);
   });
 });
 
 describe("paintPixelButton", () => {
-  test("aktiv knapp får gul ram", () => {
+  test("aktiv knapp får guldram på pergament", () => {
     const { hud, at } = record();
     paintPixelButton(hud, 0, 0, 12, 8, true);
-    expect(at(1, 0)).toBe(0xf0c93a);
-    expect(at(2, 2)).toBe(0x3a6b2a);
+    expect(at(1, 0)).toBe(UI.gold);
+    expect(at(2, 2)).toBe(UI.paper);
   });
 });
