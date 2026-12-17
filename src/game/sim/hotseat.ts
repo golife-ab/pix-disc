@@ -1,6 +1,8 @@
 import {
   canStartNextHole,
   createGroup,
+  setActivePlayer,
+  startNextHole,
   type GroupHoleState,
 } from "@/game/sim/group";
 import type { HoleState } from "@/game/sim/hole";
@@ -99,7 +101,17 @@ export function recreateGroupAtTee(
   basket: Point,
   par: number,
   previousActiveId?: string,
+  previousHole?: GroupHoleState,
 ): GroupHoleState {
+  const sameRoster =
+    previousHole !== undefined &&
+    previousHole.players.length === names.length &&
+    previousHole.players.every((player, index) => player.name === names[index]);
+  if (sameRoster && previousHole) {
+    const next = startNextHole(previousHole, tee, basket, par);
+    if (!previousActiveId) return next;
+    return setActivePlayer(next, previousActiveId);
+  }
   const group = createGroup(names, tee, basket, par);
   if (!previousActiveId) return group;
   const match = /^p(\d+)$/.exec(previousActiveId);
