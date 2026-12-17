@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { FAIRWAY } from "@/content/discs";
 import { simulateThrow, type Flight } from "@/game/sim/flight";
 import { cos1024, sin1024 } from "@/game/sim/trig";
-import { recordBasket, recordThrow, startHole, type HoleState } from "@/game/sim/hole";
+import { recordBasket, recordPenalty, recordThrow, startHole, type HoleState } from "@/game/sim/hole";
 import { canRetrieve, canThrowFrom, throwOrigin, type Point } from "@/game/sim/throwgate";
 import { paintText, textWidth } from "@/game/phaser/font";
 import { paintBasket, paintDisc, paintGrass, paintPlayer, paintShadow, paintTree, type Pose } from "@/game/phaser/sprites";
@@ -20,6 +20,9 @@ const BASKET_CATCH_CM = 150;
 const TREE = { x: 300, y: 258 };
 const TREE_R_CM = 150;
 const OB_X = 480;
+/** Vatten i världspixlar: söder om fairway. */
+const WATER = { x: 220, y: 360, w: 120, h: 56 };
+const PRACTICE_PAR = 3;
 const WALK_CM_PER_SEC = 1400;
 
 const SHIRTS = ["#e8d5a3", "#d64545", "#3d6fd4", "#f0c93a", "#7d4ea3", "#e07a32", "#2b2b2b", "#f4f4f4"];
@@ -57,9 +60,11 @@ export class PracticeScene extends Phaser.Scene {
   private discInBasket = false;
   private obMark: Point | null = null;
   private obRetrieved = true;
-  private hole: HoleState = startHole();
+  private previousLie: Point = { x: pxToCm(TEE.x), y: pxToCm(TEE.y) };
+  private hole: HoleState = startHole(PRACTICE_PAR);
   private hintFlashUntil = 0;
   private korgUntil = 0;
+  private waterFlashUntil = 0;
   private playerCanvas!: HTMLCanvasElement;
   private playerTexture!: Phaser.Textures.CanvasTexture;
   private player!: Phaser.GameObjects.Image;
@@ -164,6 +169,10 @@ export class PracticeScene extends Phaser.Scene {
     ctx.fillRect(TEE.x - 8, TEE.y - 16, BASKET.x - TEE.x + 16, 32);
     ctx.fillStyle = "#d7c48a";
     ctx.fillRect(TEE.x - 10, TEE.y - 6, 20, 12);
+    ctx.fillStyle = "#2a6f9a";
+    ctx.fillRect(WATER.x, WATER.y, WATER.w, WATER.h);
+    ctx.fillStyle = "#3f8fbf";
+    ctx.fillRect(WATER.x + 4, WATER.y + 4, WATER.w - 8, 4);
     ctx.fillStyle = "#f4f1e4";
     for (let y = 0; y < WORLD_H; y += 12) {
       ctx.fillRect(OB_X, y, 2, 6);
@@ -311,16 +320,38 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private resetHole() {
-    this.hole = startHole();
+    this.hole = startHole(PRACTICE_PAR);
     this.discInBasket = false;
     this.obMark = null;
     this.obRetrieved = true;
     this.discCm = { x: pxToCm(TEE.x), y: pxToCm(TEE.y) };
+    this.previousLie = { ...this.discCm };
     this.playerX = this.discCm.x;
     this.playerY = this.discCm.y;
     this.hyzer = 0;
     this.mode = "walk";
     this.syncDiscRest();
+  }
+
+  private practiceField() {
+    return {
+      trees: [{ x: pxToCm(TREE.x), y: pxToCm(TREE.y), r: TREE_R_CM }],
+      obLineX: pxToCm(OB_X),
+      water: [
+        {
+          x: pxToCm(WATER.x),
+          y: pxToCm(WATER.y),
+          w: pxToCm(WATER.w),
+          h: pxToCm(WATER.h),
+        },
+      ],
+      basket: {
+        x: pxToCm(BASKET.x),
+        y: pxToCm(BASKET.y),
+        r: BASKET_RADIUS_CM,
+        maxZ: BASKET_CATCH_CM,
+      },
+    };
   }
 
   private onEsc() {
@@ -361,6 +392,7 @@ export class PracticeScene extends Phaser.Scene {
 
   private throwDisc(time: number) {
     const origin = throwOrigin(this.discCm, this.obMark);
+    this.previousLie = { ...origin };
     this.obMark = null;
     this.obRetrieved = true;
     this.discInBasket = false;
@@ -373,16 +405,7 @@ export class PracticeScene extends Phaser.Scene {
       power: this.power,
       disc: FAIRWAY,
       wind: { x: 0, y: 0 },
-      field: {
-        trees: [{ x: pxToCm(TREE.x), y: pxToCm(TREE.y), r: TREE_R_CM }],
-        obLineX: pxToCm(OB_X),
-        basket: {
-          x: pxToCm(BASKET.x),
-          y: pxToCm(BASKET.y),
-          r: BASKET_RADIUS_CM,
-          maxZ: BASKET_CATCH_CM,
-        },
-      },
+      field: this.practiceField(),
     });
     this.flightStartedAt = time;
     this.mode = "fly";
@@ -411,6 +434,14 @@ export class PracticeScene extends Phaser.Scene {
         this.obMark = flight.obCrossing ?? null;
         this.obRetrieved = false;
         this.discCm = flight.landing;
+        this.hole = recordPenalty(this.hole);
+        break;
+      case "water":
+        this.discCm = { ...this.previousLie };
+        this.obMark = null;
+        this.obRetrieved = true;
+        this.hole = recordPenalty(this.hole);
+        this.waterFlashUntil = time + 1600;
         break;
       case "tree":
       case "ground":
@@ -502,6 +533,11 @@ export class PracticeScene extends Phaser.Scene {
     if (this.hole.complete) {
       const done = `HÅLET KLART  ${this.hole.strokes} SLAG`;
       paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 100, 0xf0c93a, 2);
+    }
+
+    if (time < this.waterFlashUntil) {
+      const wet = "VATTEN +1";
+      paintText(this.hud, wet, Math.round((VIEW_W - textWidth(wet)) / 2), 84, 0x3f8fbf, 1);
     }
 
     if (this.mode === "power") {

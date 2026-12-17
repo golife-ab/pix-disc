@@ -221,8 +221,9 @@ Gång till discen, kast bara därifrån och korgträff är redan fas 0.
 
 Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
-- Samma regler på hålen. Vatten straffar som i scoringavsnittet.
-- OB-kastet ger slag + 1. Tester på straff och max-slag.
+- [x] Vatten på övningsytan: slag + 1, nästa kast från förra liggläget.
+- [x] OB-kastet ger slag + 1. Tester på straff och max-slag (par + 4).
+- Samma regler på riktiga hål (kommer med fas 3).
 
 ### Fas 3 — Nio hål
 

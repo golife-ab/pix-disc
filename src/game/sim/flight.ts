@@ -17,6 +17,8 @@ export type ThrowInput = {
 export type ThrowField = {
   trees?: ReadonlyArray<{ x: number; y: number; r: number }>;
   obLineX?: number;
+  /** Vattenytor som rektanglar (vänster, topp, bredd, höjd). */
+  water?: ReadonlyArray<{ x: number; y: number; w: number; h: number }>;
   basket?: { x: number; y: number; r: number; maxZ: number };
 };
 
@@ -26,7 +28,7 @@ export type FlightSample = {
   z: number;
 };
 
-export type FlightOutcome = "ground" | "tree" | "basket" | "ob";
+export type FlightOutcome = "ground" | "tree" | "basket" | "ob" | "water";
 
 export type Flight = {
   samples: FlightSample[];
@@ -160,12 +162,45 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
     }
   }
 
+  if (outcome !== "basket" && outcome !== "tree" && field?.water) {
+    for (let i = 0; i < kept.length; i += 1) {
+      const sample = kept[i];
+      if (!sample || sample.z > 0) continue;
+      if (insideWater(sample, field.water)) {
+        kept = kept.slice(0, i + 1);
+        outcome = "water";
+        break;
+      }
+    }
+  }
+
+  if (outcome === "ob" && field?.water && insideWater(kept.at(-1) ?? { x: 0, y: 0 }, field.water)) {
+    outcome = "water";
+  }
+
   const landing = kept.at(-1) ?? { x: 0, y: 0, z: 0 };
   const flight: Flight = {
     samples: kept,
     landing: { x: landing.x, y: landing.y },
     outcome,
   };
-  if (obCrossing) flight.obCrossing = obCrossing;
+  if (obCrossing && outcome === "ob") flight.obCrossing = obCrossing;
   return flight;
+}
+
+function insideWater(
+  point: { x: number; y: number },
+  water: ReadonlyArray<{ x: number; y: number; w: number; h: number }>,
+): boolean {
+  for (const pond of water) {
+    if (
+      point.x >= pond.x &&
+      point.x < pond.x + pond.w &&
+      point.y >= pond.y &&
+      point.y < pond.y + pond.h
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
