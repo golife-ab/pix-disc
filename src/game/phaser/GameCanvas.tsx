@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { loadProfile } from "@/profile/profile";
+import { loadProfile, type Profile } from "@/profile/profile";
 
 const VIEW_W = 512;
 const VIEW_H = 288;
+
+type PracticeGame = {
+  destroy: (removeCanvas: boolean) => void;
+  scene: { getScene: (key: string) => { applyCloudProfile?: (profile: Profile) => void } | null };
+};
 
 export function GameCanvas() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -14,7 +19,7 @@ export function GameCanvas() {
     if (!host) return;
 
     let dead = false;
-    let game: { destroy: (removeCanvas: boolean) => void } | undefined;
+    let game: PracticeGame | undefined;
 
     const fit = () => {
       const canvas = host.querySelector("canvas");
@@ -31,16 +36,19 @@ export function GameCanvas() {
       canvas.style.imageRendering = "pixelated";
     };
 
-    const profile = loadProfile(window.localStorage, new Date().toISOString(), () =>
-      crypto.randomUUID(),
-    );
+    const now = new Date().toISOString();
+    const profile = loadProfile(window.localStorage, now, () => crypto.randomUUID());
 
     void (async () => {
       const { createPracticeGame } = await import("@/game/phaser/createPracticeGame");
+      const { hydrateCloudProfile } = await import("@/cloud/firebase-client");
       if (dead) return;
-      game = createPracticeGame(host, profile);
+      game = createPracticeGame(host, profile) as PracticeGame;
       fit();
       host.querySelector("canvas")?.focus();
+      const synced = await hydrateCloudProfile(window.localStorage, now, () => crypto.randomUUID());
+      if (dead) return;
+      game.scene.getScene("practice")?.applyCloudProfile?.(synced);
     })();
 
     window.addEventListener("resize", fit);
