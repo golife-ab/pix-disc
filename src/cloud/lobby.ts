@@ -9,6 +9,11 @@ import { createLocalLobbyBackend } from "@/cloud/lobby-local";
 import { createRtdbLobbyBackend } from "@/cloud/lobby-rtdb";
 import { createUnavailableLobbyBackend } from "@/cloud/lobby-unavailable";
 import type { LobbyBackend } from "@/game/sim/lobby";
+import {
+  LOBBY_LABEL_LOCAL,
+  LOBBY_LABEL_NO_CLOUD,
+  LOBBY_LABEL_ONLINE,
+} from "@/game/sim/lobby-status";
 
 /** One local Map so hydrate/account refresh does not drop rooms mid-lobby. */
 let localBackend: LobbyBackend | null = null;
@@ -33,8 +38,9 @@ export function resetLocalLobbyBackend(): void {
 }
 
 /**
- * Network chip in the lobby footer.
- * Prod without Firebase shows INGET MOLN — never LOKALT RUM (friends would think they share a room).
+ * Network chip in the lobby footer — clear Swedish copy for players.
+ * Prod without Firebase shows ONLINE SAKNAS — never BARA DENNA FLIK
+ * (friends would think they share a room).
  */
 export function lobbyNetworkLabel(
   env: Record<string, string | undefined> = publicFirebaseEnv(),
@@ -43,7 +49,7 @@ export function lobbyNetworkLabel(
     VERCEL_ENV: process.env.VERCEL_ENV,
   },
 ): string {
-  if (isFirebaseConfigured(env)) return "FIREBASE RUM";
-  if (isVercelProduction(deployEnv)) return "INGET MOLN";
-  return "LOKALT RUM";
+  if (isFirebaseConfigured(env)) return LOBBY_LABEL_ONLINE;
+  if (isVercelProduction(deployEnv)) return LOBBY_LABEL_NO_CLOUD;
+  return LOBBY_LABEL_LOCAL;
 }

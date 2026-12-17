@@ -8,10 +8,10 @@ export function createUnavailableLobbyBackend(): LobbyBackend {
   return {
     kind: "local",
     async create() {
-      throw new Error("INGET MOLN");
+      throw new Error("ONLINE SAKNAS");
     },
     async join() {
-      return { error: "INGET MOLN" };
+      return { error: "ONLINE SAKNAS" };
     },
     async patch(room) {
       return room;

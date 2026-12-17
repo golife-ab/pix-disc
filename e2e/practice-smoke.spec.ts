@@ -238,11 +238,12 @@ test.describe("practice / Front9 smoke", () => {
     expect(afterLie.bag.holding).toBe(false);
     const shotLie = await shot(page, "06-after-lie.png");
 
-    // Väska empty-handed (disc on ground): V still swaps into hand
+    // Väska empty-handed (disc on ground): V still swaps into hand.
+    // Auto-suggest may pre-select fairway/mid after the lie — pick mid with 2, not ArrowDown from putter.
     await tapKey(page, "v");
     await expect.poll(async () => (await readPix(page)).mode).toBe("bag");
     const shotBagEmpty = await shot(page, "10-bag-empty.png");
-    await tapKey(page, "ArrowDown");
+    await tapKey(page, "2");
     await tapKey(page, "Enter");
     await expect.poll(async () => (await readPix(page)).mode).toBe("walk");
     const afterBagEmpty = await readPix(page);

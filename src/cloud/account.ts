@@ -32,7 +32,7 @@ export function accountFromUser(user: AccountUser | null): AccountSnapshot {
       durable: false,
       email: null,
       headline: "LOKALT",
-      hint: "INGET MOLN",
+      hint: "ONLINE SAKNAS",
     };
   }
   const google = hasProvider(user, GOOGLE_PROVIDER);

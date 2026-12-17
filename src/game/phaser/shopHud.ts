@@ -42,7 +42,7 @@ export function fitShelfLabel(label: string, maxWidthPx: number, scale = 1): str
 
 export type ShopLaunch = {
   roomCode: string | null;
-  returnTo: "lobby" | "practice";
+  returnTo: "lobby" | "practice" | "clubhouse";
 };
 
 export function shopActionButtons(input: {
@@ -98,7 +98,7 @@ export function drawShopChrome(
   const bag = `${wallet.bagSlots} PLATS`;
   paintText(g, bag, 120, 26, UI.navy, 1);
 
-  const net = online ? "ONLINE" : "LOKALT";
+  const net = online ? "ONLINE" : "BARA DENNA FLIK";
   paintText(g, net, VIEW_W - 8 - textWidth(net), 12, online ? UI.gold : UI.cream, 1);
   if (message) {
     paintText(g, message, Math.round((VIEW_W - textWidth(message)) / 2), 48, UI.rust, 1);

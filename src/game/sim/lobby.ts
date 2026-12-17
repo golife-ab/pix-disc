@@ -358,7 +358,9 @@ async function confirmHome(
         return { type: "stay", state: enterRoom({ ...state, joinError: null }, room) };
       } catch (error) {
         const msg =
-          error instanceof Error && error.message === "INGET MOLN" ? "INGET MOLN" : "NÄT FEL";
+          error instanceof Error && error.message === "ONLINE SAKNAS"
+            ? "ONLINE SAKNAS"
+            : "NÄT FEL";
         return { type: "stay", state: { ...state, joinError: msg } };
       }
     }

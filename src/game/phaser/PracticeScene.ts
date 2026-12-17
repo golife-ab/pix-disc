@@ -23,6 +23,11 @@ import type { CourseDef, HoleDef } from "@/content/courses/types";
 import { type BagDisc } from "@/content/discs";
 import { resolveFlightRest } from "@/game/sim/flight-resolve";
 import { walkBoundsFromWorld } from "@/game/sim/walkbounds";
+import { suggestDiscSlot } from "@/game/sim/autoDisc";
+import {
+  cameraFollowTarget,
+  type CameraFollowTarget,
+} from "@/game/sim/camera-follow";
 import {
   bagMenuActive,
   canOpenBag,
@@ -39,6 +44,8 @@ import {
   type BagState,
 } from "@/game/sim/bag";
 import type { LaunchConfig } from "@/game/sim/lobby";
+import { lobbyResumeHome } from "@/game/sim/lobby-resume";
+import { resultsLaunchFromRound } from "@/game/sim/round-results";
 import { simulateThrow, type Flight } from "@/game/sim/flight";
 import { pushOutOfTrees, trunkRadiusCm } from "@/game/sim/trees";
 import { cos1024, sin1024 } from "@/game/sim/trig";
@@ -78,6 +85,7 @@ import {
   beginThrowFromOb,
   canRetrieve,
   canThrowFrom,
+  distanceCm,
   lieFlash,
   lieSpotForCurrentPlayer,
   lieWalkHint,
@@ -216,6 +224,7 @@ export class PracticeScene extends Phaser.Scene {
   private powerStartedAt = 0;
   private flight: Flight | null = null;
   private flightStartedAt = 0;
+  private cameraFollow: CameraFollowTarget = "player";
   private pose: Pose = "front";
   private facingLeft = false;
   private walkPose: Pose = "front";
@@ -379,6 +388,7 @@ export class PracticeScene extends Phaser.Scene {
 
     this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
     this.cameras.main.setRoundPixels(true);
+    this.cameraFollow = "player";
     this.cameras.main.startFollow(this.player, true, 1, 1);
 
     const keyboard = this.input.keyboard;
@@ -943,7 +953,9 @@ export class PracticeScene extends Phaser.Scene {
       teleport ? undefined : this.group,
       this.rosterIds ?? undefined,
     );
-    this.runtimes = freshRuntimesForGroup(this.group, teeCm, this.bag.slot);
+    // Tee suggestion only — player may still open VÄSKA / press 1–3 anytime except fly.
+    const teeSlot = suggestDiscSlot(distanceCm(teeCm, basketCm));
+    this.runtimes = freshRuntimesForGroup(this.group, teeCm, teeSlot);
     this.remoteFlights = [];
     this.remoteDisc.setVisible(false);
     this.remoteDiscShadow.setVisible(false);
@@ -958,7 +970,7 @@ export class PracticeScene extends Phaser.Scene {
     this.hyzer = 0;
     this.nose = 0;
     this.mode = "walk";
-    this.setBag({ ...starterBagState(this.bag.slot), holding: true });
+    this.setBag({ ...starterBagState(teeSlot), holding: true });
     this.basketSprite.setPosition(this.layout.basket.x, this.layout.basket.y).setDepth(this.layout.basket.y);
     this.spawnTrees();
     this.applyActiveRuntime();
@@ -992,7 +1004,24 @@ export class PracticeScene extends Phaser.Scene {
       if (trackScore && earned >= 0 && this.scorecard.courseId !== "practice") {
         void this.settleKlirrWithServer(finishedAt);
       }
+      this.openResults(earned);
     }
+  }
+
+  /** Dedicated resultattavla scene — not a corner toast. */
+  private openResults(klirrEarned: number) {
+    const launch = this.registry.get("launch") as LaunchConfig | undefined;
+    this.registry.set(
+      "resultsLaunch",
+      resultsLaunchFromRound({
+        scorecard: this.scorecard,
+        klirrEarned,
+        personalBest: this.personalBest,
+        playerName: this.profile.name || this.activePlayer().name,
+        launch,
+      }),
+    );
+    this.scene.start("results");
   }
 
   private async settleKlirrWithServer(finishedAt: string) {
@@ -1028,6 +1057,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private goLobby() {
+    this.registry.set("lobbyResume", lobbyResumeHome());
     this.scene.start("lobby");
   }
 
@@ -1769,10 +1799,38 @@ export class PracticeScene extends Phaser.Scene {
       if (this.hole.strokes < this.hole.par) playBirdie();
       this.finishActivePlayerHole();
       this.korgUntil = time + 1600;
+    } else {
+      // Approach suggestion for the new lie — does not lock; V / 1–3 still override.
+      this.applySuggestedDiscForLie(rest.discCm, basketCm);
     }
     this.flight = null;
     this.syncDiscRest();
     this.mode = "walk";
+    this.syncCameraFollow(this.discCm);
+  }
+
+  private syncCameraFollow(discCm: Point = this.discCm) {
+    const next = cameraFollowTarget({
+      localDiscInFlight: this.mode === "fly",
+      player: { x: this.playerX, y: this.playerY },
+      disc: discCm,
+      followingDisc: this.cameraFollow === "disc",
+    });
+    if (next === this.cameraFollow) return;
+    this.cameraFollow = next;
+    const target = next === "disc" ? this.disc : this.player;
+    this.cameras.main.startFollow(target, true, 1, 1);
+  }
+
+
+  /**
+   * Pre-select a mold from remaining distance after a lie settles.
+   * Suggestion only — does not lock; player can still open VÄSKA / press 1–3
+   * anytime except while flying (`canSwapDisc` / `canOpenBag` unchanged).
+   */
+  private applySuggestedDiscForLie(lie: Point, basket: Point) {
+    const slot = suggestDiscSlot(distanceCm(lie, basket));
+    this.setBag({ ...this.bag, slot, cursor: slot });
   }
 
   private syncDiscRest() {
@@ -1827,6 +1885,7 @@ export class PracticeScene extends Phaser.Scene {
         tick: index,
       }),
     );
+    this.syncCameraFollow({ x: sample.x, y: sample.y });
   }
 
   /** Default sikte mot korgen när kastet startar. */

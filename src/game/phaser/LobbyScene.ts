@@ -16,7 +16,7 @@ import {
   lobbyShopButton,
   wrapAccountCursor,
 } from "@/game/phaser/accountHud";
-import type { ShopLaunch } from "@/game/phaser/shopHud";
+import type { ClubhouseLaunch } from "@/game/phaser/clubhouseHud";
 import { paintText, paintTextOutlined, textWidth } from "@/game/phaser/font";
 import {
   drawButtons,
@@ -48,6 +48,7 @@ import {
   homeItemAt,
   launchFromRoom,
   moveLobbyCursor,
+  onlineSeatsFromRoom,
   renameLobbyPlayer,
   roomItemAt,
   setLobbyCursor,
@@ -56,6 +57,11 @@ import {
   type LobbyState,
   type LaunchConfig,
 } from "@/game/sim/lobby";
+import { applyLobbyResume, type LobbyResume } from "@/game/sim/lobby-resume";
+import {
+  roomNetworkStatusLabel,
+  roomStatusLabel,
+} from "@/game/sim/lobby-status";
 import {
   friendsConfirmNeedsDisplayName,
   friendsFallbackName,
@@ -216,10 +222,20 @@ export class LobbyScene extends Phaser.Scene {
         () => this.profile.profileId,
       );
       this.applyCloudProfile(synced);
+      await this.resumeFromResults();
     } finally {
       this.hydrating = false;
       this.draw();
     }
+  }
+
+  /** After resultattavla: re-enter room or land on home. */
+  private async resumeFromResults() {
+    const resume = this.registry.get("lobbyResume") as LobbyResume | undefined;
+    if (!resume) return;
+    this.registry.remove("lobbyResume");
+    this.state = await applyLobbyResume(this.state, resume, this.backend);
+    if (this.state.screen === "room" && this.state.room) this.startRoomWatch();
   }
 
   update() {
@@ -251,7 +267,7 @@ export class LobbyScene extends Phaser.Scene {
       (this.state.screen === "home" || this.state.screen === "room") &&
       Phaser.Input.Keyboard.JustDown(this.keys.k)
     ) {
-      this.openShop();
+      this.openClubhouse();
       return;
     }
     if (Phaser.Input.Keyboard.JustDown(this.keys.up)) this.move(-1);
@@ -528,18 +544,26 @@ export class LobbyScene extends Phaser.Scene {
     this.click(id);
   }
 
-  private openShop() {
-    const launch: ShopLaunch = {
-      roomCode: this.state.room?.network === "rtdb" ? this.state.room.code : null,
+  private openClubhouse() {
+    const room = this.state.room;
+    const online = room?.network === "rtdb";
+    const launch: ClubhouseLaunch = {
+      roomCode: online && room ? room.code : null,
       returnTo: "lobby",
+      courseId: room?.courseId ?? "practice",
+      host: room?.host === true,
+      seatUids: room && online ? onlineSeatsFromRoom(room).map((seat) => seat.uid) : [],
     };
-    this.registry.set("shopLaunch", launch);
-    // Sleep (not start) so room watch + seat UI survive butik round-trip.
+    this.registry.set("clubhouseLaunch", launch);
+    // Sleep (not start) so room watch + seat UI survive klubbhus round-trip.
+    if (this.scene.isActive("clubhouse") || this.scene.isSleeping("clubhouse")) {
+      this.scene.stop("clubhouse");
+    }
     if (this.scene.isActive("shop") || this.scene.isSleeping("shop")) {
       this.scene.stop("shop");
     }
     this.scene.sleep();
-    this.scene.launch("shop");
+    this.scene.launch("clubhouse");
   }
 
   private click(id: string) {
@@ -547,8 +571,8 @@ export class LobbyScene extends Phaser.Scene {
       void this.runRename();
       return;
     }
-    if (id === "shop") {
-      this.openShop();
+    if (id === "clubhouse" || id === "shop") {
+      this.openClubhouse();
       return;
     }
     if (id === "account") {
@@ -705,7 +729,14 @@ export class LobbyScene extends Phaser.Scene {
           drawWindow(this.gfx, 96, 62, 320, 176);
           if (this.state.room) {
             paintText(this.gfx, `RUM  ${this.state.room.code}`, 112, 72, UI.rust, 1);
-            paintText(this.gfx, "BARA VÄNNER", 112, 86, UI.navy, 1);
+            paintText(
+              this.gfx,
+              `${roomStatusLabel(this.state.room.status)}  ·  ${roomNetworkStatusLabel(this.state.room.network)}`,
+              112,
+              86,
+              UI.navy,
+              1,
+            );
             paintText(this.gfx, "SPELARE", ROOM_SEAT_CHROME.x, ROOM_SEAT_CHROME.headerY, UI.navy, 1);
             seatChromeLines(this.state.room.seats).forEach((line, index) => {
               paintText(

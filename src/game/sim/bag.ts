@@ -84,7 +84,11 @@ export function bagMenuRows(bag: BagState): BagMenuRow[] {
 
 export type PlayMode = "walk" | "aim" | "power" | "fly" | "clothes" | "bag";
 
-/** Disc swap is allowed any time except while the disc is in the air. */
+/**
+ * Disc swap is allowed any time except while the disc is in the air.
+ * Auto-suggest (`suggestDiscSlot`) only pre-selects a mold — it does not lock;
+ * VÄSKA / 1–3 still go through this gate.
+ */
 export function canSwapDisc(mode: PlayMode): boolean {
   return mode !== "fly";
 }

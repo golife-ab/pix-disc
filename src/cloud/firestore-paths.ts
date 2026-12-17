@@ -7,3 +7,6 @@ export function profileDocPath(uid: string): string {
 
 /** Shared shop stock (Fas 5) — Admin write via buy/refill routes; clients may read. */
 export const SHOP_STOCK_PATH = "shopStock/global";
+
+/** Open anslagstavla (Fas 6) — Admin write via `/api/bulletin`; clients may read. */
+export const BULLETIN_BOARD_COLLECTION = "bulletinBoard";

@@ -34,6 +34,15 @@ export function roomShopPresencePath(code: string, uid: string): string {
   return `${roomShopPresenceRootPath(code)}/${uid}`;
 }
 
+/** Walkable klubbhus — separate from shop/course presence. */
+export function roomClubPresenceRootPath(code: string): string {
+  return `${roomPath(code)}/clubPresence`;
+}
+
+export function roomClubPresencePath(code: string, uid: string): string {
+  return `${roomClubPresenceRootPath(code)}/${uid}`;
+}
+
 /** Append-only throws for fas 7. Lobby does not write here yet. */
 export function roomThrowsPath(code: string): string {
   return `${roomPath(code)}/throws`;
