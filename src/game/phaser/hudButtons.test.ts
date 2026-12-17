@@ -87,13 +87,20 @@ describe("klickbara knappar", () => {
     expect(hitBagSlot(10, 10)).toBeNull();
   });
 
-  test("sikte har hårdhet, avbryt och lobby", () => {
+  test("sikte har hårdhet, väska, avbryt och lobby", () => {
     const buttons = playActionButtons({ mode: "aim", twoPlayers: false, bagOpen: false });
-    expect(buttons.map((btn) => btn.id)).toEqual(["space", "esc", "lobby"]);
+    expect(buttons.map((btn) => btn.id)).toEqual(["space", "bag", "esc", "lobby"]);
     expect(buttons.every((btn) => btn.enabled)).toBe(true);
     expect(hitHudButton(buttons, 10, 276)).toBe("space");
-    expect(hitHudButton(buttons, 180, 276)).toBe("esc");
+    expect(hitHudButton(buttons, 140, 276)).toBe("bag");
+    expect(hitHudButton(buttons, 200, 276)).toBe("esc");
     expect(hitHudButton(buttons, 320, 276)).toBe("lobby");
+  });
+
+  test("hårdhet har väska också", () => {
+    const buttons = playActionButtons({ mode: "power", twoPlayers: false, bagOpen: false });
+    expect(buttons.map((btn) => btn.id)).toEqual(["space", "bag", "esc", "lobby"]);
+    expect(hitHudButton(buttons, 140, 276)).toBe("bag");
   });
 
   test("d-pad träffar upp och vänster", () => {

@@ -256,8 +256,12 @@ test.describe("Fas 3 smoke expansion", () => {
     await tapKey(page, "Escape");
     await expect.poll(async () => (await readPix(page)).mode).toBe("walk");
 
-    // --- Throw to establish a lie ---
+    // --- Throw to establish a lie (bag open/close during aim first) ---
     await tapKey(page, "Space");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
+    await tapKey(page, "v");
+    await expect.poll(async () => (await readPix(page)).mode).toBe("bag");
+    await tapKey(page, "v");
     await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
     await tapKey(page, "Space");
     await expect.poll(async () => (await readPix(page)).mode).toBe("power");
