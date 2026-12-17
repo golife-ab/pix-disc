@@ -1,9 +1,10 @@
-import { normalizeWallet, type ShopItemId } from "@/content/shop";
+import { mergeWallets, normalizeWallet, type ShopItemId } from "@/content/shop";
 import { lookFromProfile } from "@/profile/clothes";
 import { BEST_PREFIX } from "@/game/sim/scorecard";
 import { normalizeDisplayName } from "@/profile/display-name";
 import {
   BEST_COURSE_IDS,
+  walletFromProfile,
   type Profile,
   type ProfileBest,
   type ProfileBests,
@@ -126,7 +127,14 @@ export function resolveCloudProfile(
     const clothes =
       remote.updatedAt >= bound.updatedAt ? bindProfileId(remote, uid) : bound;
     const bests = mergeBests(bound.bests, remote.bests);
-    const profile = { ...clothes, bests };
+    const wallet = mergeWallets(walletFromProfile(bound), walletFromProfile(remote));
+    const profile = {
+      ...clothes,
+      bests,
+      klirr: wallet.klirr,
+      owned: [...wallet.owned],
+      bagSlots: wallet.bagSlots,
+    };
     const bestsChanged = JSON.stringify(bests) !== JSON.stringify(remote.bests ?? {});
     const push =
       clothes.updatedAt > remote.updatedAt ||

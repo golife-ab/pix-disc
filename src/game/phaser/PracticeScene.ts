@@ -5,6 +5,7 @@ import { getPresenceSync } from "@/cloud/presence";
 import { type PresenceSync } from "@/cloud/presence-sync";
 import { withProfileBest } from "@/cloud/profile-merge";
 import { getRoundSync } from "@/cloud/round";
+import { creditKlirr, klirrForFinishedRound } from "@/game/sim/klirr";
 import { newThrowsSince, type RoundSync } from "@/cloud/round-sync";
 import {
   remotePresenceExcept,
@@ -449,6 +450,12 @@ export class PracticeScene extends Phaser.Scene {
       }
       this.presenceSync = null;
       this.clearRemoteSeats();
+    });
+    this.events.on(Phaser.Scenes.Events.WAKE, () => {
+      // Shop sleeps practice — restore wallet/clothes after buys, republish course presence.
+      this.profile = this.registry.get("profile") as Profile;
+      this.paintCurrentPlayer();
+      this.publishLocalPresence(true);
     });
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
   }
@@ -930,7 +937,12 @@ export class PracticeScene extends Phaser.Scene {
       const finishedAt = new Date().toISOString();
       this.scorecard = finishRound(this.scorecard, finishedAt);
       this.personalBest = saveBestIfBetter(window.localStorage, this.scorecard, finishedAt);
-      this.profile = withProfileBest(this.profile, this.personalBest);
+      const earned = trackScore ? klirrForFinishedRound(this.scorecard) : 0;
+      this.profile = {
+        ...withProfileBest(this.profile, this.personalBest),
+        klirr: creditKlirr(this.profile.klirr, earned),
+        updatedAt: finishedAt,
+      };
       persistProfile(window.localStorage, this.profile);
       this.registry.set("profile", this.profile);
       this.roundDone = true;
@@ -967,7 +979,16 @@ export class PracticeScene extends Phaser.Scene {
       returnTo: "practice",
     };
     this.registry.set("shopLaunch", shopLaunch);
-    this.scene.start("shop");
+    // Drop course ghost while shopping; sleep keeps hole/scorecard (not scene.start wipe).
+    const uid = this.youUid ?? this.profile.profileId;
+    if (this.presenceSync && uid) {
+      void this.presenceSync.clearPresence(uid).catch(() => undefined);
+    }
+    if (this.scene.isActive("shop") || this.scene.isSleeping("shop")) {
+      this.scene.stop("shop");
+    }
+    this.scene.sleep();
+    this.scene.launch("shop");
   }
 
   private padVisible() {
@@ -1835,6 +1856,7 @@ export class PracticeScene extends Phaser.Scene {
           : this.bag.holding
             ? this.selectedDisc.name
             : `TOM ${this.selectedDisc.name}`,
+      klirr: `${this.profile.klirr} KLIRR`,
     });
 
     if (time < this.hintFlashUntil) {
@@ -1877,7 +1899,12 @@ export class PracticeScene extends Phaser.Scene {
       const bestLine = best
         ? `BÄSTA ${best.total} (${best.toPar >= 0 ? "+" : ""}${best.toPar})`
         : null;
-      drawToast(this.hud, `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`, bestLine);
+      const earned = klirrForFinishedRound(this.scorecard);
+      drawToast(
+        this.hud,
+        `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`,
+        earned > 0 ? `+${earned} KLIRR` : bestLine,
+      );
     } else if (shouldAllowAdvance(this.group)) {
       const done =
         this.group.players.length === 1

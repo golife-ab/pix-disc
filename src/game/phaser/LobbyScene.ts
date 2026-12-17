@@ -143,6 +143,11 @@ export class LobbyScene extends Phaser.Scene {
       this.stopRoomWatch();
       keyboard.off("keydown", this.onKey, this);
     });
+    this.events.on(Phaser.Scenes.Events.WAKE, () => {
+      // Shop sleeps lobby — keep room watch + UI; refresh wallet after buys.
+      this.profile = this.registry.get("profile") as Profile;
+      this.draw();
+    });
     (window as unknown as { __lobby?: LobbyScene }).__lobby = this;
     this.draw();
     void this.hydrate();
@@ -474,7 +479,12 @@ export class LobbyScene extends Phaser.Scene {
       returnTo: "lobby",
     };
     this.registry.set("shopLaunch", launch);
-    this.scene.start("shop");
+    // Sleep (not start) so room watch + seat UI survive butik round-trip.
+    if (this.scene.isActive("shop") || this.scene.isSleeping("shop")) {
+      this.scene.stop("shop");
+    }
+    this.scene.sleep();
+    this.scene.launch("shop");
   }
 
   private click(id: string) {
@@ -628,6 +638,8 @@ export class LobbyScene extends Phaser.Scene {
     }
 
     drawButtons(this.gfx, this.buttons());
+    const klirr = `${this.profile.klirr} KLIRR`;
+    paintText(this.gfx, klirr, 8, VIEW_H - 18, UI.gold, 1);
     const net = lobbyNetworkLabel();
     paintText(this.gfx, net, Math.round((VIEW_W - textWidth(net)) / 2), VIEW_H - 18, UI.cream, 1);
   }

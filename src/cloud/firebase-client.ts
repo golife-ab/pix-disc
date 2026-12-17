@@ -14,7 +14,15 @@ import {
   type AuthError,
   type User,
 } from "firebase/auth";
-import { getDatabase, ref, get, set, onValue, type Database } from "firebase/database";
+import {
+  getDatabase,
+  ref,
+  get,
+  set,
+  onValue,
+  onDisconnect,
+  type Database,
+} from "firebase/database";
 import { doc, getDoc, getFirestore, setDoc, type Firestore } from "firebase/firestore";
 import {
   accountFromUser,
@@ -124,6 +132,9 @@ export function rtdbClient(): RtdbClient | null {
       return onValue(ref(database, path), (snap) => {
         cb(snap.exists() ? snap.val() : null);
       });
+    },
+    async onDisconnectClear(path) {
+      await onDisconnect(ref(database, path)).set(null);
     },
   };
 }

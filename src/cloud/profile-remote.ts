@@ -106,6 +106,9 @@ export async function switchHydrateProfile(input: {
     dest.shoes !== merged.shoes ||
     dest.discSlot !== merged.discSlot ||
     dest.name !== merged.name ||
+    dest.klirr !== merged.klirr ||
+    dest.bagSlots !== merged.bagSlots ||
+    JSON.stringify(dest.owned) !== JSON.stringify(merged.owned) ||
     JSON.stringify(dest.bests ?? {}) !== JSON.stringify(merged.bests ?? {});
   const profile = {
     ...merged,

@@ -153,6 +153,8 @@ export type ScoreHud = {
   turn: string | null;
   round: string | null;
   disc: string | null;
+  /** Klirr balance, e.g. "60 KLIRR". */
+  klirr: string | null;
 };
 
 /** Kort hålinfo för scoreplåten — en rad, ingen clutter. */
@@ -169,6 +171,7 @@ export function scorePlateSize(score: ScoreHud): { w: number; h: number } {
   if (score.turn) lines.push(score.turn);
   if (score.round) lines.push(score.round);
   if (score.disc) lines.push(score.disc);
+  if (score.klirr) lines.push(score.klirr);
   const widest = Math.max(...lines.map((line) => textWidth(line)));
   return { w: Math.max(108, widest + 16), h: 10 + lines.length * 11 };
 }
@@ -193,6 +196,10 @@ export function drawScorePlate(g: PixelGfx, score: ScoreHud) {
   }
   if (score.disc) {
     paintText(g, score.disc, 12, y, UI.navy, 1);
+    y += 11;
+  }
+  if (score.klirr) {
+    paintText(g, score.klirr, 12, y, UI.gold, 1);
   }
 }
 
