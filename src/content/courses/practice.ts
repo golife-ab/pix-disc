@@ -1,3 +1,5 @@
+import { holeFieldCm } from "@/content/courses/field";
+import type { CourseDef } from "@/content/courses/types";
 import type { ThrowField } from "@/game/sim/flight";
 
 /** Övningsytan i fas 0–2. Allt i världspixlar utom field (centimeter). */
@@ -33,25 +35,31 @@ export const PRACTICE: PracticeCourse = {
   pxPerMeter: 4,
 };
 
-export function practiceFieldCm(course: PracticeCourse = PRACTICE): ThrowField {
-  const px = course.pxPerMeter;
-  const toCm = (pxValue: number) => Math.round((pxValue * 100) / px);
+export function practiceCourse(): CourseDef {
   return {
-    trees: [{ x: toCm(course.tree.x), y: toCm(course.tree.y), r: course.treeRadiusCm }],
-    obLineX: toCm(course.obX),
-    water: [
+    id: "practice",
+    name: "Övning",
+    source: "Fas 0 övningsyta",
+    pxPerMeter: PRACTICE.pxPerMeter,
+    world: PRACTICE.world,
+    holes: [
       {
-        x: toCm(course.water.x),
-        y: toCm(course.water.y),
-        w: toCm(course.water.w),
-        h: toCm(course.water.h),
+        number: 1,
+        name: "ÖVNING",
+        par: PRACTICE.par,
+        lengthM: 70,
+        tee: PRACTICE.tee,
+        basket: PRACTICE.basket,
+        trees: [{ x: PRACTICE.tree.x, y: PRACTICE.tree.y, rCm: PRACTICE.treeRadiusCm }],
+        obX: PRACTICE.obX,
+        water: [PRACTICE.water],
+        pathToNext: [],
+        notes: "Övningsyta",
       },
     ],
-    basket: {
-      x: toCm(course.basket.x),
-      y: toCm(course.basket.y),
-      r: course.basketRadiusCm,
-      maxZ: course.basketCatchCm,
-    },
   };
+}
+
+export function practiceFieldCm(course: PracticeCourse = PRACTICE): ThrowField {
+  return holeFieldCm(practiceCourse().holes[0]!, course.pxPerMeter);
 }

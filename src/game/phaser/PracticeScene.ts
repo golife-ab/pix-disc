@@ -1,9 +1,21 @@
 import Phaser from "phaser";
-import { PRACTICE, practiceFieldCm } from "@/content/courses/practice";
+import { holeFieldCm } from "@/content/courses/field";
+import { JARVA_FRONT9 } from "@/content/courses/jarva-front9";
+import { practiceCourse } from "@/content/courses/practice";
+import type { CourseDef, HoleDef } from "@/content/courses/types";
 import { discBySlot, type BagDisc } from "@/content/discs";
 import { simulateThrow, type Flight } from "@/game/sim/flight";
 import { cos1024, sin1024 } from "@/game/sim/trig";
 import { recordBasket, recordPenalty, recordThrow, startHole, type HoleState } from "@/game/sim/hole";
+import {
+  emptyScorecard,
+  finishRound,
+  recordHole,
+  saveBestIfBetter,
+  toPar,
+  totalStrokes,
+  type RoundScorecard,
+} from "@/game/sim/scorecard";
 import { canRetrieve, canThrowFrom, throwOrigin, type Point } from "@/game/sim/throwgate";
 import { paintText, textWidth } from "@/game/phaser/font";
 import { paintBasket, paintDisc, paintGrass, paintPlayer, paintShadow, paintTree, type Pose } from "@/game/phaser/sprites";
@@ -11,15 +23,6 @@ import { saveProfile, type Profile } from "@/profile/profile";
 
 const VIEW_W = 512;
 const VIEW_H = 288;
-const COURSE = PRACTICE;
-const WORLD_W = COURSE.world.w;
-const WORLD_H = COURSE.world.h;
-const PX_PER_METER = COURSE.pxPerMeter;
-const TEE = COURSE.tee;
-const BASKET = COURSE.basket;
-const TREE = COURSE.tree;
-const OB_X = COURSE.obX;
-const WATER = COURSE.water;
 const WALK_CM_PER_SEC = 1400;
 
 const SHIRTS = ["#e8d5a3", "#d64545", "#3d6fd4", "#f0c93a", "#7d4ea3", "#e07a32", "#2b2b2b", "#f4f4f4"];
@@ -27,21 +30,24 @@ const HATS = ["#8a5a32", "#c43737", "#2c4fa8", "#e2c14b", "#4e8a3a", "#6a3d86", 
 
 type Mode = "walk" | "aim" | "power" | "fly" | "clothes";
 
-function cmToPx(cm: number): number {
-  return Math.round((cm * PX_PER_METER) / 100);
-}
-
-function pxToCm(px: number): number {
-  return Math.round((px * 100) / PX_PER_METER);
-}
-
 function mod(value: number, span: number): number {
   const remainder = value % span;
   return remainder < 0 ? remainder + span : remainder;
 }
 
+function resolveCourse(id: string | undefined): CourseDef {
+  if (id === "jarva-front9") return JARVA_FRONT9;
+  return practiceCourse();
+}
+
 export class PracticeScene extends Phaser.Scene {
   private profile!: Profile;
+  private course!: CourseDef;
+  private holeIndex = 0;
+  private layout!: HoleDef;
+  private pxPerMeter = 4;
+  private worldW = 1024;
+  private worldH = 640;
   private mode: Mode = "walk";
   private aim = 0;
   private hyzer = 0;
@@ -51,14 +57,16 @@ export class PracticeScene extends Phaser.Scene {
   private flightStartedAt = 0;
   private pose: Pose = "front";
   private facingLeft = false;
-  private playerX = pxToCm(TEE.x);
-  private playerY = pxToCm(TEE.y);
-  private discCm: Point = { x: pxToCm(TEE.x), y: pxToCm(TEE.y) };
+  private playerX = 0;
+  private playerY = 0;
+  private discCm: Point = { x: 0, y: 0 };
   private discInBasket = false;
   private obMark: Point | null = null;
   private obRetrieved = true;
-  private previousLie: Point = { x: pxToCm(TEE.x), y: pxToCm(TEE.y) };
-  private hole: HoleState = startHole(COURSE.par);
+  private previousLie: Point = { x: 0, y: 0 };
+  private hole: HoleState = startHole(3);
+  private scorecard: RoundScorecard = emptyScorecard("practice");
+  private roundDone = false;
   private bagSlot = 2;
   private selectedDisc: BagDisc = discBySlot(2);
   private hintFlashUntil = 0;
@@ -70,6 +78,8 @@ export class PracticeScene extends Phaser.Scene {
   private playerShadow!: Phaser.GameObjects.Image;
   private disc!: Phaser.GameObjects.Image;
   private discShadow!: Phaser.GameObjects.Image;
+  private basketSprite!: Phaser.GameObjects.Image;
+  private treeSprites: Phaser.GameObjects.Image[] = [];
   private worldGfx!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Graphics;
   private keys!: {
@@ -84,6 +94,8 @@ export class PracticeScene extends Phaser.Scene {
     one: Phaser.Input.Keyboard.Key;
     two: Phaser.Input.Keyboard.Key;
     three: Phaser.Input.Keyboard.Key;
+    b: Phaser.Input.Keyboard.Key;
+    o: Phaser.Input.Keyboard.Key;
   };
 
   constructor() {
@@ -100,27 +112,49 @@ export class PracticeScene extends Phaser.Scene {
     }
   }
 
+  private cmToPx(cm: number): number {
+    return Math.round((cm * this.pxPerMeter) / 100);
+  }
+
+  private pxToCm(px: number): number {
+    return Math.round((px * 100) / this.pxPerMeter);
+  }
+
   private build() {
     this.profile = this.registry.get("profile") as Profile;
+    this.course = resolveCourse(this.registry.get("courseId") as string | undefined);
+    this.pxPerMeter = this.course.pxPerMeter;
+    this.worldW = this.course.world.w;
+    this.worldH = this.course.world.h;
+    this.holeIndex = 0;
+    this.scorecard = emptyScorecard(this.course.id);
+    this.roundDone = false;
+    this.layout = this.course.holes[0]!;
+    this.ensureTextures();
     this.drawField();
     this.playerCanvas = document.createElement("canvas");
     this.playerCanvas.width = 16;
     this.playerCanvas.height = 16;
+    if (this.textures.exists("player")) this.textures.remove("player");
     const added = this.textures.addCanvas("player", this.playerCanvas);
     if (!added) throw new Error("Spelaren fick ingen textur.");
     this.playerTexture = added;
     this.paintCurrentPlayer();
 
-    this.playerShadow = this.add.image(TEE.x, TEE.y, "shadow").setOrigin(0.5, 0.5);
-    this.player = this.add.image(TEE.x, TEE.y, "player").setOrigin(0.5, 1);
+    this.playerShadow = this.add.image(this.layout.tee.x, this.layout.tee.y, "shadow").setOrigin(0.5, 0.5);
+    this.player = this.add.image(this.layout.tee.x, this.layout.tee.y, "player").setOrigin(0.5, 1);
     this.discShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
     this.disc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
-    this.add.image(BASKET.x, BASKET.y, "basket").setOrigin(0.5, 1).setDepth(BASKET.y);
+    this.basketSprite = this.add
+      .image(this.layout.basket.x, this.layout.basket.y, "basket")
+      .setOrigin(0.5, 1)
+      .setDepth(this.layout.basket.y);
+    this.spawnTrees();
 
     this.worldGfx = this.add.graphics();
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(10000);
 
-    this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
+    this.cameras.main.setBounds(0, 0, this.worldW, this.worldH);
     this.cameras.main.setRoundPixels(true);
     this.cameras.main.startFollow(this.player, true, 1, 1);
 
@@ -138,64 +172,30 @@ export class PracticeScene extends Phaser.Scene {
       one: Phaser.Input.Keyboard.KeyCodes.ONE,
       two: Phaser.Input.Keyboard.KeyCodes.TWO,
       three: Phaser.Input.Keyboard.KeyCodes.THREE,
+      b: Phaser.Input.Keyboard.KeyCodes.B,
+      o: Phaser.Input.Keyboard.KeyCodes.O,
     }) as PracticeScene["keys"];
-    keyboard.addCapture(["UP", "DOWN", "LEFT", "RIGHT", "SPACE", "C", "ESC", "ENTER", "ONE", "TWO", "THREE"]);
-    this.placePlayer();
-    this.syncDiscRest();
+    keyboard.addCapture([
+      "UP",
+      "DOWN",
+      "LEFT",
+      "RIGHT",
+      "SPACE",
+      "C",
+      "ESC",
+      "ENTER",
+      "ONE",
+      "TWO",
+      "THREE",
+      "B",
+      "O",
+    ]);
+    this.beginHole(0, true);
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
   }
 
-  update(time: number, delta: number) {
-    const dt = delta / 1000;
-    if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.onEsc();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.c) && this.mode === "walk") this.mode = "clothes";
-    if (Phaser.Input.Keyboard.JustDown(this.keys.enter) && this.mode === "clothes") this.closeClothes();
-    if (this.mode === "walk") this.pickDisc();
-    if (Phaser.Input.Keyboard.JustDown(this.keys.space)) this.onSpace(time);
-
-    if (this.mode === "walk") this.walk(dt);
-    if (this.mode === "aim") this.steer(dt);
-    if (this.mode === "power") this.sweepPower(time);
-    if (this.mode === "fly") this.advanceFlight(time);
-    if (this.mode === "clothes") this.recolor();
-
-    this.placePlayer();
-    this.drawAim();
-    this.drawHud(time);
-  }
-
-  private drawField() {
-    const grass = document.createElement("canvas");
-    grass.width = WORLD_W;
-    grass.height = WORLD_H;
-    const ctx = grass.getContext("2d");
-    if (!ctx) throw new Error("Gräset fick ingen rityta.");
-    paintGrass(ctx, WORLD_W, WORLD_H);
-    ctx.fillStyle = "#3c9a48";
-    ctx.fillRect(TEE.x - 8, TEE.y - 16, BASKET.x - TEE.x + 16, 32);
-    ctx.fillStyle = "#d7c48a";
-    ctx.fillRect(TEE.x - 10, TEE.y - 6, 20, 12);
-    ctx.fillStyle = "#2a6f9a";
-    ctx.fillRect(WATER.x, WATER.y, WATER.w, WATER.h);
-    ctx.fillStyle = "#3f8fbf";
-    ctx.fillRect(WATER.x + 4, WATER.y + 4, WATER.w - 8, 4);
-    ctx.fillStyle = "#f4f1e4";
-    for (let y = 0; y < WORLD_H; y += 12) {
-      ctx.fillRect(OB_X, y, 2, 6);
-    }
-    const textCtx = {
-      fillStyle: (color: number) => {
-        ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
-      },
-      fillRect: (x: number, y: number, w: number, h: number) => {
-        ctx.fillRect(x, y, w, h);
-      },
-    };
-    paintText(textCtx, "OB", OB_X - 7, 8, 0xf4f1e4);
-    paintText(textCtx, "OB", OB_X - 7, WORLD_H - 16, 0xf4f1e4);
-    this.textures.addCanvas("field", grass);
-    this.add.image(0, 0, "field").setOrigin(0, 0).setDepth(0);
-
+  private ensureTextures() {
+    if (this.textures.exists("basket")) return;
     const basket = document.createElement("canvas");
     basket.width = 16;
     basket.height = 24;
@@ -227,7 +227,98 @@ export class PracticeScene extends Phaser.Scene {
     if (!treeCtx) throw new Error("Trädet fick ingen rityta.");
     paintTree(treeCtx);
     this.textures.addCanvas("tree", tree);
-    this.add.image(TREE.x, TREE.y, "tree").setOrigin(0.5, 1).setDepth(TREE.y);
+  }
+
+  private spawnTrees() {
+    for (const sprite of this.treeSprites) sprite.destroy();
+    this.treeSprites = this.layout.trees.map((tree) =>
+      this.add.image(tree.x, tree.y, "tree").setOrigin(0.5, 1).setDepth(tree.y),
+    );
+  }
+
+  update(time: number, delta: number) {
+    const dt = delta / 1000;
+    if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.onEsc();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.c) && this.mode === "walk") this.mode = "clothes";
+    if (Phaser.Input.Keyboard.JustDown(this.keys.enter) && this.mode === "clothes") this.closeClothes();
+    if (this.mode === "walk") {
+      this.pickDisc();
+      this.switchCourse();
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.space)) this.onSpace(time);
+
+    if (this.mode === "walk") this.walk(dt);
+    if (this.mode === "aim") this.steer(dt);
+    if (this.mode === "power") this.sweepPower(time);
+    if (this.mode === "fly") this.advanceFlight(time);
+    if (this.mode === "clothes") this.recolor();
+
+    this.placePlayer();
+    this.drawAim();
+    this.drawHud(time);
+  }
+
+  private switchCourse() {
+    if (Phaser.Input.Keyboard.JustDown(this.keys.b)) {
+      this.registry.set("courseId", "jarva-front9");
+      this.scene.restart();
+      return;
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.o)) {
+      this.registry.set("courseId", "practice");
+      this.scene.restart();
+    }
+  }
+
+  private drawField() {
+    if (this.textures.exists("field")) this.textures.remove("field");
+    const grass = document.createElement("canvas");
+    grass.width = this.worldW;
+    grass.height = this.worldH;
+    const ctx = grass.getContext("2d");
+    if (!ctx) throw new Error("Gräset fick ingen rityta.");
+    paintGrass(ctx, this.worldW, this.worldH);
+    const textCtx = {
+      fillStyle: (color: number) => {
+        ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
+      },
+      fillRect: (x: number, y: number, w: number, h: number) => {
+        ctx.fillRect(x, y, w, h);
+      },
+    };
+    for (const hole of this.course.holes) {
+      ctx.fillStyle = "#3c9a48";
+      const left = Math.min(hole.tee.x, hole.basket.x) - 8;
+      const top = Math.min(hole.tee.y, hole.basket.y) - 16;
+      const width = Math.abs(hole.basket.x - hole.tee.x) + 16;
+      const height = Math.abs(hole.basket.y - hole.tee.y) + 32;
+      ctx.fillRect(left, top, Math.max(width, 24), Math.max(height, 32));
+      ctx.fillStyle = "#d7c48a";
+      ctx.fillRect(hole.tee.x - 10, hole.tee.y - 6, 20, 12);
+      for (const pond of hole.water) {
+        ctx.fillStyle = "#2a6f9a";
+        ctx.fillRect(pond.x, pond.y, pond.w, pond.h);
+        ctx.fillStyle = "#3f8fbf";
+        ctx.fillRect(pond.x + 4, pond.y + 4, Math.max(0, pond.w - 8), 4);
+      }
+      if (hole.obX !== null) {
+        ctx.fillStyle = "#f4f1e4";
+        for (let y = Math.max(0, hole.tee.y - 80); y < hole.tee.y + 80; y += 12) {
+          ctx.fillRect(hole.obX, y, 2, 6);
+        }
+      }
+      for (let i = 0; i < hole.pathToNext.length - 1; i += 1) {
+        const a = hole.pathToNext[i];
+        const b = hole.pathToNext[i + 1];
+        if (!a || !b) continue;
+        ctx.fillStyle = "#8a6b3a";
+        ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y) - 1, Math.abs(b.x - a.x) + 2, 3);
+      }
+      paintText(textCtx, String(hole.number), hole.tee.x - 4, hole.tee.y - 22, 0xe7f0c4);
+    }
+    paintText(textCtx, this.course.name.toUpperCase().slice(0, 18), 8, 8, 0xe7f0c4);
+    this.textures.addCanvas("field", grass);
+    this.add.image(0, 0, "field").setOrigin(0, 0).setDepth(0);
   }
 
   private paintCurrentPlayer() {
@@ -248,8 +339,8 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private placePlayer() {
-    const x = cmToPx(this.playerX);
-    const y = cmToPx(this.playerY);
+    const x = this.cmToPx(this.playerX);
+    const y = this.cmToPx(this.playerY);
     this.player.setPosition(x, y).setDepth(y);
     this.playerShadow.setPosition(x, y - 1).setDepth(y - 1);
   }
@@ -267,9 +358,9 @@ export class PracticeScene extends Phaser.Scene {
       my *= 0.7071;
     }
     const step = WALK_CM_PER_SEC * dt;
-    const margin = pxToCm(8);
-    this.playerX = Phaser.Math.Clamp(this.playerX + mx * step, margin, pxToCm(WORLD_W) - margin);
-    this.playerY = Phaser.Math.Clamp(this.playerY + my * step, margin, pxToCm(WORLD_H) - margin);
+    const margin = this.pxToCm(8);
+    this.playerX = Phaser.Math.Clamp(this.playerX + mx * step, margin, this.pxToCm(this.worldW) - margin);
+    this.playerY = Phaser.Math.Clamp(this.playerY + my * step, margin, this.pxToCm(this.worldH) - margin);
     if (Math.abs(mx) > Math.abs(my)) this.setPose("side", mx < 0);
     else this.setPose(my < 0 ? "back" : "front", false);
   }
@@ -292,8 +383,12 @@ export class PracticeScene extends Phaser.Scene {
   private onSpace(time: number) {
     if (this.mode === "walk") {
       const player = { x: this.playerX, y: this.playerY };
+      if (this.roundDone) {
+        this.beginHole(0, true);
+        return;
+      }
       if (this.hole.complete) {
-        this.resetHole();
+        this.tryAdvanceHole(player);
         return;
       }
       if (canRetrieve(player, this.discCm, this.obMark, this.obRetrieved)) {
@@ -318,6 +413,20 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "power") this.throwDisc(time);
   }
 
+  private tryAdvanceHole(player: Point) {
+    const next = this.course.holes[this.holeIndex + 1];
+    if (!next) {
+      this.beginHole(0, true);
+      return;
+    }
+    const teeCm = { x: this.pxToCm(next.tee.x), y: this.pxToCm(next.tee.y) };
+    if (!canThrowFrom(player, teeCm)) {
+      this.hintFlashUntil = this.time.now + 1400;
+      return;
+    }
+    this.beginHole(this.holeIndex + 1, false);
+  }
+
   private retrieveDisc() {
     if (!this.obMark) return;
     this.obRetrieved = true;
@@ -325,18 +434,42 @@ export class PracticeScene extends Phaser.Scene {
     this.syncDiscRest();
   }
 
-  private resetHole() {
-    this.hole = startHole(COURSE.par);
+  private beginHole(index: number, teleport: boolean) {
+    this.holeIndex = index;
+    this.layout = this.course.holes[index]!;
+    this.hole = startHole(this.layout.par);
+    this.roundDone = false;
+    if (index === 0) this.scorecard = emptyScorecard(this.course.id);
     this.discInBasket = false;
     this.obMark = null;
     this.obRetrieved = true;
-    this.discCm = { x: pxToCm(TEE.x), y: pxToCm(TEE.y) };
+    this.discCm = { x: this.pxToCm(this.layout.tee.x), y: this.pxToCm(this.layout.tee.y) };
     this.previousLie = { ...this.discCm };
-    this.playerX = this.discCm.x;
-    this.playerY = this.discCm.y;
+    if (teleport) {
+      this.playerX = this.discCm.x;
+      this.playerY = this.discCm.y;
+    }
     this.hyzer = 0;
     this.mode = "walk";
+    this.basketSprite.setPosition(this.layout.basket.x, this.layout.basket.y).setDepth(this.layout.basket.y);
+    this.spawnTrees();
     this.syncDiscRest();
+  }
+
+  private finishCurrentHole() {
+    this.scorecard = recordHole(
+      this.scorecard,
+      this.layout.number,
+      this.layout.par,
+      this.hole.strokes,
+    );
+    const next = this.course.holes[this.holeIndex + 1];
+    if (!next) {
+      const finishedAt = new Date().toISOString();
+      this.scorecard = finishRound(this.scorecard, finishedAt);
+      saveBestIfBetter(window.localStorage, this.scorecard, finishedAt);
+      this.roundDone = true;
+    }
   }
 
   private pickDisc() {
@@ -398,7 +531,7 @@ export class PracticeScene extends Phaser.Scene {
       power: this.power,
       disc: this.selectedDisc.stats,
       wind: { x: 0, y: 0 },
-      field: practiceFieldCm(COURSE),
+      field: holeFieldCm(this.layout, this.pxPerMeter),
     });
     this.flightStartedAt = time;
     this.mode = "fly";
@@ -419,8 +552,9 @@ export class PracticeScene extends Phaser.Scene {
     switch (flight.outcome) {
       case "basket":
         this.discInBasket = true;
-        this.discCm = { x: pxToCm(BASKET.x), y: pxToCm(BASKET.y) };
+        this.discCm = { x: this.pxToCm(this.layout.basket.x), y: this.pxToCm(this.layout.basket.y) };
         this.hole = recordBasket(this.hole);
+        this.finishCurrentHole();
         this.korgUntil = time + 1600;
         break;
       case "ob":
@@ -450,8 +584,8 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private syncDiscRest() {
-    const x = cmToPx(this.discCm.x);
-    const y = cmToPx(this.discCm.y);
+    const x = this.cmToPx(this.discCm.x);
+    const y = this.cmToPx(this.discCm.y);
     const lift = this.discInBasket ? 12 : 0;
     this.discShadow.setPosition(x, y).setDepth(y).setVisible(true);
     this.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
@@ -461,9 +595,9 @@ export class PracticeScene extends Phaser.Scene {
   private showSample(flight: Flight, index: number) {
     const sample = flight.samples[index];
     if (!sample) return;
-    const x = cmToPx(sample.x);
-    const y = cmToPx(sample.y);
-    const lift = cmToPx(sample.z);
+    const x = this.cmToPx(sample.x);
+    const y = this.cmToPx(sample.y);
+    const lift = this.cmToPx(sample.z);
     this.discShadow.setPosition(x, y).setDepth(y).setVisible(true);
     this.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
     const tilt = this.hyzer > 0.35 ? -0.5 : this.hyzer < -0.35 ? 0.5 : 0;
@@ -473,8 +607,8 @@ export class PracticeScene extends Phaser.Scene {
   private drawAim() {
     this.worldGfx.clear();
     if (this.obMark) {
-      const mx = cmToPx(this.obMark.x);
-      const my = cmToPx(this.obMark.y);
+      const mx = this.cmToPx(this.obMark.x);
+      const my = this.cmToPx(this.obMark.y);
       this.worldGfx.fillStyle(0xf4f1e4, 1);
       this.worldGfx.fillRect(mx, my - 7, 1, 7);
       this.worldGfx.fillStyle(0xd64545, 1);
@@ -482,8 +616,8 @@ export class PracticeScene extends Phaser.Scene {
     }
     if (this.mode !== "aim" && this.mode !== "power") return;
     const origin = throwOrigin(this.discCm, this.obMark);
-    const x = cmToPx(origin.x);
-    const y = cmToPx(origin.y) - 8;
+    const x = this.cmToPx(origin.x);
+    const y = this.cmToPx(origin.y) - 8;
     const deg = Math.round(this.aim);
     const reach = 26;
     const x2 = x + Math.round((cos1024(deg) * reach) / 1024);
@@ -503,12 +637,23 @@ export class PracticeScene extends Phaser.Scene {
     const line = this.hint();
     paintText(this.hud, line, Math.round((VIEW_W - textWidth(line)) / 2), VIEW_H - 12, 0xe7f0c4, 1);
 
+    const holeLabel = `H${this.layout.number}`;
+    paintText(this.hud, holeLabel, 8, 8, 0xe7f0c4, 1);
     const strokes = `SLAG ${this.hole.strokes}`;
-    paintText(this.hud, strokes, 8, 8, 0xe7f0c4, 1);
+    paintText(this.hud, strokes, 8, 20, 0xe7f0c4, 1);
+    if (this.scorecard.holes.length > 0) {
+      const round = `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`;
+      paintText(this.hud, round, 8, 32, 0xf4f1e4, 1);
+    }
     paintText(this.hud, this.selectedDisc.name, VIEW_W - 8 - textWidth(this.selectedDisc.name), 8, 0xe7f0c4, 1);
 
     if (time < this.hintFlashUntil) {
-      const flash = this.obMark && !this.obRetrieved ? "HÄMTA DISCEN" : "GÅ TILL DISCEN";
+      const flash =
+        this.hole.complete && this.course.holes[this.holeIndex + 1]
+          ? "GÅ TILL NÄSTA TEE"
+          : this.obMark && !this.obRetrieved
+            ? "HÄMTA DISCEN"
+            : "GÅ TILL DISCEN";
       paintText(
         this.hud,
         flash,
@@ -521,10 +666,13 @@ export class PracticeScene extends Phaser.Scene {
 
     if (this.mode === "aim" || this.mode === "power") {
       const label = this.hyzer > 0.12 ? "HYZER" : this.hyzer < -0.12 ? "ANHYZER" : "PLATT";
-      paintText(this.hud, label, 8, 20, 0xf4f1e4, 1);
+      paintText(this.hud, label, 8, 44, 0xf4f1e4, 1);
     }
 
-    if (this.hole.complete) {
+    if (this.roundDone) {
+      const done = `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`;
+      paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 96, 0xf0c93a, 2);
+    } else if (this.hole.complete) {
       const done = `HÅLET KLART  ${this.hole.strokes} SLAG`;
       paintText(this.hud, done, Math.round((VIEW_W - textWidth(done, 2)) / 2), 100, 0xf0c93a, 2);
     }
@@ -564,11 +712,15 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "power") return "SPACE LÅSER  ESC AVBRYTER";
     if (this.mode === "fly") return this.selectedDisc.name;
     if (this.mode === "clothes") return "ESC STÄNGER";
+    if (this.roundDone) return "SPACE NY RUNDA";
+    if (this.hole.complete && this.course.holes[this.holeIndex + 1]) {
+      return "GÅ TILL NÄSTA TEE  SPACE";
+    }
     if (this.hole.complete) return "SPACE NYTT HÅL";
     if (this.obMark && !this.obRetrieved) return "GÅ TILL DISCEN  SPACE HÄMTAR";
     if (this.obMark) return "GÅ TILL MARKERINGEN  SPACE KASTAR";
     if (this.discInBasket) return "I KORGEN";
-    return "PILAR GÅR  SPACE SIKTAR  1 2 3 DISC  C KLÄDER";
+    return "PILAR  SPACE  1-3 DISC  B JÄRVA  O ÖVNING";
   }
 }
 
