@@ -670,6 +670,9 @@ export class LobbyScene extends Phaser.Scene {
       switch (this.state.screen) {
         case "home":
           drawWindow(this.gfx, 120, 64, 272, 108);
+          if (this.state.joinError) {
+            paintText(this.gfx, this.state.joinError, 136, 178, UI.rust, 1);
+          }
           break;
         case "join":
           drawWindow(this.gfx, 120, 72, 272, 108);

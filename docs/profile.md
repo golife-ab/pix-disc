@@ -53,8 +53,8 @@ Rum: fyrbokstavskod (utan I och O), `visibility: "friends"`. Värden skapar `pix
 3. Firestore-dokumentet jämförs med cachen via `updatedAt` för kläder. Personbästa slås ihop (lägre total vinner per bana) så inget score tappas.
 4. Sparning från kläder (`Enter` / Esc), discval eller avslutad runda skriver cache **och** Firestore.
 5. **KONTO**: länk om Google/e-post är ledigt (samma uid). Finns kontot redan: byt uid, slå ihop båda profilerna, skriv till det varaktiga uid. Default-kläder skriver inte över en custom look.
-6. Lobby hydrerar samma uid innan SKAPA RUM / GÅ MED. Utan env: `LOKALT RUM` i fliken.
-7. Prod (Vercel `pix-disc`) måste alltid visa **FIREBASE RUM** — samma `NEXT_PUBLIC_FIREBASE_*` som i `.env.example`, satta för Production + Preview + Development.
+6. Lobby hydrerar samma uid innan SKAPA RUM / GÅ MED. Utan env lokalt: `LOKALT RUM` i fliken (tab-Map). På Vercel Production utan nycklar: `INGET MOLN` + create/join vägrar — aldrig `LOKALT RUM`.
+7. Prod (Vercel `pix-disc`) måste alltid visa **FIREBASE RUM** — samma `NEXT_PUBLIC_FIREBASE_*` som i `.env.example`, satta för Production + Preview + Development. `next.config.ts` failar production-build om nycklarna saknas.
 
 Env (kopiera till lokal fil):
 

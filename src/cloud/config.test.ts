@@ -4,8 +4,10 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import {
   FIREBASE_PUBLIC_ENV_KEYS,
+  assertProductionFirebaseConfigured,
   isFirebaseConfigured,
   isFirebaseProfileConfigured,
+  isVercelProduction,
   publicFirebaseEnv,
   readFirebaseProfileConfig,
   readFirebaseWebConfig,
@@ -78,4 +80,31 @@ test(".env.example har alla FIREBASE-nycklar för pixdisc-golife", () => {
   );
   expect(env.NEXT_PUBLIC_FIREBASE_APP_ID).toContain("727991738117");
   expect(isFirebaseConfigured(env)).toBe(true);
+});
+
+test("Vercel production utan Firebase-nycklar ska faila build", () => {
+  expect(isVercelProduction({})).toBe(false);
+  expect(isVercelProduction({ VERCEL_ENV: "preview" })).toBe(false);
+  expect(isVercelProduction({ VERCEL_ENV: "production" })).toBe(true);
+  expect(isVercelProduction({ NEXT_PUBLIC_VERCEL_ENV: "production" })).toBe(true);
+
+  expect(() => assertProductionFirebaseConfigured({})).not.toThrow();
+  expect(() =>
+    assertProductionFirebaseConfigured({ VERCEL_ENV: "production" }),
+  ).toThrow(/never ship LOKALT RUM/);
+  expect(() =>
+    assertProductionFirebaseConfigured({
+      VERCEL_ENV: "production",
+      NEXT_PUBLIC_FIREBASE_API_KEY: "key",
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "pixdisc-golife.firebaseapp.com",
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: "pixdisc-golife",
+      NEXT_PUBLIC_FIREBASE_APP_ID: "1:1:web:abc",
+      NEXT_PUBLIC_FIREBASE_DATABASE_URL: "https://pixdisc-golife-default-rtdb.firebaseio.com",
+    }),
+  ).not.toThrow();
+});
+
+test("next.config anropar assertProductionFirebaseConfigured", () => {
+  const src = readFileSync(join(repoRoot, "next.config.ts"), "utf8");
+  expect(src).toContain("assertProductionFirebaseConfigured");
 });
