@@ -505,7 +505,7 @@ export class PracticeScene extends Phaser.Scene {
     grass.height = this.worldH;
     const ctx = grass.getContext("2d");
     if (!ctx) throw new Error("Gräset fick ingen rityta.");
-    paintCourseTerrain(ctx, this.course.holes, this.worldW, this.worldH);
+    paintCourseTerrain(ctx, this.course.holes, this.worldW, this.worldH, this.course.scenery);
     const textCtx = {
       fillStyle: (color: number) => {
         ctx.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
