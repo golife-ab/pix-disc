@@ -3,10 +3,12 @@ import { starterBagState } from "@/game/sim/bag";
 import { throwHudRows } from "@/game/phaser/throwHud";
 import {
   UI,
+  VIEW_W,
   cursorPixels,
   drawBagPanel,
   drawLieMarker,
   drawThrowFill,
+  drawToast,
   drawWindow,
   hexColor,
   scorePlateSize,
@@ -99,5 +101,15 @@ describe("pixel-UI", () => {
     drawLieMarker(gfx, 40, 80);
     expect(rects.some((rect) => rect.color === UI.gold && rect.x === 38)).toBe(true);
     expect(rects.some((rect) => rect.color === UI.cream && rect.y === 64)).toBe(true);
+  });
+
+  test("toast sitter uppe till höger, inte mitt i vyn", () => {
+    const { gfx, rects } = mockGfx();
+    drawToast(gfx, "HALET KLART  2 SLAG");
+    const frame = rects.find((rect) => rect.color === UI.ink);
+    expect(frame).toBeDefined();
+    expect(frame!.y).toBe(4);
+    expect(frame!.x).toBeGreaterThan(VIEW_W / 2);
+    expect(frame!.x + frame!.w).toBe(VIEW_W - 4);
   });
 });

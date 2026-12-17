@@ -216,17 +216,68 @@ function rotateRowsCw(rows: string[], deg: number): string[] {
   return out.map((row) => row.join(""));
 }
 
-export function discRows(view: DiscView = REST_DISC_VIEW): string[] {
-  const source = canonicalRows(view.tilt, view.spin);
-  return rotateRowsCw(source, view.headingDeg);
+export type DiscMoldId = "putter" | "mid" | "fairway";
+
+export type DiscPalette = {
+  o: string;
+  r: string;
+  d: string;
+  s: string;
+};
+
+/** Matches bag mini-disc fills: cream putter, gold mid, rust fairway. */
+export const DISC_PALETTES: Record<DiscMoldId, DiscPalette> = {
+  putter: {
+    o: "#c8c4b4",
+    r: "#f4f1e4",
+    d: "#9a9688",
+    s: "#243878",
+  },
+  mid: {
+    o: "#a07010",
+    r: "#d49a18",
+    d: "#8b5a10",
+    s: "#fff8ec",
+  },
+  fairway: {
+    o: "#f4f1e4",
+    r: "#d64545",
+    d: "#8b2a2a",
+    s: "#ffe08a",
+  },
+};
+
+/** Default = fairway (starter slot 2). Prefer discColorsFor(mold). */
+export const DISC_COLORS: DiscPalette = DISC_PALETTES.fairway;
+
+export function discColorsFor(mold: DiscMoldId = "fairway"): DiscPalette {
+  return DISC_PALETTES[mold];
 }
 
-export const DISC_COLORS: Record<string, string> = {
-  o: "#f4f1e4",
-  r: "#d64545",
-  d: "#8b2a2a",
-  s: "#ffe08a",
-};
+/**
+ * Putter stamp sits nearer the center; fairway/mid keep the nose-forward mark.
+ * Applied in canonical (+x) space before heading rotation.
+ */
+function stampMoldRows(rows: string[], mold: DiscMoldId): string[] {
+  if (mold !== "putter") return rows;
+  return rows.map((row) => {
+    const cells = row.split("");
+    for (let x = 0; x < cells.length; x += 1) {
+      if (cells[x] !== "s") continue;
+      // Slide nose stamp one px toward center so putters read as a center plate.
+      if (x > 0 && cells[x - 1] === "r") {
+        cells[x] = "r";
+        cells[x - 1] = "s";
+      }
+    }
+    return cells.join("");
+  });
+}
+
+export function discRows(view: DiscView = REST_DISC_VIEW, mold: DiscMoldId = "fairway"): string[] {
+  const source = stampMoldRows(canonicalRows(view.tilt, view.spin), mold);
+  return rotateRowsCw(source, view.headingDeg);
+}
 
 export type RotatableSprite = {
   setRotation: (value: number) => unknown;

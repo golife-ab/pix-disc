@@ -3,6 +3,7 @@ import { FAIRWAY } from "@/content/discs";
 import {
   bendSignFromSamples,
   DISC_COLORS,
+  discColorsFor,
   discFlightPose,
   discRows,
   discTiltFrom,
@@ -187,6 +188,48 @@ describe("disc-sprite", () => {
     const stamp = cells(discRows({ headingDeg: 0, tilt: "flat", spin: 0 }), "s")[0];
     expect(stamp).toBeDefined();
     expect(pixels.get(`${String(stamp!.x)},${String(stamp!.y)}`)).toBe(DISC_COLORS.s);
+  });
+
+  test("varje mold har egen kropp- och stämpelfärg", () => {
+    expect(discColorsFor("putter").r).toBe("#f4f1e4");
+    expect(discColorsFor("putter").s).toBe("#243878");
+    expect(discColorsFor("mid").r).toBe("#d49a18");
+    expect(discColorsFor("fairway").r).toBe(DISC_COLORS.r);
+    expect(discColorsFor("putter").r).not.toBe(discColorsFor("mid").r);
+    expect(discColorsFor("mid").r).not.toBe(discColorsFor("fairway").r);
+  });
+
+  test("putterstämpel sitter närmare centrum än fairway", () => {
+    const pose = { headingDeg: 0 as const, tilt: "flat" as const, spin: 0 as const };
+    const fairway = centroid(cells(discRows(pose, "fairway"), "s"));
+    const putter = centroid(cells(discRows(pose, "putter"), "s"));
+    expect(putter.x).toBeLessThan(fairway.x);
+  });
+
+  test("paintDisc följer vald mold", () => {
+    const pixels = new Map<string, string>();
+    let fillStyle = "";
+    const ctx = {
+      canvas: { width: 8, height: 8 },
+      clearRect() {},
+      set fillStyle(value: string) {
+        fillStyle = value;
+      },
+      get fillStyle() {
+        return fillStyle;
+      },
+      fillRect(x: number, y: number) {
+        pixels.set(`${String(x)},${String(y)}`, fillStyle);
+      },
+    };
+    paintDisc(
+      ctx as unknown as CanvasRenderingContext2D,
+      { headingDeg: 0, tilt: "flat", spin: 0 },
+      "mid",
+    );
+    const body = cells(discRows({ headingDeg: 0, tilt: "flat", spin: 0 }, "mid"), "r")[0];
+    expect(body).toBeDefined();
+    expect(pixels.get(`${String(body!.x)},${String(body!.y)}`)).toBe(discColorsFor("mid").r);
   });
 });
 

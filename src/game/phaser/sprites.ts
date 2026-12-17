@@ -4,9 +4,10 @@
 // `d` is a baked disc blob on hold / windup frames only.
 
 import {
-  DISC_COLORS,
-  REST_DISC_VIEW,
+  discColorsFor,
   discRows,
+  REST_DISC_VIEW,
+  type DiscMoldId,
   type DiscView,
 } from "@/game/phaser/discView";
 
@@ -458,8 +459,12 @@ export function paintPlayer(
   });
 }
 
-export function paintDisc(ctx: CanvasRenderingContext2D, view: DiscView = REST_DISC_VIEW) {
-  paintSprite(ctx, discRows(view), DISC_COLORS);
+export function paintDisc(
+  ctx: CanvasRenderingContext2D,
+  view: DiscView = REST_DISC_VIEW,
+  mold: DiscMoldId = "fairway",
+) {
+  paintSprite(ctx, discRows(view, mold), discColorsFor(mold));
 }
 
 export {

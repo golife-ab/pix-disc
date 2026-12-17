@@ -82,6 +82,7 @@ import {
   drawMessageBar,
   drawScorePlate,
   drawThrowPanel,
+  drawToast,
   dpadHit,
   hitBagSlot,
   type DpadDir,
@@ -497,7 +498,8 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private applyDiscView(view: DiscView) {
-    const key = `${view.tilt}:${String(view.spin)}:${String(view.headingDeg)}`;
+    const mold = this.selectedDisc.id;
+    const key = `${mold}:${view.tilt}:${String(view.spin)}:${String(view.headingDeg)}`;
     if (key === this.paintedDiscKey) {
       resetDiscSpriteRotation(this.disc, this.heldDisc);
       return;
@@ -505,7 +507,7 @@ export class PracticeScene extends Phaser.Scene {
     this.paintedDiscKey = key;
     const ctx = this.discCanvas.getContext("2d");
     if (!ctx) return;
-    paintDisc(ctx, view);
+    paintDisc(ctx, view, mold);
     this.discTexture.refresh();
     resetDiscSpriteRotation(this.disc, this.heldDisc);
   }
@@ -1405,25 +1407,29 @@ export class PracticeScene extends Phaser.Scene {
       );
     }
 
+    // Brief flashes first; status toast draws last so it keeps the corner.
+    if (time < this.waterFlashUntil) {
+      drawToast(this.hud, "VATTEN +1");
+    }
+    if (time < this.korgUntil) {
+      drawToast(this.hud, "KORG");
+    }
+
     if (this.roundDone) {
       const best =
         this.personalBest ?? loadBest(window.localStorage, this.scorecard.courseId);
       const bestLine = best
         ? `BÄSTA ${best.total} (${best.toPar >= 0 ? "+" : ""}${best.toPar})`
         : null;
-      drawBanner(this.hud, `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`, bestLine, 88);
+      drawToast(this.hud, `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`, bestLine);
     } else if (shouldAllowAdvance(this.group)) {
       const done =
         this.group.players.length === 1
           ? `HÅLET KLART  ${this.activePlayer().strokes} SLAG`
           : "ALLA KLARA";
-      drawBanner(this.hud, done, null, 96);
+      drawToast(this.hud, done);
     } else if (this.activePlayer().complete) {
-      drawBanner(this.hud, `${this.activePlayer().name.toUpperCase()} KLAR`, null, 96);
-    }
-
-    if (time < this.waterFlashUntil) {
-      drawBanner(this.hud, "VATTEN +1", null, 80);
+      drawToast(this.hud, `${this.activePlayer().name.toUpperCase()} KLAR`);
     }
 
     if (this.mode === "walk") {
@@ -1439,10 +1445,6 @@ export class PracticeScene extends Phaser.Scene {
     if (this.padVisible()) drawDpad(this.hud, this.padArmed ? this.padDir : null);
     drawButtons(this.hud, this.playButtons());
     if (this.mode === "walk") drawButtons(this.hud, courseButtons(this.course.id));
-
-    if (time < this.korgUntil) {
-      drawBanner(this.hud, "KORG", null, 112);
-    }
   }
 
   private hintLines(): string[] {
