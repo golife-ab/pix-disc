@@ -1,0 +1,8 @@
+# PixDisc grass tuft — three blades. Study for sparse GBA ticks, not a dense dither.
+units("mm")
+tuft = union([
+  box(2.2, 1.4, 18, at=(0, 0, 9)),
+  box(2.0, 1.3, 14, at=(3.2, 1.1, 7)),
+  box(1.8, 1.2, 16, at=(-2.8, 1.4, 8)),
+])
+  | mat("blade", color=(0.78, 0.92, 0.38), roughness=0.62)
