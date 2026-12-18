@@ -30,6 +30,7 @@ describe("room-presence", () => {
     const parsed = parseRoomPresence("u2", record);
     expect(parsed).toEqual({
       uid: "u2",
+      bagState: "worn", bagSlots: 5, discId: "fairway",
       x: 1200,
       y: 800,
       pose: "side",
@@ -82,4 +83,13 @@ describe("room-presence", () => {
     expect(remotePresenceExcept(seats, "u1").map((seat) => seat.uid)).toEqual(["u2"]);
     expect(remotePresenceExcept(seats, null)).toHaveLength(2);
   });
+});
+
+
+test("stillastående spelare visar väska och disc utan att röra sig", () => {
+  const change = { ...draft, bagState: "open", bagSlots: 16, discId: "driver" } as const;
+  expect(parseRoomPresence("u2", roomPresenceRecord(change, "t"))).toMatchObject(change);
+  for (const patch of [{ bagState: "ground" }, { bagSlots: 10 }, { discId: "mid" }] as const) {
+    expect(presenceFingerprint({ ...change, ...patch })).not.toBe(presenceFingerprint(change));
+  }
 });
