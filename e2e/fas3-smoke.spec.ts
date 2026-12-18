@@ -128,7 +128,9 @@ async function focusGame(page: Page): Promise<void> {
 async function startPractice(page: Page): Promise<void> {
   await waitForLobby(page);
   await focusGame(page);
-  // 1 = SPELA ÖVNING (more reliable than canvas hit-test under scaled canvas)
+  // 1 = SPELA BANA → 1 = ÖVNING (more reliable than canvas hit-test under scaled canvas)
+  await tapKey(page, "1");
+  await page.waitForTimeout(80);
   await tapKey(page, "1");
   await waitForPix(page);
   await focusGame(page);
@@ -169,8 +171,8 @@ test.describe("Fas 3 smoke expansion", () => {
     await focusGame(page);
     await shot(page, "01-lobby-home.png");
 
-    // 6 = GÅ MED → join screen with empty code slots
-    await tapKey(page, "6");
+    // 3 = GÅ MED → join screen with empty code slots
+    await tapKey(page, "3");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("join");
     expect((await readLobby(page)).joinCode).toBe("");
     await shot(page, "02-lobby-join.png");
@@ -186,8 +188,8 @@ test.describe("Fas 3 smoke expansion", () => {
     await tapKey(page, "Escape");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("home");
 
-    // 5 = SKAPA RUM → host room with 4-letter code
-    await tapKey(page, "5");
+    // 2 = SKAPA RUM → host room with 4-letter code
+    await tapKey(page, "2");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("room");
     const room = await readLobby(page);
     expect(room.roomCode).toMatch(/^[A-HJ-NP-Z]{4}$/);
@@ -211,7 +213,7 @@ test.describe("Fas 3 smoke expansion", () => {
     await tapKey(page, "Escape");
     await expect.poll(async () => (await readLobby(page)).accountOpen).toBe(false);
 
-    // Button hit-test: KONTO beside NAMN (~256, 187) must not steal SPELA ÖVNING (~256, 80)
+    // Button hit-test: KONTO beside NAMN (~256, 187) must not steal SPELA BANA (~256, 89)
     await tapView(page, 256, 187);
     await expect.poll(async () => (await readLobby(page)).accountOpen).toBe(true);
     await tapKey(page, "Escape");

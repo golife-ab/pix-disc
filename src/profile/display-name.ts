@@ -38,10 +38,10 @@ export function compactDisplayName(name: string): string {
 
 /**
  * When SKAPA RUM / join-submit should auto-assign friendsFallbackName.
- * Opening GÅ MED (home→join) stays free so key `4` reaches the join screen.
+ * Opening GÅ MED (home→join) stays free so key `3` reaches the join screen.
  */
 export function friendsConfirmNeedsDisplayName(
-  screen: "home" | "join" | "room",
+  screen: "home" | "play" | "join" | "room",
   homeItem: HomeItem | null,
   name: string,
 ): boolean {
