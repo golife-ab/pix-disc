@@ -16,6 +16,7 @@ import {
 } from "firebase/auth";
 import {
   getDatabase,
+  runTransaction,
   ref,
   get,
   set,
@@ -138,16 +139,20 @@ export function rtdbClient(): RtdbClient | null {
       const snap = await get(ref(database, path));
       return snap.exists() ? snap.val() : null;
     },
+    async transact(path, change) {
+      const result = await runTransaction(ref(database, path), change, { applyLocally: false });
+      return result.committed;
+    },
     async update(path, changes) {
       await update(ref(database, path), changes);
     },
     async set(path, value) {
       await set(ref(database, path), value);
     },
-    on(path, cb) {
+    on(path, cb, onError) {
       return onValue(ref(database, path), (snap) => {
         cb(snap.exists() ? snap.val() : null);
-      });
+      }, onError);
     },
     async onDisconnectClear(path) {
       await onDisconnect(ref(database, path)).set(null);

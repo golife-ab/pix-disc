@@ -217,6 +217,9 @@ test("namnbyte behåller säten, närvaro och kast, omstart ger tom kastlogg och
   expect(await client.get(path + "/throws/1")).toEqual({ uid: "a" });
   expect(await client.get(path + "/seats/b/name")).toBe("Bea");
   expect(await client.get(path + "/meta/courseId")).toBe("jarva-front9");
+  await client.set(path + "/clubPresence", {
+    a: { ready: true, courseId: "jarva-front9" }, b: { ready: true, courseId: "jarva-front9" },
+  });
   const latest = roomFromSnapshot(code, await client.get(path), "a")!;
   const started = await backend.patch({ ...latest, seats: [...latest.seats].reverse(), status: "playing" }, true);
   const other = roomFromSnapshot(code, await client.get(path), "b")!;

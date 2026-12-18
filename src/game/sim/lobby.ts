@@ -24,7 +24,7 @@ export type PlayItem = CourseChoice | "back";
 
 export type LobbyNetwork = "local" | "rtdb";
 
-/** Code-gated private rooms. No public matchmaking. */
+/** Legacy room visibility. Only explicitly listed groups appear in the lobby. */
 export type RoomVisibility = "friends";
 
 export type RoomStatus = "lobby" | "playing";
@@ -38,8 +38,8 @@ export const HOME_ITEMS: readonly HomeItem[] = ["play", "create", "join"];
 
 export const HOME_LABELS: Record<HomeItem, string> = {
   play: "SPELA BANA",
-  create: "SKAPA RUM",
-  join: "GÅ MED",
+  create: "SKAPA ÖPPEN GRUPP",
+  join: "LOBBY / GÅ MED",
 };
 
 export const PLAY_ITEMS: readonly PlayItem[] = [...COURSE_CHOICES, "back"];
@@ -76,6 +76,7 @@ export type RoomSeat = {
 };
 
 export type LobbyRoom = {
+  listed?: boolean;
   roundId?: string;
   code: string;
   host: boolean;
@@ -127,8 +128,9 @@ export type LobbyBackend = {
   }): Promise<LobbyRoom>;
   join(input: { code: string; uid: string; playerName: string }): Promise<{ room: LobbyRoom } | { error: string }>;
   patch(room: LobbyRoom, startRound?: boolean): Promise<LobbyRoom>;
+  leave?(room: LobbyRoom, uid: string): Promise<void>;
   /** Live seat/meta updates while sitting in the room. Returns unsubscribe. */
-  watch(code: string, youUid: string, onRoom: (room: LobbyRoom) => void): () => void;
+  watch(code: string, youUid: string, onRoom: (room: LobbyRoom) => void, onClosed?: () => void): () => void;
 };
 
 export function createLobbyState(playerName: string, playerUid: string): LobbyState {
@@ -303,7 +305,7 @@ export function createHostRoom(
     status: "lobby",
     network,
     seats: padRoomSeats([
-      { uid: playerUid, name: playerName, ready: true, you: true, empty: false },
+      { uid: playerUid, name: playerName, ready: false, you: true, empty: false },
     ]),
   };
 }
@@ -320,7 +322,7 @@ export function stubGuestRoom(playerName: string, playerUid: string, code: strin
     network: "local",
     seats: padRoomSeats([
       { uid: "host", name: "VÄRD", ready: true, you: false, empty: false },
-      { uid: playerUid, name: playerName, ready: true, you: true, empty: false },
+      { uid: playerUid, name: playerName, ready: false, you: true, empty: false },
     ]),
   };
 }
@@ -330,7 +332,7 @@ export function sitInHostRoom(room: LobbyRoom, playerName: string, playerUid: st
   if (open < 0) return room;
   const seats = room.seats.map((seat, index) => {
     if (index !== open) return { ...seat, you: false };
-    return { uid: playerUid, name: playerName, ready: true, you: true, empty: false };
+    return { uid: playerUid, name: playerName, ready: false, you: true, empty: false };
   });
   return { ...room, host: playerUid === room.hostUid, seats };
 }
@@ -479,6 +481,9 @@ async function confirmRoom(state: LobbyState, backend: LobbyBackend): Promise<Lo
   switch (item) {
     case "start": {
       if (!state.room) return { type: "stay", state };
+      if (state.room.status === "lobby" && state.room.seats.some(s => !s.empty && !s.ready)) {
+        return { type: "stay", state: { ...state, joinError: "VÄNTAR PÅ REDO" } };
+      }
       // Online guests wait for the host to flip status → playing (watch auto-launches).
       if (state.room.network === "rtdb" && !state.room.host && state.room.status !== "playing") {
         return { type: "stay", state };

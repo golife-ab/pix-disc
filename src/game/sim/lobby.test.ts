@@ -140,6 +140,12 @@ describe("lobby", () => {
     expect(hostRoom.seats[1]?.uid).toBe("u2");
     expect(hostRoom.host).toBe(true);
 
+    const tryStart = () => confirmLobby({ ...created.state, room: hostRoom, cursor: 0 }, rng, backend);
+    expect((await tryStart()).type).toBe("stay");
+    const path = "pixdisc/rooms/" + code + "/clubPresence/";
+    await client.set(path + "u1", { ready: true, courseId: hostRoom.courseId });
+    expect((await tryStart()).type).toBe("stay");
+    await client.set(path + "u2", { ready: true, courseId: hostRoom.courseId });
     const hostStart = await confirmLobby(
       { ...created.state, room: hostRoom, cursor: 0 },
       rng,
