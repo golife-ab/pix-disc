@@ -15,24 +15,22 @@ import {
   SHOP_SPAWN,
   SHOP_WORLD,
   nearestShelf,
-  shelfLabelMaxWidth,
   shopShelves,
   type ShopShelf,
 } from "@/content/shop-floor";
-import { paintText } from "@/game/phaser/font";
+import { addInterior } from "@/game/phaser/interiorArt";
+import { paintWornBag } from "@/game/phaser/models";
 import { drawButtons, hitHudButton } from "@/game/phaser/hudButtons";
 import { pointerInView } from "@/game/phaser/pointer";
 import {
   drawShelfHint,
   drawShelfInspect,
   drawShopChrome,
-  fitShelfLabel,
   paintShopRoom,
   paintShopShelf,
   shopActionButtons,
   type ShopLaunch,
 } from "@/game/phaser/shopHud";
-import { UI } from "@/game/phaser/pixelUi";
 import {
   paintPlayer,
   poseFromWalk,
@@ -70,7 +68,6 @@ export class ShopScene extends Phaser.Scene {
   private profile!: Profile;
   private launch!: ShopLaunch;
   private shelves = shopShelves();
-  private gfx!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Graphics;
   private player!: Phaser.GameObjects.Image;
   private playerShadow!: Phaser.GameObjects.Image;
@@ -124,7 +121,11 @@ export class ShopScene extends Phaser.Scene {
     this.playerX = SHOP_SPAWN.x;
     this.playerY = SHOP_SPAWN.y;
     this.ensureTextures();
-    this.gfx = this.add.graphics().setDepth(0);
+    this.paintedKey = "";
+    addInterior(this, "shop-floor", SHOP_WORLD, (g) => {
+      paintShopRoom(g, SHOP_WORLD.w, SHOP_WORLD.h);
+      for (const shelf of this.shelves) paintShopShelf(g, shelf);
+    });
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(10000);
     this.playerCanvas = document.createElement("canvas");
     this.playerCanvas.width = 16;
@@ -162,7 +163,6 @@ export class ShopScene extends Phaser.Scene {
     }
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
-    this.drawWorld();
     this.drawHud();
     void this.refreshStock();
   }
@@ -190,6 +190,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   private teardown() {
+    this.input.off("pointerdown", this.onPointer, this);
     this.presenceUnsub?.();
     this.presenceUnsub = null;
     const uid = this.profile?.profileId;
@@ -208,7 +209,6 @@ export class ShopScene extends Phaser.Scene {
     if (this.leaving || !this.sys.isActive() || !this.player) return;
     this.syncPlayerSprite();
     this.publishLocalPresence(false, this.time.now);
-    this.drawWorld();
     this.drawHud();
   }
 
@@ -265,6 +265,8 @@ export class ShopScene extends Phaser.Scene {
     if (this.buying || this.leaving) return;
     const wallet = walletFromProfile(this.profile);
     if (this.inspectId) {
+      const item = shopItemById(this.inspectId);
+      if (!item || !canBuyItem(wallet, item, this.remainingFor(item.id))) return;
       void this.purchaseInspect(this.inspectId, wallet);
       return;
     }
@@ -277,7 +279,7 @@ export class ShopScene extends Phaser.Scene {
 
   private async purchaseInspect(itemId: ShopItemId, wallet: ReturnType<typeof walletFromProfile>) {
     this.buying = true;
-    this.message = "…";
+    this.message = "KÖPER...";
     try {
       const remote = await buyServerShopItem(getIdToken, itemId);
       if (remote.ok) {
@@ -414,12 +416,13 @@ export class ShopScene extends Phaser.Scene {
   private paintLocalPlayer() {
     const flip = this.facingLeft && this.pose === "side";
     const look = lookFromProfile(this.profile);
-    const key = `${this.pose}:${flip ? "L" : "R"}:${this.playerFrame}:${look.hat}:${look.hair}:${look.shirt}:${look.pants}:${look.shoes}`;
+    const key = `${this.pose}:${flip ? "L" : "R"}:${this.playerFrame}:${look.hat}:${look.hair}:${look.shirt}:${look.pants}:${look.shoes}:${this.profile.bagSlots}`;
     if (key === this.paintedKey) return;
     this.paintedKey = key;
     const ctx = this.playerCanvas.getContext("2d");
     if (!ctx) return;
     paintPlayer(ctx, this.pose, resolveClothes(look), this.playerFrame);
+    paintWornBag(ctx, this.pose, this.profile.bagSlots);
     this.playerTexture.refresh();
     this.player?.setFlipX(flip);
   }
@@ -530,28 +533,12 @@ export class ShopScene extends Phaser.Scene {
     for (const uid of [...this.remoteSeats.keys()]) this.destroyRemoteSeat(uid);
   }
 
-  private drawWorld() {
-    this.gfx.clear();
-    paintShopRoom(this.gfx, SHOP_WORLD.w, SHOP_WORLD.h);
-    for (const shelf of this.shelves) {
-      this.paintShelf(shelf);
-    }
-    const near = this.atShelf();
-    if (near && !this.inspectId) {
-      drawShelfHint(this.gfx, near.label, near.x + near.w / 2, near.y + near.h + 8);
-    }
-  }
-
-  private paintShelf(shelf: ShopShelf) {
-    paintShopShelf(this.gfx, shelf);
-    const label = fitShelfLabel(shelf.label, shelfLabelMaxWidth(shelf.w));
-    paintText(this.gfx, label, shelf.x + 6, shelf.y + shelf.h - 12, UI.ink, 1);
-  }
-
   private drawHud() {
     this.hud.clear();
     const wallet = walletFromProfile(this.profile);
     drawShopChrome(this.hud, wallet, this.message, Boolean(this.presenceSync));
+    const near = this.atShelf();
+    if (near && !this.inspectId) drawShelfHint(this.hud, near.label, near.x + near.w / 2, near.y - 5);
     if (this.inspectId) {
       const item = shopItemById(this.inspectId);
       if (item) drawShelfInspect(this.hud, item, wallet, this.remainingFor(item.id));
