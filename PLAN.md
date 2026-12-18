@@ -217,6 +217,8 @@ Varje fas slutar med att `npm run dev` och `npm test` går, och att det som list
 
 ### Fas 0 — Gubbe, kläder, kastkänsla
 
+- Förbättra spelarmodellen, visa ryggväskan och ställ ned den vid kast och när väskan öppnas. Ge puttar i cirklarna en låg, kort bana och låt höjd och träff i kedjorna avgöra korgträffen.
+
 Det här byggs först, och inget annat. Nästa agent tar vid här och gör listan spelbar. Inget från senare faser.
 
 - Next.js, TypeScript, Phaser, Vitest, Serwist, PWA-manifest och ikoner.
@@ -271,6 +273,8 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 ### Fas 5 — Butik
 
+- Sälj hattar som går att bära och drivers med olika flygegenskaper som kan väljas ur väskan efter köp.
+
 - [x] Hyllrum, titta, köp (klient + Admin-buy).
 - [x] Full väska blockerar disc-köp (starter 3 + ägda discar vs `bagSlots`).
 - [x] Lager minskar för alla (`shopStock/global`, max 12 disc / 3 övrigt).
@@ -291,6 +295,10 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 - [x] Samma turmarkering och hålspärr som på plats (`turnPlayerId`, `canStartNextHole`, `startNextHole`). Flera kast kan vara i luften.
 
 ### Fas 8 — Mer bana
+
+- Ge XP för avslutade hål och låt spelaren fördela färdighetspoäng mellan distans, precision och vinkelkontroll. Börja med lägre kraft och mindre kontroll.
+
+- Stoppa spelaren vid hus, håll kastlägen nåbara och låt spelare simma långsammare i dammar. Behåll vattenplikt för discen.
 
 - Grafikpass för hela spelet. Bygg originalmodeller i Sculta för torg, banor, utrustning, butik, klubbhus och resultat. Baka till palettbegränsade 2D-sprites i förväg. Behåll 512×288, kollisionsytor, läsbar HUD och befintliga kontroller. Kontrollera flödet från lobbyn och tillbaka.
 - [x] Vind i kastsimuleringen (banvind på skog / 10–27).

@@ -1,3 +1,7 @@
+import { courseWalkBounds, inPond } from "./worldArt";
+import { clampToWalkBounds, walkTo } from "@/game/sim/walkbounds";
+import { JARVA_BACK18 } from "@/content/courses/jarva-back18";
+import { SKOGSBANA } from "@/content/courses/skogsbana";
 import sheet from "./modelSprites.json";
 import { describe, expect, test } from "vitest";
 import { PRACTICE } from "@/content/courses/practice";
@@ -308,5 +312,36 @@ describe("fält-tiles", () => {
     const pixels = capture(240, 180, (ctx) => paintCourseTerrain(ctx, [hole], 240, 180));
     expect(pixels.get("120,140")).toBe(WORLD.fairwayA);
     expect(pixels.get("120,40")).not.toBe(WORLD.fairwayA);
+  });
+});
+
+describe("terräng för spelare", () => {
+  test("stannar vid klubbhuset även i ett långt steg och glider längs väggen", () => {
+    const bounds = courseWalkBounds(practiceCourse());
+    const from = { x: 104 * 25, y: 320 * 25 };
+    const stop = walkTo(from, { x: from.x, y: 210 * 25 }, bounds);
+    expect(stop.y).toBe(286 * 25);
+    expect(walkTo(stop, { x: from.x + 50, y: 270 * 25 }, bounds))
+      .toEqual({ x: from.x + 50, y: stop.y });
+    expect(clampToWalkBounds({ x: from.x, y: 280 * 25 }, bounds)).toEqual(stop);
+  });
+
+  test("tees och korgar ligger utanför husen", () => {
+    for (const course of [practiceCourse(), JARVA_FRONT9, JARVA_BACK18, SKOGSBANA]) {
+      const bounds = courseWalkBounds(course);
+      for (const hole of course.holes) {
+        for (const p of [hole.tee, hole.basket]) {
+          const point = { x: Math.round(p.x * 100 / course.pxPerMeter), y: Math.round(p.y * 100 / course.pxPerMeter) };
+          expect(clampToWalkBounds(point, bounds)).toEqual(point);
+        }
+      }
+    }
+  });
+
+  test("simning börjar i vattnet och lämnar de rundade hörnen torra", () => {
+    const water = practiceCourse().holes[0]!.water;
+    expect(inPond(220, 360, water)).toBe(false);
+    expect(inPond(260, 360, water)).toBe(true);
+    expect(inPond(260, 416, water)).toBe(false);
   });
 });
