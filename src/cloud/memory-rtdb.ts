@@ -61,6 +61,10 @@ export function createMemoryRtdb(): MemoryRtdb {
     async get(path) {
       return getAt(path);
     },
+    async update(path, changes) {
+      for (const [key, value] of Object.entries(changes)) setAt(`${path}/${key}`, value);
+      for (const key of Object.keys(changes)) notify(`${path}/${key}`);
+    },
     async set(path, value) {
       setAt(path, value);
       notify(path);

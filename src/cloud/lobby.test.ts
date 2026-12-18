@@ -199,3 +199,31 @@ describe("firebase-lobby", () => {
     expect(denied).toEqual({ error: "RUMMET ÄR FULLT" });
   });
 });
+
+test("namnbyte behåller säten, närvaro och kast, omstart ger tom kastlogg och gemensam ordning", async () => {
+  const client = createMemoryRtdb();
+  let tick = 0;
+  const backend = createRtdbLobbyBackend(client, () => String(++tick));
+  const code = "NEXT";
+  const host = await backend.create({ code, hostUid: "a", hostName: "Ada", courseId: "practice" });
+  const guest = await backend.join({ code, uid: "b", playerName: "Bo" });
+  if ("error" in guest) throw new Error(guest.error);
+  const path = roomPath(code);
+  await client.set(path + "/presence/b", { x: 123 });
+  await client.set(path + "/throws/1", { uid: "a" });
+  await client.set(path + "/round", { holeIndex: 2 });
+  await backend.patch({ ...host, courseId: "jarva-front9" });
+  await backend.patch({ ...guest.room, seats: guest.room.seats.map(s => s.you ? { ...s, name: "Bea" } : s) });
+  expect(await client.get(path + "/throws/1")).toEqual({ uid: "a" });
+  expect(await client.get(path + "/seats/b/name")).toBe("Bea");
+  expect(await client.get(path + "/meta/courseId")).toBe("jarva-front9");
+  const latest = roomFromSnapshot(code, await client.get(path), "a")!;
+  const started = await backend.patch({ ...latest, seats: [...latest.seats].reverse(), status: "playing" }, true);
+  const other = roomFromSnapshot(code, await client.get(path), "b")!;
+  expect(other.roundId).toBeTruthy();
+  expect(other.roundId).toBe(started.roundId);
+  expect(other.seats[0]?.uid).toBe("b");
+  expect(await client.get(path + "/presence/b")).toEqual({ x: 123 });
+  expect(await client.get(path + "/round")).toBeNull();
+  expect(await client.get(path + "/throws")).toBeNull();
+});

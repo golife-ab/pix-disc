@@ -10,6 +10,8 @@ import {
 
 /** JSON stored at `pixdisc/rooms/{code}` in Realtime Database. */
 export type RtdbRoomMeta = {
+  roundId?: string;
+  order?: string[];
   hostUid: string;
   hostName: string;
   courseId: CourseChoice;
@@ -85,12 +87,21 @@ export function recordToLobbyRoom(
       empty: false,
     });
   }
+  if (Array.isArray(record.meta.order) && record.meta.status === "playing") {
+    const order = record.meta.order;
+    const rank = (s: RoomSeat) => {
+      const index = order.indexOf(s.uid!);
+      return index < 0 ? order.length : index;
+    };
+    seats.sort((a, b) => rank(a) - rank(b));
+  }
   // Local hot-seat GÄST only when no online friends occupy the guest slot.
   if (record.meta.guest && others.length === 0 && seats.length < MAX_ROOM_SEATS) {
     seats.push({ uid: "hotseat-guest", name: "GÄST", ready: true, you: false, empty: false });
   }
   return {
     code,
+    roundId: record.meta.roundId,
     host: youUid === record.meta.hostUid,
     hostUid: record.meta.hostUid,
     courseId: asCourseChoice(record.meta.courseId),
