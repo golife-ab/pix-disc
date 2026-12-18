@@ -45,7 +45,11 @@ type OnlineE2e = {
 
 type GameWindow = Window & {
   __lobby?: { e2eSnap: () => LobbyE2e };
-  __pix?: { e2eOnlineSnap: () => OnlineE2e; mode: string };
+  __pix?: { e2eOnlineSnap: () => OnlineE2e; mode: string;
+    aim: number; playerX: number; playerY: number; discCm: { x: number; y: number };
+    time: { now: number }; power: number; throwDisc(time: number): void;
+    roundDone: boolean; atBoard(): boolean; scene: { isActive(key: string): boolean };
+    registry: { get(key: string): { standings: import("../src/game/sim/round-results").Standing[] } }; };
 };
 
 const firebaseReady = isFirebaseConfigured(publicFirebaseEnv());
@@ -278,10 +282,7 @@ test.describe("Fas 3 feel play-pass (friends path)", () => {
     await tapKey(watcher, "Space");
     await tapKey(watcher, "Space");
     await watcher.evaluate(() => {
-      const scene = (window as unknown as GameWindow).__pix! as {
-        mode: string; aim: number; power: number; time: { now: number }; throwDisc(time: number): void;
-        e2eOnlineSnap: () => OnlineE2e;
-      };
+      const scene = (window as GameWindow).__pix!;
       if (scene.mode !== "power") throw new Error(scene.mode);
       scene.aim = 30;
       scene.power = 55;
@@ -302,6 +303,48 @@ test.describe("Fas 3 feel play-pass (friends path)", () => {
     expect(chosen.strokes).toBe(2);
     expect(chosen.lie.y).toBe(8999);
     await expect.poll(() => waterState(thrower), { timeout: 15000 }).toEqual(chosen);
+
+    // Finish from a fixed ten metre lie, letting Firebase replay both putts.
+    for (let i = 0; i < 2; i++) {
+      const turn = (await readOnline(thrower)).turnPlayerId;
+      const player = turn === otherUid ? watcher : thrower;
+      await expect.poll(async () => (await readOnline(player)).turnPlayerId).toBe(turn);
+      await focusGame(player);
+      await player.evaluate(() => {
+        const s = (window as GameWindow).__pix!;
+        s.discCm = { x: 10000, y: 8000 };
+        s.playerX = 10000;
+        s.playerY = 8000;
+      });
+      await tapKey(player, "1");
+      await tapKey(player, "Space");
+      await tapKey(player, "Space");
+      await player.evaluate(() => {
+        const s = (window as GameWindow).__pix!;
+        if (s.mode !== "power") throw new Error(s.mode);
+        s.power = 58;
+        s.throwDisc(s.time.now);
+      });
+      for (const page of [thrower, watcher]) {
+        await expect.poll(async () => (await readOnline(page)).turnPlayerId, { timeout: 15000 }).not.toBe(turn);
+      }
+    }
+
+    for (const page of [thrower, watcher]) {
+      await page.waitForFunction(() => (window as GameWindow).__pix!.roundDone, null, { timeout: 10000 });
+      await focusGame(page);
+      await page.keyboard.down("ArrowRight");
+      await page.waitForFunction(() => (window as GameWindow).__pix!.atBoard(), null, { timeout: 5000 });
+      await page.keyboard.up("ArrowRight");
+      await tapKey(page, "Space");
+      await page.waitForFunction(() => (window as GameWindow).__pix!.scene.isActive("results"));
+      const standings = await page.evaluate(() => (window as GameWindow).__pix!.registry.get("resultsLaunch").standings);
+      expect(standings).toMatchObject([
+        { id: throwerUid, rank: 1, total: 2, relative: "-1", prize: "GULD", you: page === thrower },
+        { id: otherUid, rank: 2, total: 3, relative: "E", prize: "SILVER", you: page === watcher },
+      ]);
+      await shot(page, page === thrower ? "12-gold.png" : "13-silver.png");
+    }
 
     expect(errors, `console/page errors: ${errors.join(" | ")}`).toEqual([]);
     await host.context().close();
