@@ -5,13 +5,48 @@ import {
   type LaunchConfig,
 } from "@/game/sim/lobby";
 import {
+  emptyScorecard,
+  recordHole,
   toPar,
   totalStrokes,
   type PersonalBest,
   type RoundScorecard,
 } from "@/game/sim/scorecard";
 
+export type PlayerCard = { id: string; name: string; card: RoundScorecard };
+export type Standing = PlayerCard & {
+  rank: number;
+  prize: "GULD" | "SILVER" | "BRONS" | "TOAPAPPER";
+  total: number;
+  relative: string;
+  you: boolean;
+};
+
+// Copy completed scores before the next tee replaces the hole state. A replay
+// can resolve the same hole twice, so replace by hole number and key by uid.
+export function recordGroupHole(
+  cards: PlayerCard[], courseId: string, hole: number, par: number,
+  players: readonly { id: string; name: string; strokes: number }[],
+): PlayerCard[] {
+  return players.map(({ id, name, strokes }) => ({
+    id, name,
+    card: recordHole(cards.find(p => p.id === id)?.card ?? emptyScorecard(courseId), hole, par, strokes),
+  }));
+}
+
+export function rankPlayers(cards: PlayerCard[], youId: string): Standing[] {
+  const prizes = ["GULD", "SILVER", "BRONS", "TOAPAPPER"] as const;
+  const sorted = cards.map(p => ({ ...p, total: totalStrokes(p.card) }))
+    .sort((a, b) => a.total - b.total);
+  let rank = 1;
+  return sorted.map((p, index) => {
+    if (p.total !== sorted[index - 1]?.total) rank = index + 1;
+    return { ...p, rank, prize: prizes[rank - 1]!, relative: formatToParLabel(toPar(p.card)), you: p.id === youId };
+  });
+}
+
 export type ResultsLaunch = {
+  standings?: Standing[];
   scorecard: RoundScorecard;
   klirrEarned: number;
   xpEarned?: number;
@@ -30,6 +65,7 @@ export type ResultsHoleRow = {
 };
 
 export type ResultsSummary = {
+  standings?: Standing[];
   title: string;
   courseLabel: string;
   playerName: string;
@@ -44,6 +80,7 @@ export type ResultsSummary = {
 export type ResultsAction = "room" | "leave" | "again";
 
 export function resultsLaunchFromRound(input: {
+  standings?: Standing[];
   scorecard: RoundScorecard;
   klirrEarned: number;
   xpEarned?: number;
@@ -53,6 +90,7 @@ export function resultsLaunchFromRound(input: {
 }): ResultsLaunch {
   const courseId = asCourseChoice(input.scorecard.courseId);
   return {
+    standings: input.standings,
     scorecard: input.scorecard,
     klirrEarned: input.klirrEarned,
     xpEarned: input.xpEarned,
@@ -80,6 +118,7 @@ export function buildResultsSummary(launch: ResultsLaunch): ResultsSummary {
   }));
   const best = launch.personalBest;
   return {
+    standings: launch.standings,
     title: "RESULTATTAVLA",
     courseLabel: COURSE_LABELS[launch.courseId],
     playerName: launch.playerName.trim() || "Spelare",
