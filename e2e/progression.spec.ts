@@ -10,10 +10,12 @@ type Scene = {
   throwDisc(time: number): void;
   time: { now: number };
   roundDone: boolean;
+  scene: { isActive(key: string): boolean };
+  atBoard(): boolean;
 };
 
 
-test("putt ger XP som kan fördelas en gång och behålls", async ({ page }) => {
+test("putt ger XP som kan fördelas en gång och behålls", async ({ page }, testInfo) => {
   const tap = (key: string) => page.keyboard.press(key, { delay: 110 });
   async function lobby() {
     await page.goto("/");
@@ -46,6 +48,14 @@ test("putt ger XP som kan fördelas en gång och behålls", async ({ page }) => 
     s.throwDisc(s.time.now);
   });
   await page.waitForFunction(() => (window as unknown as { __pix: Scene }).__pix.roundDone, null, { timeout: 8000 });
+  await tap("Space");
+  expect(await page.evaluate(() => (window as unknown as { __pix: Scene }).__pix.scene.isActive("practice"))).toBe(true);
+  await page.keyboard.down("ArrowRight");
+  await page.waitForFunction(() => (window as unknown as { __pix: Scene }).__pix.atBoard(), null, { timeout: 5000 });
+  await page.keyboard.up("ArrowRight");
+  await page.screenshot({ path: testInfo.outputPath("round-board.png") });
+  await tap("Space");
+  await page.waitForFunction(() => (window as unknown as { __pix: Scene }).__pix.scene.isActive("results"));
   await lobby();
   await tap("p");
   await tap("Enter");

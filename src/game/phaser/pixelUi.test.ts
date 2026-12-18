@@ -169,21 +169,14 @@ describe("pixel-UI", () => {
     expect(goldText.every((rect) => rect.y < switchY)).toBe(true);
   });
 
-  test("nameplate ritar ink-platta ovanför sprite", () => {
-    const { gfx, rects } = mockGfx();
-    drawNameplate(gfx, "Anton", 40, 80, { you: true });
-    expect(rects.some((rect) => rect.color === UI.ink && rect.h === 13)).toBe(true);
-    expect(rects.some((rect) => rect.color === UI.sky && rect.h === 1)).toBe(true);
-    expect(rects.some((rect) => rect.color === UI.cream)).toBe(true);
-  });
-
-  test("nameplate behåller Spelare-XXXX-suffix och skiljer DU", () => {
+  test("små namn utan bakgrundsplatta, även med åäö", () => {
     expect(nameplateLabel("Spelare-JXI2")).toBe("S-JXI2");
-    expect(nameplateLabel("Spelare-ABCD")).toBe("S-ABCD");
     expect(nameplateLabel("Anton")).toBe("ANTON");
     const { gfx, rects } = mockGfx();
-    drawNameplate(gfx, "Spelare-JXI2", 40, 80, { you: false });
-    expect(rects.some((rect) => rect.color === UI.navy && rect.h === 1)).toBe(true);
+    drawNameplate(gfx, "ÅÄÖ", 40, 80);
+    expect(rects.every(r => r.h <= 3 && r.w <= 3)).toBe(true);
+    const letters = rects.filter(r => r.color === UI.cream);
+    expect(Math.max(...letters.map(r => r.y)) - Math.min(...letters.map(r => r.y))).toBe(6);
   });
 
   test("d-pad bara på coarse pointer (touch), inte desktop-mus", () => {

@@ -234,15 +234,10 @@ export function drawScorePlate(g: PixelGfx, score: ScoreHud) {
 }
 
 /** Pixels above sprite feet for on-course nameplates. */
-export const NAMEPLATE_OFFSET_Y = 20;
+export const NAMEPLATE_OFFSET_Y = 24;
 
 /** Max glyphs on a course nameplate (pixel budget above sprite). */
 export const NAMEPLATE_MAX_CHARS = 10;
-
-export type NameplateOpts = {
-  /** Local seat — sky lip so you ≠ remotes. */
-  you?: boolean;
-};
 
 /** On-course label: Spelare-XXXX → S-XXXX; else trim with ellipsis. */
 export function nameplateLabel(name: string, maxChars = NAMEPLATE_MAX_CHARS): string {
@@ -252,23 +247,39 @@ export function nameplateLabel(name: string, maxChars = NAMEPLATE_MAX_CHARS): st
   return `${base.slice(0, maxChars - 1)}.`;
 }
 
-export function drawNameplate(
-  g: PixelGfx,
-  name: string,
-  cx: number,
-  footY: number,
-  opts: NameplateOpts = {},
-) {
+// Each octal digit encodes one three-pixel row. Keep the normal HUD font
+// for menus and scorecards so only the floating names use the smaller face.
+const MINI: Record<string, string> = {
+  A: "25755", B: "65656", C: "34443", D: "65556", E: "74647", F: "74644",
+  G: "34553", H: "55755", I: "72227", J: "11152", K: "55655", L: "44447",
+  M: "57755", N: "57555", O: "25552", P: "65644", Q: "25573", R: "65655",
+  S: "34216", T: "72222", U: "55557", V: "55552", W: "55775", X: "55255",
+  Y: "55222", Z: "71247", Å: "2025755", Ä: "5025755", Ö: "5025552",
+  "0": "75557", "1": "26227", "2": "71247", "3": "71217", "4": "55711",
+  "5": "74616", "6": "34757", "7": "71122", "8": "75757", "9": "75716",
+  "-": "00700", ".": "00002", "_": "00007", " ": "00000",
+};
+
+export function drawNameplate(g: PixelGfx, name: string, cx: number, footY: number, ready = false) {
   const label = nameplateLabel(name);
-  const tw = textWidth(label);
-  const lx = cx - Math.floor(tw / 2);
-  const ly = footY - NAMEPLATE_OFFSET_Y;
-  // Ink plate + colored top lip (sky = you, navy = friend).
-  g.fillStyle(UI.ink, 1);
-  g.fillRect(lx - 3, ly - 3, tw + 6, 13);
-  g.fillStyle(opts.you ? UI.sky : UI.navy, 1);
-  g.fillRect(lx - 2, ly - 2, tw + 4, 1);
-  paintText(g, label, lx, ly, UI.cream, 1);
+  const x = Math.round(cx) - label.length * 2;
+  const y = Math.round(footY) - NAMEPLATE_OFFSET_Y;
+  for (const outline of [true, false]) {
+    g.fillStyle(outline ? UI.ink : ready ? 0xbaffaa : UI.cream, outline ? 0.75 : 1);
+    for (let i = 0; i < label.length; i++) {
+      const rows = MINI[label[i]!] ?? "71202";
+      for (let row = 0; row < rows.length; row++) {
+        const bits = Number(rows[row]);
+        for (let col = 0; col < 3; col++) {
+          if (!(bits & (4 >> col))) continue;
+          const px = x + i * 4 + col;
+          const py = y + row + 5 - rows.length;
+          if (outline) g.fillRect(px - 1, py - 1, 3, 3);
+          else g.fillRect(px, py, 1, 1);
+        }
+      }
+    }
+  }
 }
 
 export function drawMessageBar(g: PixelGfx, lines: string[]) {

@@ -267,17 +267,16 @@ export function courseButtons(courseId: string, y = 68): HudButton[] {
   });
 }
 
-/** Omspelning av senaste kastet (ingen scoring). */
-export function replayButton(enabled: boolean, y = 68): HudButton {
+export function rethrowButton(confirming: boolean, y = 68): HudButton {
   return {
-    id: "replay",
+    id: "rethrow",
     x: 284,
     y,
-    w: 44,
+    w: 102,
     h: 14,
-    label: "OM",
+    label: confirming ? "BEKRÄFTA +1" : "OMKAST +1",
     shortcut: "R",
-    enabled,
+    enabled: true,
   };
 }
 
