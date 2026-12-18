@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   findTreeHit,
-  flightCanopyTree,
+  flightTreeVolumes,
   insideTree,
   lieOutsideTree,
   pushOutOfTrees,
@@ -16,12 +16,15 @@ describe("träd: gång och flykt utan soft-lock", () => {
     expect(trunkRadiusCm(150)).toBeLessThanOrEqual(55);
   });
 
-  test("flightCanopyTree lyfter och vidgar kronan för sprite-träff", () => {
-    const authored = { x: 1000, y: 2000, r: 150 };
-    const canopy = flightCanopyTree(authored);
-    expect(canopy.y).toBeLessThan(authored.y);
-    expect(canopy.r).toBeGreaterThan(authored.r);
-    expect(canopy.x).toBe(authored.x);
+  test("låg disc går under grenarna, hög disc över toppen, stammen stoppar", () => {
+    const trees = flightTreeVolumes([{ x: 500, y: 0, r: 150 }]);
+    const pass = (y: number, z: number) => findTreeHit([{ x: 0, y, z }, { x: 1000, y, z }], trees);
+    expect(pass(100, 120)).toBeNull();
+    expect(pass(100, 300)?.point.x).toBeLessThan(500);
+    expect(pass(160, 300)).toBeNull();
+    expect(pass(0, 120)).not.toBeNull();
+    expect(pass(0, 710)).toBeNull();
+    expect(findTreeHit([{ x: 500, y: 100, z: 180 }, { x: 500, y: 100, z: 240 }], trees)?.t).toBe(0.5);
   });
 
   test("pushOutOfTrees skjuter ut överlapp till kanten", () => {

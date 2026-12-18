@@ -5,6 +5,7 @@ export type RoomThrow = {
   id: string;
   /** Penalty event referencing the previous throw, no flight. */
   rethrow?: true;
+  waterChoice?: "bank" | "previous";
   uid: string;
   holeIndex: number;
   x: number;
@@ -12,6 +13,7 @@ export type RoomThrow = {
   aimDegrees: number;
   hyzer: number;
   nose: number;
+  height?: number;
   power: number;
   discId: BagDisc["id"];
   at: string;
@@ -35,6 +37,7 @@ export function parseRoomThrow(id: string, raw: unknown): RoomThrow | null {
   return {
     id,
     ...(value.rethrow === true ? { rethrow: true as const } : {}),
+    ...(value.waterChoice === "bank" || value.waterChoice === "previous" ? { waterChoice: value.waterChoice } : {}),
     uid: value.uid,
     holeIndex: Math.trunc(value.holeIndex),
     x: value.x,
@@ -42,6 +45,7 @@ export function parseRoomThrow(id: string, raw: unknown): RoomThrow | null {
     aimDegrees: value.aimDegrees,
     hyzer: value.hyzer,
     nose,
+    height: typeof value.height === "number" && Number.isFinite(value.height) ? Math.min(1, Math.max(-1, value.height)) : 0,
     power: value.power,
     discId: value.discId,
     at,
@@ -61,6 +65,7 @@ export function parseRoomThrows(raw: unknown): RoomThrow[] {
 export function roomThrowRecord(draft: RoomThrowDraft, at: string): Omit<RoomThrow, "id"> {
   return {
     ...(draft.rethrow ? { rethrow: true as const } : {}),
+    ...(draft.waterChoice ? { waterChoice: draft.waterChoice } : {}),
     uid: draft.uid,
     holeIndex: draft.holeIndex,
     x: draft.x,
@@ -68,6 +73,7 @@ export function roomThrowRecord(draft: RoomThrowDraft, at: string): Omit<RoomThr
     aimDegrees: draft.aimDegrees,
     hyzer: draft.hyzer,
     nose: draft.nose,
+    height: draft.height ?? 0,
     power: draft.power,
     discId: draft.discId,
     at,

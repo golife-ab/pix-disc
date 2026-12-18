@@ -14,11 +14,13 @@ export type ThrowHudAction =
   | "hyzerDown"
   | "noseUp"
   | "noseDown"
+  | "heightUp"
+  | "heightDown"
   | "space";
 
 export type ThrowHudMode = "aim" | "power";
 
-export type ThrowHudKind = "aim" | "hyzer" | "nose" | "power";
+export type ThrowHudKind = "aim" | "hyzer" | "nose" | "height" | "power";
 
 export type ThrowHudFillKind = "heading" | "bipolar" | "meter";
 
@@ -65,9 +67,11 @@ export function throwHudRows(input: {
   aimDegrees: number;
   hyzer: number;
   nose: number;
+  height?: number;
   power: number;
   hint?: string;
 }): ThrowHudRow[] {
+  const height = clamp(input.height ?? 0, -1, 1);
   const aiming = input.mode === "aim";
   const power = clamp(Math.round(input.power), 0, 100);
   return [
@@ -99,6 +103,15 @@ export function throwHudRows(input: {
       active: aiming,
     },
     {
+      kind: "height",
+      title: "HÖJD",
+      shortcut: "D LÄGRE   E HÖGRE",
+      valueLabel: height === 0 ? "NORMAL" : (height < 0 ? "LÅG " : "HÖG ") + Math.round(Math.abs(height) * 100),
+      fill: height,
+      fillKind: "bipolar",
+      active: aiming,
+    },
+    {
       kind: "power",
       title: "HÅRDHET",
       shortcut: input.hint ? "SPACE  " + input.hint : "SPACE",
@@ -125,6 +138,8 @@ export function hitThrowHud(px: number, py: number, rows: readonly ThrowHudRow[]
         return left ? "hyzerDown" : "hyzerUp";
       case "nose":
         return left ? "noseDown" : "noseUp";
+      case "height":
+        return left ? "heightDown" : "heightUp";
       case "power":
         return "space";
       default: {

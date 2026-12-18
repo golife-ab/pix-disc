@@ -47,9 +47,9 @@ describe("putt och kedjor", () => {
 
   test("första hindret vinner, även när kontakterna sker inom samma tick", () => {
     const input = putt(1000);
-    // Kronan lyfts 120 cm och breddas till radie 140. Kedjorna börjar vid x=940.
-    for (const [x, expected] of [[1079, "tree"], [1081, "basket"]] as const) {
-      const field = { ...input.field, trees: [{ x, y: 120, r: 90 }] };
+    // Stam plus disc har radie 41 cm. Kedjorna börjar vid x=940.
+    for (const [x, expected] of [[980, "tree"], [982, "basket"]] as const) {
+      const field = { ...input.field, trees: [{ x, y: 0, r: 90 }] };
       expect(simulateThrow({ ...input, field }).outcome).toBe(expected);
     }
   });

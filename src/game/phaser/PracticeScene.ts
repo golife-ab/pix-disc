@@ -32,6 +32,8 @@ import {
   unlockAchievements,
   type AchievementId,
 } from "@/game/sim/achievements";
+import { bankLie } from "../sim/water";
+import { drawWaterChoice, waterButtons } from "./waterHud";
 import { abandonThrow, canRethrow } from "../sim/rethrow";
 import { bagDiscs, type BagDisc } from "@/content/discs";
 import { resolveFlightRest } from "@/game/sim/flight-resolve";
@@ -66,7 +68,7 @@ import {
 } from "@/game/sim/bag";
 import type { LaunchConfig } from "@/game/sim/lobby";
 import { lobbyResumeHome } from "@/game/sim/lobby-resume";
-import { resultsLaunchFromRound } from "@/game/sim/round-results";
+import { rankPlayers, recordGroupHole, resultsLaunchFromRound, type PlayerCard } from "@/game/sim/round-results";
 import { drawSkills, skillHit, UPGRADE_X } from "./skillHud";
 import { readProgress, saveProgress, holeXp, upgrade, SKILLS, release, INITIAL, powerLimit, type Progress } from "../sim/skills";
 import { isPutt, puttPower, simulateThrow, type Flight } from "@/game/sim/flight";
@@ -90,6 +92,7 @@ import {
   recordPlayerThrow,
   turnPlayerId,
   updateLie,
+  playFromBank,
   type GroupHoleState,
 } from "@/game/sim/group";
 import {
@@ -257,6 +260,7 @@ export class PracticeScene extends Phaser.Scene {
   private aim = 0;
   private hyzer = 0;
   private nose = 0;
+  private height = 0;
   private progress: Progress = INITIAL;
   private map!: ReturnType<typeof createCourseMap>;
   private skillsOpen = false;
@@ -266,6 +270,7 @@ export class PracticeScene extends Phaser.Scene {
   private powerStartedAt = 0;
   private flight: Flight | null = null;
   private flightStartedAt = 0;
+  private waterBanks = new Map<string, Point>();
   private lastThrows = new Map<string, RoomThrowDraft>();
   private confirmRethrowUntil = 0;
   private penaltyUntil = 0;
@@ -309,6 +314,7 @@ export class PracticeScene extends Phaser.Scene {
   private localThrowAt: string | null = null;
   private group!: GroupHoleState;
   private runtimes = new Map<string, PlayerRuntime>();
+  private playerCards: PlayerCard[] = [];
   private scorecard: RoundScorecard = emptyScorecard("practice");
   private personalBest: PersonalBest | null = null;
   private roundDone = false;
@@ -359,6 +365,8 @@ export class PracticeScene extends Phaser.Scene {
     t: Phaser.Input.Keyboard.Key;
     v: Phaser.Input.Keyboard.Key;
     l: Phaser.Input.Keyboard.Key;
+    e: Phaser.Input.Keyboard.Key;
+    d: Phaser.Input.Keyboard.Key;
     w: Phaser.Input.Keyboard.Key;
     s: Phaser.Input.Keyboard.Key;
     n: Phaser.Input.Keyboard.Key;
@@ -502,6 +510,8 @@ export class PracticeScene extends Phaser.Scene {
       t: Phaser.Input.Keyboard.KeyCodes.T,
       v: Phaser.Input.Keyboard.KeyCodes.V,
       l: Phaser.Input.Keyboard.KeyCodes.L,
+      e: Phaser.Input.Keyboard.KeyCodes.E,
+      d: Phaser.Input.Keyboard.KeyCodes.D,
       w: Phaser.Input.Keyboard.KeyCodes.W,
       s: Phaser.Input.Keyboard.KeyCodes.S,
       n: Phaser.Input.Keyboard.KeyCodes.N,
@@ -533,6 +543,8 @@ export class PracticeScene extends Phaser.Scene {
       "T",
       "V",
       "L",
+      "E",
+      "D",
       "W",
       "S",
       "N",
@@ -682,6 +694,15 @@ export class PracticeScene extends Phaser.Scene {
   update(time: number, delta: number) {
     const dt = delta / 1000;
     if (this.renaming) return;
+    if (this.waterBanks.has(this.group.activePlayerId)) {
+      const down = Phaser.Input.Keyboard.JustDown;
+      if (down(this.keys.one)) void this.chooseWater("bank");
+      else if (down(this.keys.two)) void this.chooseWater("previous");
+      this.advanceRemoteFlights(time);
+      this.placeRemoteSeats();
+      this.drawHud(time);
+      return;
+    }
     if (this.mode !== "walk" || this.skillsOpen || this.map.terrain.visible) this.confirmRethrowUntil = 0;
     if (Phaser.Input.Keyboard.JustDown(this.keys.q) && this.mode === "walk" && !this.skillsOpen) this.toggleMap();
     if (this.map.terrain.visible) {
@@ -953,6 +974,8 @@ export class PracticeScene extends Phaser.Scene {
     if (this.keys.right.isDown || (this.padArmed && this.padDir === "right")) this.aim += 110 * dt;
     if (this.keys.up.isDown || (this.padArmed && this.padDir === "up")) this.hyzer = Math.min(1, this.hyzer + dt * 0.85);
     if (this.keys.down.isDown || (this.padArmed && this.padDir === "down")) this.hyzer = Math.max(-1, this.hyzer - dt * 0.85);
+    if (this.keys.e.isDown) this.height = Math.min(1, this.height + dt);
+    if (this.keys.d.isDown) this.height = Math.max(-1, this.height - dt);
     if (this.keys.w.isDown) this.nose = Math.min(1, this.nose + dt * 0.85);
     if (this.keys.s.isDown) this.nose = Math.max(-1, this.nose - dt * 0.85);
     this.aim = mod(this.aim, 360);
@@ -1061,7 +1084,7 @@ export class PracticeScene extends Phaser.Scene {
       if (!this.bag.holding) this.setBag(pickUpDisc(this.bag));
       this.mode = "aim";
       this.hyzer = 0;
-      this.nose = 0;
+      this.nose = this.height = 0;
       this.aimTowardBasket();
       this.disc.setVisible(true);
       this.discShadow.setVisible(true);
@@ -1098,6 +1121,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private beginHole(index: number, teleport: boolean) {
+    this.waterBanks.clear();
     this.lastThrows.clear();
     this.sendingPenalty = null;
     this.penaltyErrorUntil = 0;
@@ -1139,11 +1163,12 @@ export class PracticeScene extends Phaser.Scene {
     }
     this.roundDone = false;
     if (index === 0) {
+      this.playerCards = [];
       this.scorecard = emptyScorecard(this.course.id);
       this.roundXp = 0;
     }
     this.hyzer = 0;
-    this.nose = 0;
+    this.nose = this.height = 0;
     this.mode = "walk";
     this.baskets.forEach((basket, i) => basket.setAlpha(i === index ? 1 : 0.8));
     this.spawnTrees();
@@ -1179,7 +1204,13 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private finishRoundIfReady() {
-    if (!this.roundDone && canStartNextHole(this.group) && !this.course.holes[this.holeIndex + 1]
+    if (this.roundDone || !canStartNextHole(this.group)) return;
+    if (this.group.players.length > 1) {
+      this.playerCards = recordGroupHole(
+        this.playerCards, this.course.id, this.layout.number, this.layout.par, this.group.players,
+      );
+    }
+    if (!this.course.holes[this.holeIndex + 1]
       && this.scorecard.holes.length === this.course.holes.length) {
       const finishedAt = new Date().toISOString();
       this.scorecard = finishRound(this.scorecard, finishedAt);
@@ -1217,6 +1248,7 @@ export class PracticeScene extends Phaser.Scene {
     this.registry.set(
       "resultsLaunch",
       resultsLaunchFromRound({
+        standings: rankPlayers(this.playerCards, this.online ? this.youUid! : "p0"),
         scorecard: this.scorecard,
         klirrEarned,
         xpEarned: this.roundXp,
@@ -1371,7 +1403,7 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "aim" || this.mode === "power") {
       this.mode = "walk";
       this.hyzer = 0;
-      this.nose = 0;
+      this.nose = this.height = 0;
       this.syncDiscRest();
       return;
     }
@@ -1454,6 +1486,11 @@ export class PracticeScene extends Phaser.Scene {
 
   private onPointer(pointer: Phaser.Input.Pointer) {
     const at = pointerInView(this.game.canvas, pointer.event);
+    if (this.waterBanks.has(this.group.activePlayerId)) {
+      const choice = at && hitHudButton(waterButtons, at.x, at.y);
+      if (choice === "bank" || choice === "previous") void this.chooseWater(choice);
+      return;
+    }
     if (!at) {
       this.onHudPointer(pointer);
       return;
@@ -1625,6 +1662,12 @@ export class PracticeScene extends Phaser.Scene {
       case "hyzerDown":
         this.hyzer = Math.max(-1, this.hyzer - 0.15);
         return;
+      case "heightUp":
+        this.height = Math.min(1, this.height + 0.25);
+        return;
+      case "heightDown":
+        this.height = Math.max(-1, this.height - 0.25);
+        return;
       case "noseUp":
         this.nose = Math.min(1, this.nose + 0.15);
         return;
@@ -1693,13 +1736,13 @@ export class PracticeScene extends Phaser.Scene {
     const putt = isPutt({ ...origin, field, disc: this.selectedDisc.stats });
     const skills = this.online || this.activePlayer().id === "p0" ? this.progress : INITIAL;
     return {
-      ...release(skills, putt, this.aim, this.power, this.hyzer, this.nose),
+      ...release(skills, putt, this.aim, this.power, this.hyzer, this.nose, this.height),
       hint: putt && field.basket ? `PUTT CA ${puttPower(distanceCm(origin, field.basket))}%` : `MAX ${powerLimit(skills)}%`,
     };
   }
 
   private throwDisc(time: number) {
-    const { aimDegrees, power, hyzer, nose } = this.shotSettings();
+    const { aimDegrees, power, hyzer, nose, height } = this.shotSettings();
     const playerId = this.group.activePlayerId;
     this.setBag(releaseAfterThrow(this.bag));
     const started = beginThrowFromOb(this.discCm, this.obMark);
@@ -1717,6 +1760,7 @@ export class PracticeScene extends Phaser.Scene {
       aimDegrees,
       hyzer,
       nose,
+      height,
       power,
       disc: this.selectedDisc.stats,
       wind,
@@ -1726,7 +1770,7 @@ export class PracticeScene extends Phaser.Scene {
     this.confirmRethrowUntil = this.penaltyUntil = 0;
     const draft = {
       uid: playerId, holeIndex: this.holeIndex, x: input.x, y: input.y,
-      aimDegrees, hyzer, nose, power, discId: this.selectedDisc.id,
+      aimDegrees, hyzer, nose, height, power, discId: this.selectedDisc.id,
     };
     this.lastThrows.set(playerId, draft);
     this.flightStartedAt = time;
@@ -1795,10 +1839,15 @@ export class PracticeScene extends Phaser.Scene {
       this.pendingThrows.push(entry);
       return;
     }
+    if (entry.waterChoice) {
+      this.applyWaterChoice(entry.uid, entry.waterChoice, entry.at);
+      return;
+    }
     if (entry.rethrow) {
       this.applyRethrow(entry.uid);
       return;
     }
+    this.waterBanks.delete(entry.uid);
     this.lastThrows.set(entry.uid, entry);
     const disc = discFromId(entry.discId);
     const previousLie = { x: entry.x, y: entry.y };
@@ -1809,6 +1858,7 @@ export class PracticeScene extends Phaser.Scene {
       aimDegrees: Math.round(entry.aimDegrees),
       hyzer: entry.hyzer,
       nose: entry.nose,
+      height: entry.height,
       power: entry.power,
       disc: disc.stats,
       wind: courseWind(this.course),
@@ -1882,7 +1932,10 @@ export class PracticeScene extends Phaser.Scene {
           holding: false,
         });
       }
-      if (rest.waterFlash) this.waterFlashUntil = time + 1600;
+      if (rest.waterFlash) {
+        this.rememberWater(remote.playerId, remote.flight, remote.previousLie);
+        this.waterFlashUntil = time + 1600;
+      }
       if (remote.flight.outcome === "basket") {
         playBasket();
         this.korgUntil = time + 1600;
@@ -2157,7 +2210,12 @@ export class PracticeScene extends Phaser.Scene {
     this.localThrowAt = null;
     this.persistActiveRuntime();
     this.syncHoleFromGroup();
-    if (rest.waterFlash) this.waterFlashUntil = time + 1600;
+    if (rest.waterFlash) {
+      this.rememberWater(playerId, flight, this.previousLie);
+      this.waterFlashUntil = time + 1600;
+      this.padArmed = false;
+      this.input.keyboard?.resetKeys();
+    }
     this.grantAchievements(
       achievementsFromThrow({
         outcome: flight.outcome,
@@ -2181,6 +2239,58 @@ export class PracticeScene extends Phaser.Scene {
     this.syncDiscRest();
     this.mode = "walk";
     this.syncCameraFollow(this.discCm);
+  }
+
+  private rememberWater(uid: string, flight: Flight, previous: Point) {
+    if (this.group.players.find(p => p.id === uid)?.complete) return;
+    const ponds = holeFieldCm(this.layout, this.pxPerMeter).water ?? [];
+    this.waterBanks.set(uid, bankLie(flight.samples, ponds, this.walkBounds, previous));
+  }
+
+  private async chooseWater(choice: "bank" | "previous") {
+    const uid = this.group.activePlayerId;
+    const draft = this.lastThrows.get(uid);
+    if (!draft || this.sendingPenalty || !this.waterBanks.has(uid)) return;
+    let at: string | undefined;
+    if (this.online) {
+      this.sendingPenalty = draft;
+      try {
+        if (!this.roundSync) throw new Error("Rum saknas");
+        at = (await this.roundSync.publishThrow({ ...draft, waterChoice: choice })).at;
+      } catch {
+        if (this.sendingPenalty === draft) this.penaltyErrorUntil = this.time.now + 3000;
+        return;
+      } finally {
+        if (this.sendingPenalty === draft) this.sendingPenalty = null;
+      }
+    }
+    if (this.lastThrows.get(uid) === draft && this.sys.isActive()) this.applyWaterChoice(uid, choice, at);
+  }
+
+  private applyWaterChoice(uid: string, choice: "bank" | "previous", at?: string) {
+    const bank = this.waterBanks.get(uid);
+    const draft = this.lastThrows.get(uid);
+    const runtime = this.runtimes.get(uid);
+    if (!bank || !draft || !runtime) return;
+    this.waterBanks.delete(uid);
+    this.lastThrows.delete(uid);
+    const local = uid === this.group.activePlayerId;
+    const lie = choice === "bank" ? bank : { x: draft.x, y: draft.y };
+    if (choice === "bank") this.group = playFromBank(this.group, uid, lie, { lieEstablishedAt: at });
+    this.runtimes.set(uid, {
+      ...runtime, discCm: lie, previousLie: lie, holding: choice === "previous",
+      bagSlot: local ? this.bag.discs.findIndex(d => d.id === draft.discId) : runtime.bagSlot,
+    });
+    if (local) {
+      this.applyActiveRuntime();
+      if (choice === "bank") {
+        this.applySuggestedDiscForLie(lie, { x: this.pxToCm(this.layout.basket.x), y: this.pxToCm(this.layout.basket.y) });
+      }
+      this.persistActiveRuntime();
+      this.input.keyboard?.resetKeys();
+      this.penaltyErrorUntil = 0;
+      this.waterFlashUntil = this.time.now + 1800;
+    }
   }
 
   private rethrowButtons(y: number) {
@@ -2472,7 +2582,7 @@ export class PracticeScene extends Phaser.Scene {
     this.worldGfx.fillStyle(0xf4f1e4, 1);
     plotLine(this.worldGfx, x, y, x2, y2);
     this.discShadow.setPosition(x2, y2 + 8).setVisible(true).setDepth(y2);
-    const lift = Math.max(2, 6 + Math.round(settings.nose * 5) + Math.round(Math.abs(settings.hyzer) * 4));
+    const lift = Math.max(2, 7 + Math.round(settings.height * 6) + Math.round(settings.nose * 3) + Math.round(Math.abs(settings.hyzer) * 4));
     this.disc.setPosition(x2, y2 + 8 - lift).setVisible(true).setDepth(y2 + 1);
     this.discHeading = this.aim;
     this.applyDiscView(discFlightPose({ headingDeg: deg, hyzer: settings.hyzer, tick: 0 }));
@@ -2490,6 +2600,11 @@ export class PracticeScene extends Phaser.Scene {
 
   private drawHud(time: number) {
     this.hud.clear();
+    if (this.waterBanks.has(this.group.activePlayerId)) {
+      drawScorePlate(this.hud, this.scoreHud());
+      drawWaterChoice(this.hud, !!this.sendingPenalty, time < this.penaltyErrorUntil);
+      return;
+    }
     if (this.mode !== "clothes") drawMessageBar(this.hud, this.hintLines());
 
     const score = this.scoreHud();
@@ -2620,7 +2735,7 @@ export class PracticeScene extends Phaser.Scene {
   private hintLines(): string[] {
     switch (this.mode) {
       case "aim":
-        return ["VÄNSTER HÖGER SIKTE  UPP NER HYZER", "W S NÄSA  V VÄSKA  SPACE  ESC"];
+        return ["VÄNSTER HÖGER SIKTE  UPP NER HYZER", "W S NÄSA  D E HÖJD  V VÄSKA"];
       case "power":
         return ["V VÄSKA  SPACE LÅSER HÅRDHET  ESC AVBRYTER"];
       case "fly":

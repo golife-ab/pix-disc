@@ -7,6 +7,7 @@ import {
   resultsActionShortcut,
   resultsActions,
   type ResultsSummary,
+  type Standing,
 } from "@/game/sim/round-results";
 
 const BOARD_X = 56;
@@ -44,6 +45,11 @@ export function resultsBoardButtons(hasRoom: boolean): HudButton[] {
 export function drawResultsBoard(g: PixelGfx, summary: ResultsSummary) {
   g.fillStyle(UI.navy, 1);
   g.fillRect(0, 0, VIEW_W, VIEW_H);
+
+  if (summary.standings && summary.standings.length > 1) {
+    drawGroupBoard(g, summary, summary.standings);
+    return;
+  }
 
   drawWindow(g, BOARD_X, BOARD_Y, BOARD_W, BOARD_H);
   paintText(g, summary.title, BOARD_X + 14, BOARD_Y + 10, UI.rust, 1);
@@ -111,4 +117,76 @@ export function drawResultsBoard(g: PixelGfx, summary: ResultsSummary) {
     UI.muted,
     1,
   );
+}
+
+function drawPrize(g: PixelGfx, prize: Standing["prize"], x: number, y: number) {
+  if (prize === "TOAPAPPER") {
+    // Paper tail, torn edge and perforation behind the roll.
+    const rect = (dx: number, dy: number, w: number, h: number, color: number) => {
+      g.fillStyle(color, 1);
+      g.fillRect(x + dx, y + dy, w, h);
+    };
+    rect(7, 9, 16, 17, UI.ink);
+    rect(8, 10, 14, 15, 0xffffff);
+    for (let i = 8; i < 22; i += 4) {
+      rect(i, 21, 2, 1, 0x8899af);
+      rect(i, 25, 2, 1, 0xffffff);
+    }
+    rect(4, 2, 16, 17, UI.ink);
+    rect(2, 4, 20, 13, UI.ink);
+    rect(1, 7, 22, 7, UI.ink);
+    rect(5, 3, 14, 15, 0xc3d2e8);
+    rect(3, 5, 18, 11, 0xffffff);
+    rect(2, 7, 20, 7, 0xffffff);
+    rect(6, 3, 2, 15, 0xc3d2e8);
+    rect(8, 5, 2, 11, 0xc3d2e8);
+    rect(4, 7, 3, 7, 0x995630);
+    rect(4, 8, 2, 5, UI.ink);
+    return;
+  }
+  const palette = prize === "SILVER"
+    ? { gold: 0xbacada, handles: 0x879db6, sun: 0xf0fbff, brass: 0x647692, plate: 0xc8d7e7 }
+    : prize === "BRONS"
+      ? { gold: 0xcb7647, handles: 0xa65531, sun: 0xffbb89, brass: 0x873f22, plate: 0xd88755 }
+      : undefined;
+  paintModel(g, "trophy", x, y, palette);
+}
+
+function drawGroupBoard(g: PixelGfx, summary: ResultsSummary, standings: Standing[]) {
+  drawWindow(g, 8, 24, 496, 230);
+  const center = (label: string, x: number, y: number, color: number) =>
+    paintText(g, label, Math.round(x - textWidth(label) / 2), y, color);
+  paintText(g, summary.title, 20, 34, UI.rust);
+  paintText(g, summary.courseLabel, 492 - textWidth(summary.courseLabel), 34, UI.navy);
+  const holes = standings[0]!.card.holes;
+  const column = (i: number) => Math.round(316 + (i - (holes.length - 1) / 2) * Math.min(24, 220 / holes.length));
+  paintText(g, "PLACERING", 20, 62, UI.navy);
+  paintText(g, "HÅL", 180, 51, UI.navy);
+  paintText(g, "PAR", 180, 62, UI.muted);
+  holes.forEach(({ hole, par }, i) => {
+    center(String(hole), column(i), 51, UI.navy);
+    center(String(par), column(i), 62, UI.muted);
+  });
+  center("SLAG", 447, 62, UI.navy);
+  center("+/-", 481, 62, UI.navy);
+  const height = 144 / standings.length;
+  standings.forEach((player, index) => {
+    const top = 76 + index * height;
+    const y = top + height / 2;
+    g.fillStyle(player.you ? 0xdce9fa : UI.paper, 1);
+    g.fillRect(15, top, 482, height - 2);
+    center(String(player.rank), 24, y - 4, UI.navy);
+    drawPrize(g, player.prize, 32, y - 14);
+    paintText(g, player.name.toUpperCase(), 59, y - 10, UI.ink);
+    paintText(g, player.prize, 59, y + 2, UI.navy);
+    if (player.you) paintText(g, "DU", 124, y + 2, UI.rust);
+    player.card.holes.forEach(({ strokes, par }, i) => {
+      const color = strokes === par ? UI.ink : strokes > par ? UI.rust : 0x126243;
+      center(String(strokes), column(i), y - 4, color);
+    });
+    center(String(player.total), 447, y - 4, UI.ink);
+    center(player.relative, 481, y - 4, UI.navy);
+  });
+  if (summary.klirrLine) paintText(g, summary.klirrLine, 20, 232, UI.navy);
+  if (summary.bestLine) paintText(g, summary.bestLine, 492 - textWidth(summary.bestLine), 232, UI.navy);
 }
