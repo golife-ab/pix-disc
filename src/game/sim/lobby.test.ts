@@ -4,14 +4,17 @@ import { createMemoryRtdb } from "@/cloud/memory-rtdb";
 import { createRtdbLobbyBackend } from "@/cloud/lobby-rtdb";
 import {
   confirmLobby,
+  createHostRoom,
   createLobbyState,
   cycleJoinSlot,
   generateRoomCode,
   isRoomCode,
   launchFromRoom,
   launchSolo,
+  MAX_ROOM_SEATS,
   moveLobbyCursor,
   normalizeRoomCode,
+  onlineSeatsFromRoom,
   renameLobbyPlayer,
   setLobbyCursor,
   typeJoinCode,
@@ -190,5 +193,43 @@ describe("lobby", () => {
     const renamed = renameLobbyPlayer(created.state, "Kim");
     expect(renamed.playerName).toBe("Kim");
     expect(renamed.room?.seats.find((seat) => seat.you)?.name).toBe("Kim");
+  });
+
+  test("värdrum har MAX_ROOM_SEATS platser (minst fyra)", () => {
+    expect(MAX_ROOM_SEATS).toBeGreaterThanOrEqual(4);
+    const room = createHostRoom("Anton", "u1", "practice", "K7PM");
+    expect(room.seats).toHaveLength(MAX_ROOM_SEATS);
+    expect(room.seats.filter((seat) => seat.empty)).toHaveLength(MAX_ROOM_SEATS - 1);
+  });
+
+  test("lokalt rum släpper in fyra spelare", async () => {
+    const backend = createLocalLobbyBackend();
+    const host = await backend.create({
+      hostUid: "u1",
+      hostName: "Anton",
+      courseId: "practice",
+      code: "ABCD",
+    });
+    expect(host.seats).toHaveLength(MAX_ROOM_SEATS);
+    for (const [uid, name] of [
+      ["u2", "Kim"],
+      ["u3", "Bo"],
+      ["u4", "Liv"],
+    ] as const) {
+      const joined = await backend.join({ code: "ABCD", uid, playerName: name });
+      expect("room" in joined).toBe(true);
+    }
+    const full = await backend.join({ code: "ABCD", uid: "u1", playerName: "Anton" });
+    expect("room" in full).toBe(true);
+    if (!("room" in full)) return;
+    expect(full.room.seats.filter((seat) => !seat.empty)).toHaveLength(4);
+    expect(onlineSeatsFromRoom(full.room).map((seat) => seat.name)).toEqual([
+      "Anton",
+      "Kim",
+      "Bo",
+      "Liv",
+    ]);
+    const denied = await backend.join({ code: "ABCD", uid: "u5", playerName: "Eve" });
+    expect(denied).toEqual({ error: "RUMMET ÄR FULLT" });
   });
 });
