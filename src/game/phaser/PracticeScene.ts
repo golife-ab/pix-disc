@@ -1,3 +1,4 @@
+import { createCourseMap, drawMapButton, MAP_BUTTON } from "./courseMap";
 import { paintWornBag, paintGroundBag, bagOnGround } from "./models";
 import Phaser from "phaser";
 import { getIdToken, persistProfile } from "@/cloud/firebase-client";
@@ -262,6 +263,7 @@ export class PracticeScene extends Phaser.Scene {
   private hyzer = 0;
   private nose = 0;
   private progress: Progress = INITIAL;
+  private map!: ReturnType<typeof createCourseMap>;
   private skillsOpen = false;
   private skillCursor = 0;
   private roundXp = 0;
@@ -332,7 +334,7 @@ export class PracticeScene extends Phaser.Scene {
   private discShadow!: Phaser.GameObjects.Image;
   private heldDisc!: Phaser.GameObjects.Image;
   private heldShadow!: Phaser.GameObjects.Image;
-  private basketSprite!: Phaser.GameObjects.Image;
+  private baskets: Phaser.GameObjects.Image[] = [];
   private treeSprites: Phaser.GameObjects.Image[] = [];
   private worldGfx!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Graphics;
@@ -364,6 +366,7 @@ export class PracticeScene extends Phaser.Scene {
     n: Phaser.Input.Keyboard.Key;
     f: Phaser.Input.Keyboard.Key;
     m: Phaser.Input.Keyboard.Key;
+    q: Phaser.Input.Keyboard.Key;
     p: Phaser.Input.Keyboard.Key;
     r: Phaser.Input.Keyboard.Key;
   };
@@ -458,12 +461,11 @@ export class PracticeScene extends Phaser.Scene {
     this.heldShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
     this.heldDisc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
     this.applyDiscView(REST_DISC_VIEW);
-    this.basketSprite = this.add
-      .image(this.layout.basket.x, this.layout.basket.y, "basket")
-      .setOrigin(0.5, 1)
-      .setDepth(this.layout.basket.y);
-    this.spawnTrees();
+    this.baskets = this.course.holes.map(({ basket }) =>
+      this.add.image(basket.x, basket.y, "basket").setOrigin(0.5, 1).setDepth(basket.y)
+    );
 
+    this.map = createCourseMap(this, this.course);
     this.worldGfx = this.add.graphics();
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(10000);
 
@@ -511,6 +513,7 @@ export class PracticeScene extends Phaser.Scene {
       n: Phaser.Input.Keyboard.KeyCodes.N,
       f: Phaser.Input.Keyboard.KeyCodes.F,
       m: Phaser.Input.Keyboard.KeyCodes.M,
+      q: Phaser.Input.Keyboard.KeyCodes.Q,
       p: Phaser.Input.Keyboard.KeyCodes.P,
       r: Phaser.Input.Keyboard.KeyCodes.R,
     }) as PracticeScene["keys"];
@@ -602,6 +605,10 @@ export class PracticeScene extends Phaser.Scene {
       activePlayerId: this.group?.activePlayerId ?? null,
       turnPlayerId: this.group ? turnPlayerId(this.group) : null,
       remoteSeatUids: [...this.remoteSeats.keys()],
+      mapOpen: this.map.terrain.visible,
+      basketCount: this.baskets.filter(basket => basket.visible && basket.active).length,
+      remoteBags: [...this.remoteSeats.values()].map(({presence}) => presence.bagState),
+      remoteDiscs: [...this.remoteSeats.values()].map(({presence}) => presence.discId),
       remoteFlightCount: this.remoteFlights.length,
       seenThrowCount: this.seenThrowIds.size,
       pendingThrowCount: this.pendingThrows.length,
@@ -673,6 +680,13 @@ export class PracticeScene extends Phaser.Scene {
     saveProgress(window.localStorage, this.profile.profileId, next);
   }
 
+  private toggleMap() {
+    this.padArmed = false;
+    this.input.keyboard?.resetKeys();
+    if (this.map.terrain.visible) this.map.hide();
+    else this.map.terrain.setVisible(true);
+  }
+
   private toggleSkills() {
     this.skillsOpen = !this.skillsOpen;
     this.padArmed = false;
@@ -682,6 +696,13 @@ export class PracticeScene extends Phaser.Scene {
   update(time: number, delta: number) {
     const dt = delta / 1000;
     if (this.renaming) return;
+    if (Phaser.Input.Keyboard.JustDown(this.keys.q) && this.mode === "walk" && !this.skillsOpen) this.toggleMap();
+    if (this.map.terrain.visible) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.toggleMap();
+      this.advanceRemoteFlights(time);
+      this.drawHud(time);
+      return;
+    }
     if (Phaser.Input.Keyboard.JustDown(this.keys.p) && this.mode === "walk") this.toggleSkills();
     if (this.skillsOpen) {
       const down = Phaser.Input.Keyboard.JustDown;
@@ -1139,7 +1160,7 @@ export class PracticeScene extends Phaser.Scene {
     this.hyzer = 0;
     this.nose = 0;
     this.mode = "walk";
-    this.basketSprite.setPosition(this.layout.basket.x, this.layout.basket.y).setDepth(this.layout.basket.y);
+    this.baskets.forEach((basket, i) => basket.setAlpha(i === index ? 1 : 0.8));
     this.spawnTrees();
     this.applyActiveRuntime();
     this.publishRoomHoleIndex();
@@ -1462,6 +1483,11 @@ export class PracticeScene extends Phaser.Scene {
       return;
     }
     if (this.mode === "walk") {
+      const { x, y, w, h } = MAP_BUTTON;
+      if (this.map.terrain.visible || (!this.skillsOpen && at.x >= x && at.x < x + w && at.y >= y && at.y < y + h)) {
+        this.toggleMap();
+        return;
+      }
       const hit = skillHit(at.x, at.y, this.skillsOpen);
       if (hit === "toggle") {
         this.toggleSkills();
@@ -2358,6 +2384,17 @@ export class PracticeScene extends Phaser.Scene {
   private drawAim() {
     this.worldGfx.clear();
     this.drawMandoMarkers();
+    for (const [i, hole] of this.course.holes.entries()) {
+      const { x, y } = hole.basket;
+      const label = String(hole.number);
+      const active = i === this.holeIndex;
+      paintTextOutlined(this.worldGfx, label, x - 3 * label.length, y - BASKET_H - 8,
+        active ? 0xffdf75 : 0xfff8ec, 0x1a1420);
+      if (active) {
+        this.worldGfx.fillStyle(0xffdf75, 1);
+        this.worldGfx.fillRect(x - 5, y - BASKET_H, 10, 1);
+      }
+    }
     if (this.obMark && !this.obRetrieved) {
       const mx = this.cmToPx(this.obMark.x);
       const my = this.cmToPx(this.obMark.y);
@@ -2459,35 +2496,7 @@ export class PracticeScene extends Phaser.Scene {
       );
     }
 
-    // Brief flashes first; status toast draws last so it keeps the corner.
-    if (time < this.waterFlashUntil) {
-      drawToast(this.hud, "VATTEN +1");
-    }
-    if (time < this.korgUntil) {
-      drawToast(this.hud, "KORG");
-    }
-
-    if (this.roundDone) {
-      const best =
-        this.personalBest ?? loadBest(window.localStorage, this.scorecard.courseId);
-      const bestLine = best
-        ? `BÄSTA ${best.total} (${best.toPar >= 0 ? "+" : ""}${best.toPar})`
-        : null;
-      const earned = klirrForFinishedRound(this.scorecard);
-      drawToast(
-        this.hud,
-        `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`,
-        earned > 0 ? `+${earned} KLIRR` : bestLine,
-      );
-    } else if (shouldAllowAdvance(this.group)) {
-      const done =
-        this.group.players.length === 1
-          ? `HÅLET KLART  ${this.activePlayer().strokes} SLAG`
-          : "ALLA KLARA";
-      drawToast(this.hud, done);
-    } else if (this.activePlayer().complete) {
-      drawToast(this.hud, `${this.activePlayer().name.toUpperCase()} KLAR`);
-    }
+    if (this.mode === "walk") this.drawStatus(time);
 
     if (this.mode === "clothes") {
       drawClothesPanel(
@@ -2510,10 +2519,47 @@ export class PracticeScene extends Phaser.Scene {
       if (!this.online) drawButtons(this.hud, this.courseHudButtons());
       drawButtons(this.hud, [replayButton(Boolean(this.lastThrowReplay), y)]);
     }
-    if (time < this.achievementFlashUntil && this.achievementFlashLabel) {
-      drawToast(this.hud, this.achievementFlashLabel, "PRESTATION");
+
+    if (this.mode === "walk") {
+      drawMapButton(this.hud);
+      drawSkills(this.hud, this.progress, this.skillsOpen, this.skillCursor);
+      if (this.map.terrain.visible) {
+        const others = [...this.remoteSeats.values()].map(({ presence }) =>
+          ({ x: this.cmToPx(presence.x), y: this.cmToPx(presence.y) }));
+        this.map.show(this.hud, this.holeIndex, this.player, others);
+      }
     }
-    if (this.mode === "walk") drawSkills(this.hud, this.progress, this.skillsOpen, this.skillCursor);
+  }
+
+  private drawStatus(time: number) {
+    const achievement = time < this.achievementFlashUntil && this.achievementFlashLabel;
+    if (achievement) {
+      drawToast(this.hud, achievement, "PRESTATION");
+    } else if (time < this.waterFlashUntil) {
+      drawToast(this.hud, "VATTEN +1");
+    } else if (time < this.korgUntil) {
+      drawToast(this.hud, "KORG");
+    } else if (this.roundDone) {
+      const best =
+        this.personalBest ?? loadBest(window.localStorage, this.scorecard.courseId);
+      const bestLine = best
+        ? `BÄSTA ${best.total} (${best.toPar >= 0 ? "+" : ""}${best.toPar})`
+        : null;
+      const earned = klirrForFinishedRound(this.scorecard);
+      drawToast(
+        this.hud,
+        `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`,
+        earned > 0 ? `+${earned} KLIRR` : bestLine,
+      );
+    } else if (shouldAllowAdvance(this.group)) {
+      const done =
+        this.group.players.length === 1
+          ? `HÅLET KLART  ${this.activePlayer().strokes} SLAG`
+          : "ALLA KLARA";
+      drawToast(this.hud, done);
+    } else if (this.activePlayer().complete) {
+      drawToast(this.hud, `${this.activePlayer().name.toUpperCase()} KLAR`);
+    }
   }
 
   private scoreHud(): ScoreHud {
