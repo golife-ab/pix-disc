@@ -45,7 +45,7 @@ import {
   flightSampleIndex,
   partitionRemoteFlights,
 } from "@/game/sim/remote-flights";
-import { walkBoundsFromWorld } from "@/game/sim/walkbounds";
+import { walkTo, type WalkBounds } from "@/game/sim/walkbounds";
 import { suggestDiscSlot } from "@/game/sim/autoDisc";
 import {
   cameraFollowTarget,
@@ -179,6 +179,8 @@ import {
   TREE_W,
   paintBasket,
   paintCourseTerrain,
+  courseWalkBounds,
+  inPond,
   paintShadow,
   paintTree,
 } from "@/game/phaser/worldArt";
@@ -374,10 +376,8 @@ export class PracticeScene extends Phaser.Scene {
     return Math.round((px * 100) / this.pxPerMeter);
   }
 
-  /** Walkable cm rect — lies clamp here so throws past the rim stay reachable. */
-  private walkBounds() {
-    return walkBoundsFromWorld({ w: this.worldW, h: this.worldH }, this.pxPerMeter);
-  }
+  private walkBounds!: WalkBounds;
+  private ponds: CourseDef["holes"][number]["water"] = [];
 
   private build() {
     this.paintedDiscKey = "";
@@ -391,6 +391,8 @@ export class PracticeScene extends Phaser.Scene {
     );
     this.achievements = loadAchievements(window.localStorage);
     this.pxPerMeter = this.course.pxPerMeter;
+    this.walkBounds = courseWalkBounds(this.course);
+    this.ponds = this.course.holes.flatMap(hole => hole.water);
     this.worldW = this.course.world.w;
     this.worldH = this.course.world.h;
     this.holeIndex = 0;
@@ -590,6 +592,21 @@ export class PracticeScene extends Phaser.Scene {
     if (!shadowCtx) throw new Error("Skuggan fick ingen rityta.");
     paintShadow(shadowCtx);
     this.textures.addCanvas("shadow", shadow);
+
+    const wake = document.createElement("canvas");
+    wake.width = 18;
+    wake.height = 5;
+    const water = wake.getContext("2d")!;
+    water.fillStyle = "#3478b0";
+    water.fillRect(2, 1, 14, 3);
+    water.fillStyle = "#9ad4f0";
+    water.fillRect(0, 1, 3, 1);
+    water.fillRect(15, 1, 3, 1);
+    water.fillRect(4, 4, 10, 1);
+    water.fillStyle = "#d8f0fc";
+    water.fillRect(2, 3, 5, 1);
+    water.fillRect(11, 3, 5, 1);
+    this.textures.addCanvas("wake", wake);
 
     for (let variant = 0; variant < TREE_VARIANT_COUNT; variant += 1) {
       const tree = document.createElement("canvas");
@@ -796,8 +813,21 @@ export class PracticeScene extends Phaser.Scene {
   private placePlayer() {
     const x = this.cmToPx(this.playerX);
     const y = this.cmToPx(this.playerY);
-    this.player.setPosition(x, y).setDepth(y);
-    this.playerShadow.setPosition(x, y - 1).setDepth(y - 1);
+    this.placeAvatar(this.player, this.playerShadow, x, y);
+  }
+
+  private placeAvatar(player: Phaser.GameObjects.Image, shadow: Phaser.GameObjects.Image, x: number, y: number) {
+    const swimming = inPond(x, y, this.ponds);
+    const texture = swimming ? "wake" : "shadow";
+    if (shadow.texture.key !== texture) {
+      shadow.setTexture(texture);
+      if (swimming) player.setCrop(0, 0, 16, 10);
+      else player.setCrop();
+    }
+    const bob = Math.floor(this.time.now / 320) % 2;
+    player.setPosition(x, y + (swimming ? 6 + bob : 0)).setDepth(y).setVisible(true);
+    shadow.setPosition(x, y - 1).setDepth(y - 1).setVisible(true);
+    shadow.setScale(swimming && bob ? 1.15 : 1, 1);
   }
 
   private walk(dt: number) {
@@ -814,31 +844,32 @@ export class PracticeScene extends Phaser.Scene {
       this.walkFacingLeft = facing.facingLeft;
     }
     this.walkClock = tickWalkClock(this.walkClock, dt, moving);
-    const margin = this.pxToCm(8);
+    const from = { x: this.playerX, y: this.playerY };
     if (moving) {
       if (mx !== 0 && my !== 0) {
         mx *= 0.7071;
         my *= 0.7071;
       }
-      const step = WALK_CM_PER_SEC * dt;
-      this.playerX = Phaser.Math.Clamp(this.playerX + mx * step, margin, this.pxToCm(this.worldW) - margin);
-      this.playerY = Phaser.Math.Clamp(this.playerY + my * step, margin, this.pxToCm(this.worldH) - margin);
+      const swimming = inPond(this.cmToPx(from.x), this.cmToPx(from.y), this.ponds);
+      const step = WALK_CM_PER_SEC * dt * (swimming ? 0.5 : 1);
+      const next = walkTo(from, { x: from.x + mx * step, y: from.y + my * step }, this.walkBounds);
+      this.playerX = next.x;
+      this.playerY = next.y;
     }
-    // Soft push-out from trunks so overlap never soft-locks movement (even when idle).
-    // Aim/release stays available under the canopy (flight still uses full rCm).
-    this.freeFromTreeTrunks(margin);
+    this.freeFromTreeTrunks();
   }
 
-  private freeFromTreeTrunks(margin: number) {
+  private freeFromTreeTrunks() {
     if (this.layout.trees.length === 0) return;
     const trunks = this.layout.trees.map((tree) => ({
       x: this.pxToCm(tree.x),
       y: this.pxToCm(tree.y),
       r: trunkRadiusCm(tree.rCm),
     }));
-    const freed = pushOutOfTrees({ x: this.playerX, y: this.playerY }, trunks);
-    this.playerX = Phaser.Math.Clamp(freed.x, margin, this.pxToCm(this.worldW) - margin);
-    this.playerY = Phaser.Math.Clamp(freed.y, margin, this.pxToCm(this.worldH) - margin);
+    const from = { x: this.playerX, y: this.playerY };
+    const freed = walkTo(from, pushOutOfTrees(from, trunks), this.walkBounds);
+    this.playerX = freed.x;
+    this.playerY = freed.y;
   }
 
   private steer(dt: number) {
@@ -1734,7 +1765,7 @@ export class PracticeScene extends Phaser.Scene {
         remote.previousLie,
         basketCm,
         {
-          walkBounds: this.walkBounds(),
+          walkBounds: this.walkBounds,
           lieEstablishedAt: remote.at || undefined,
         },
       );
@@ -1892,8 +1923,7 @@ export class PracticeScene extends Phaser.Scene {
       const { presence } = visual;
       const x = this.cmToPx(presence.x);
       const y = this.cmToPx(presence.y);
-      visual.player.setPosition(x, y).setDepth(y).setVisible(true);
-      visual.shadow.setPosition(x, y - 1).setDepth(y - 1).setVisible(true);
+      this.placeAvatar(visual.player, visual.shadow, x, y);
 
       const bakedDisc =
         presence.frame === "hold" || presence.frame === "windup" || presence.frame === "release";
@@ -1974,7 +2004,7 @@ export class PracticeScene extends Phaser.Scene {
       this.previousLie,
       basketCm,
       {
-        walkBounds: this.walkBounds(),
+        walkBounds: this.walkBounds,
         lieEstablishedAt: this.localThrowAt ?? undefined,
       },
     );

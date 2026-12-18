@@ -1,7 +1,8 @@
 import { paintCanvasModel } from "./models";
 import models from "./modelSprites.json";
 import { fairwayPath } from "@/content/courses/geometry";
-import type { CourseScenery, HoleDef } from "@/content/courses/types";
+import { walkBoundsFromWorld, type WalkBounds } from "@/game/sim/walkbounds";
+import type { CourseDef, CourseScenery, HoleDef } from "@/content/courses/types";
 
 /** GBA-readable course palette. Mint grass, sand path, not muddy forest greens. */
 export const WORLD = {
@@ -342,9 +343,30 @@ export function paintBasketGreen(ctx: CanvasRenderingContext2D, cx: number, cy: 
   }
 }
 
+export function courseWalkBounds(course: CourseDef): WalkBounds {
+  const cm = (px: number) => Math.round(px * 100 / course.pxPerMeter);
+  const buildings = course.scenery?.buildings?.map(({ x, y, kind }) => {
+    const rows = models[kind].rows;
+    const halfWidth = rows[0]!.length / 2;
+    return {
+      minX: cm(x - halfWidth), maxX: cm(x + halfWidth),
+      minY: cm(y - rows.length), maxY: cm(y + 2),
+    };
+  });
+  return { ...walkBoundsFromWorld(course.world, course.pxPerMeter), buildings };
+}
+
+function pondRadius(w: number, h: number) {
+  return Math.min(8, Math.floor(Math.min(w, h) / 3));
+}
+
+export function inPond(px: number, py: number, ponds: HoleDef["water"]) {
+  return ponds.some(({ x, y, w, h }) => inRoundRect(px, py, x, y, w, h, pondRadius(w, h)));
+}
+
 export function paintWaterPond(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   const bank = 5;
-  const r = Math.min(8, Math.floor(Math.min(w, h) / 3));
+  const r = pondRadius(w, h);
   const bankR = r + 2;
   for (let py = y - bank; py < y + h + bank; py += 1) {
     for (let px = x - bank; px < x + w + bank; px += 1) {
