@@ -32,7 +32,7 @@ En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: sikt
 
 Gång, när kastläget är av:
 
-- `P` eller tryck på XP-rutan för färdigheter. Välj med upp och ner. Enter höjer vald färdighet. Varje nivå ger en poäng. XP och val sparas per profil i webbläsaren.
+- `P` eller tryck på spelarens statistik i lobbyn eller XP-rutan på banan. Visa nuvarande värde och nästa förbättring före köp med poäng. Välj med upp och ner. Enter höjer vald färdighet. Varje nivå ger en poäng. XP och val sparas per profil i webbläsaren.
 
 - Pilar: gå upp, ner, vänster, höger. Åtta riktningar om två pilar hålls inne. D-pad till vänster på skärmen gör samma sak (håll inne).
 - `C` eller knappen KLÄDER: kläder. Upp och ner (eller klick på rad) väljer mössa, hår, tröja, byxor eller skor. Vänster och höger, knapparna `<` `>` eller färgrutorna byter färg. Mössa har också **INGEN** och köpta hattar. Enter eller SPARA sparar. Esc, `C` eller STÄNG stänger och sparar.
@@ -292,6 +292,10 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 - [x] Redo-yta för gruppen (toggle + `buildReadyGroup` → host STARTA).
 
 ### Fas 7 — Online-runda
+
+- Testa en gemensam runda med två separata klienter. Visa andra spelares väskor på ryggen, öppna på marken vid discval och stängda på marken vid kast. Håll namn, discar och kast synkade även vid hålbyte och återbesök i rummet.
+- Visa samtliga korgar med hålnummer i banvärlden och på kartan (Q eller KARTA) och markera aktuell korg. Bara aktuell korg räknas vid kast.
+
 
 - [x] Rum med kod. Gruppen syns på hålet. Samma flykt hos alla.
 - [x] Samma turmarkering och hålspärr som på plats (`turnPlayerId`, `canStartNextHole`, `startNextHole`). Flera kast kan vara i luften.

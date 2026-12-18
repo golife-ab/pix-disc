@@ -1,11 +1,18 @@
+import { isDiscId, type BagDisc } from "@/content/discs";
 import { wrapLook, type ClothesLook } from "@/profile/clothes";
 
 /** Pose / frame mirrors Phaser player sprites without importing Phaser. */
 export type PresencePose = "front" | "back" | "side";
 export type PresenceFrame = "idle" | "stepA" | "stepB" | "hold" | "windup" | "release";
 
+type Equipment = {
+  bagState?: "worn" | "open" | "ground";
+  bagSlots?: number;
+  discId?: BagDisc["id"];
+};
+
 /** Live seat body under `pixdisc/rooms/{code}/presence/{uid}`. */
-export type RoomPresence = {
+export type RoomPresence = Equipment & {
   uid: string;
   x: number;
   y: number;
@@ -24,7 +31,7 @@ export type RoomPresence = {
 export type RoomPresenceDraft = Omit<RoomPresence, "at">;
 
 /** Flat RTDB write shape (clothes indices at top level). */
-export type RoomPresenceRecord = {
+export type RoomPresenceRecord = Equipment & {
   x: number;
   y: number;
   pose: PresencePose;
@@ -86,6 +93,9 @@ export function parseRoomPresence(uid: string, raw: unknown): RoomPresence | nul
   const at = typeof value.at === "string" ? value.at : "";
   return {
     uid,
+    bagState: value.bagState === "open" || value.bagState === "ground" ? value.bagState : "worn",
+    bagSlots: value.bagSlots === 10 || value.bagSlots === 16 ? value.bagSlots : 5,
+    discId: isDiscId(value.discId) ? value.discId : "fairway",
     x: value.x,
     y: value.y,
     pose: value.pose,
@@ -113,6 +123,9 @@ export function parseRoomPresenceMap(raw: unknown): RoomPresence[] {
 export function roomPresenceRecord(draft: RoomPresenceDraft, at: string): RoomPresenceRecord {
   const clothes = wrapLook(draft.clothes);
   return {
+    bagState: draft.bagState ?? "worn",
+    bagSlots: draft.bagSlots ?? 5,
+    discId: draft.discId ?? "fairway",
     x: draft.x,
     y: draft.y,
     pose: draft.pose,
@@ -137,6 +150,9 @@ export function presenceFingerprint(draft: RoomPresenceDraft): string {
   return [
     Math.round(draft.x),
     Math.round(draft.y),
+    draft.bagState,
+    draft.bagSlots,
+    draft.discId,
     draft.pose,
     draft.facingLeft ? "L" : "R",
     draft.frame,

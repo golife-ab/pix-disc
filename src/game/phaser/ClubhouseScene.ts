@@ -376,7 +376,7 @@ export class ClubhouseScene extends Phaser.Scene {
           })),
         };
         const playing = roomAfterHostStart(stubRoom);
-        const patched = await backend.patch(playing);
+        const patched = await backend.patch(playing, true);
         launch = {
           ...launchFromRoom(patched, this.profile.profileId),
           seats: orderedIds.map((uid, i) => ({ uid, name: orderedNames[i] ?? "SPELARE" })),

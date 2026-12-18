@@ -1,3 +1,4 @@
+import { createCourseMap, drawMapButton, MAP_BUTTON } from "./courseMap";
 import { paintWornBag, paintGroundBag, bagOnGround } from "./models";
 import Phaser from "phaser";
 import { getIdToken, persistProfile } from "@/cloud/firebase-client";
@@ -69,7 +70,7 @@ import {
 import type { LaunchConfig } from "@/game/sim/lobby";
 import { lobbyResumeHome } from "@/game/sim/lobby-resume";
 import { resultsLaunchFromRound } from "@/game/sim/round-results";
-import { drawSkills, skillHit } from "./skillHud";
+import { drawSkills, skillHit, UPGRADE_X } from "./skillHud";
 import { readProgress, saveProgress, holeXp, upgrade, SKILLS, release, INITIAL, powerLimit, type Progress } from "../sim/skills";
 import { isPutt, puttPower, simulateThrow, type Flight } from "@/game/sim/flight";
 import { pushOutOfTrees, trunkRadiusCm } from "@/game/sim/trees";
@@ -262,6 +263,7 @@ export class PracticeScene extends Phaser.Scene {
   private hyzer = 0;
   private nose = 0;
   private progress: Progress = INITIAL;
+  private map!: ReturnType<typeof createCourseMap>;
   private skillsOpen = false;
   private skillCursor = 0;
   private roundXp = 0;
@@ -303,6 +305,7 @@ export class PracticeScene extends Phaser.Scene {
   private remoteFlights: RemoteFlight[] = [];
   private remoteFlightVisuals = new Map<string, RemoteFlightVisual>();
   private remoteSeats = new Map<string, RemoteSeatVisual>();
+  private shopping = false;
   private lastPresencePublishAt = 0;
   private roundUnsub: (() => void) | null = null;
   private roomHoleIndex = 0;
@@ -331,7 +334,7 @@ export class PracticeScene extends Phaser.Scene {
   private discShadow!: Phaser.GameObjects.Image;
   private heldDisc!: Phaser.GameObjects.Image;
   private heldShadow!: Phaser.GameObjects.Image;
-  private basketSprite!: Phaser.GameObjects.Image;
+  private baskets: Phaser.GameObjects.Image[] = [];
   private treeSprites: Phaser.GameObjects.Image[] = [];
   private worldGfx!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Graphics;
@@ -363,6 +366,7 @@ export class PracticeScene extends Phaser.Scene {
     n: Phaser.Input.Keyboard.Key;
     f: Phaser.Input.Keyboard.Key;
     m: Phaser.Input.Keyboard.Key;
+    q: Phaser.Input.Keyboard.Key;
     p: Phaser.Input.Keyboard.Key;
     r: Phaser.Input.Keyboard.Key;
   };
@@ -398,6 +402,17 @@ export class PracticeScene extends Phaser.Scene {
   private build() {
     this.paintedDiscKey = "";
     this.paintedKey = "";
+    this.shopping = false;
+    this.waterFlashUntil = 0;
+    this.korgUntil = 0;
+    this.achievementFlashUntil = 0;
+    this.gateFlashUntil = 0;
+    this.hintFlashUntil = 0;
+    this.localThrowAt = null;
+    this.seenThrowIds.clear();
+    this.pendingThrows = [];
+    this.roomHoleIndex = 0;
+    this.lastPresencePublishAt = 0;
     this.lastThrowReplay = null;
     this.replaying = false;
     this.profile = this.registry.get("profile") as Profile;
@@ -446,12 +461,11 @@ export class PracticeScene extends Phaser.Scene {
     this.heldShadow = this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false);
     this.heldDisc = this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false);
     this.applyDiscView(REST_DISC_VIEW);
-    this.basketSprite = this.add
-      .image(this.layout.basket.x, this.layout.basket.y, "basket")
-      .setOrigin(0.5, 1)
-      .setDepth(this.layout.basket.y);
-    this.spawnTrees();
+    this.baskets = this.course.holes.map(({ basket }) =>
+      this.add.image(basket.x, basket.y, "basket").setOrigin(0.5, 1).setDepth(basket.y)
+    );
 
+    this.map = createCourseMap(this, this.course);
     this.worldGfx = this.add.graphics();
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(10000);
 
@@ -499,6 +513,7 @@ export class PracticeScene extends Phaser.Scene {
       n: Phaser.Input.Keyboard.KeyCodes.N,
       f: Phaser.Input.Keyboard.KeyCodes.F,
       m: Phaser.Input.Keyboard.KeyCodes.M,
+      q: Phaser.Input.Keyboard.KeyCodes.Q,
       p: Phaser.Input.Keyboard.KeyCodes.P,
       r: Phaser.Input.Keyboard.KeyCodes.R,
     }) as PracticeScene["keys"];
@@ -563,6 +578,7 @@ export class PracticeScene extends Phaser.Scene {
       this.clearRemoteSeats();
     });
     this.events.on(Phaser.Scenes.Events.WAKE, () => {
+      this.shopping = false;
       // Shop sleeps practice — restore wallet/clothes after buys, republish course presence.
       this.profile = this.registry.get("profile") as Profile;
       this.setBag({ ...this.bag, discs: bagDiscs(this.profile.owned) });
@@ -589,6 +605,10 @@ export class PracticeScene extends Phaser.Scene {
       activePlayerId: this.group?.activePlayerId ?? null,
       turnPlayerId: this.group ? turnPlayerId(this.group) : null,
       remoteSeatUids: [...this.remoteSeats.keys()],
+      mapOpen: this.map.terrain.visible,
+      basketCount: this.baskets.filter(basket => basket.visible && basket.active).length,
+      remoteBags: [...this.remoteSeats.values()].map(({presence}) => presence.bagState),
+      remoteDiscs: [...this.remoteSeats.values()].map(({presence}) => presence.discId),
       remoteFlightCount: this.remoteFlights.length,
       seenThrowCount: this.seenThrowIds.size,
       pendingThrowCount: this.pendingThrows.length,
@@ -660,6 +680,13 @@ export class PracticeScene extends Phaser.Scene {
     saveProgress(window.localStorage, this.profile.profileId, next);
   }
 
+  private toggleMap() {
+    this.padArmed = false;
+    this.input.keyboard?.resetKeys();
+    if (this.map.terrain.visible) this.map.hide();
+    else this.map.terrain.setVisible(true);
+  }
+
   private toggleSkills() {
     this.skillsOpen = !this.skillsOpen;
     this.padArmed = false;
@@ -669,6 +696,13 @@ export class PracticeScene extends Phaser.Scene {
   update(time: number, delta: number) {
     const dt = delta / 1000;
     if (this.renaming) return;
+    if (Phaser.Input.Keyboard.JustDown(this.keys.q) && this.mode === "walk" && !this.skillsOpen) this.toggleMap();
+    if (this.map.terrain.visible) {
+      if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.toggleMap();
+      this.advanceRemoteFlights(time);
+      this.drawHud(time);
+      return;
+    }
     if (Phaser.Input.Keyboard.JustDown(this.keys.p) && this.mode === "walk") this.toggleSkills();
     if (this.skillsOpen) {
       const down = Phaser.Input.Keyboard.JustDown;
@@ -1086,6 +1120,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private beginHole(index: number, teleport: boolean) {
+    this.lastThrowReplay = null;
     this.holeIndex = index;
     this.layout = this.course.holes[index]!;
     const teeCm = { x: this.pxToCm(this.layout.tee.x), y: this.pxToCm(this.layout.tee.y) };
@@ -1125,7 +1160,7 @@ export class PracticeScene extends Phaser.Scene {
     this.hyzer = 0;
     this.nose = 0;
     this.mode = "walk";
-    this.basketSprite.setPosition(this.layout.basket.x, this.layout.basket.y).setDepth(this.layout.basket.y);
+    this.baskets.forEach((basket, i) => basket.setAlpha(i === index ? 1 : 0.8));
     this.spawnTrees();
     this.applyActiveRuntime();
     this.publishRoomHoleIndex();
@@ -1231,6 +1266,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private openShop() {
+    this.shopping = true;
     const launch = this.registry.get("launch") as LaunchConfig | undefined;
     const shopLaunch: ShopLaunch = {
       roomCode: this.online && launch?.roomCode ? launch.roomCode : null,
@@ -1447,6 +1483,11 @@ export class PracticeScene extends Phaser.Scene {
       return;
     }
     if (this.mode === "walk") {
+      const { x, y, w, h } = MAP_BUTTON;
+      if (this.map.terrain.visible || (!this.skillsOpen && at.x >= x && at.x < x + w && at.y >= y && at.y < y + h)) {
+        this.toggleMap();
+        return;
+      }
       const hit = skillHit(at.x, at.y, this.skillsOpen);
       if (hit === "toggle") {
         this.toggleSkills();
@@ -1455,7 +1496,7 @@ export class PracticeScene extends Phaser.Scene {
       if (this.skillsOpen) {
         if (hit) {
           this.skillCursor = SKILLS.indexOf(hit);
-          this.updateProgress(upgrade(this.progress, hit));
+          if (at.x >= UPGRADE_X) this.updateProgress(upgrade(this.progress, hit));
         }
         return;
       }
@@ -1783,7 +1824,12 @@ export class PracticeScene extends Phaser.Scene {
       return;
     }
     const player = this.group.players.find((p) => p.id === entry.uid);
-    if (!player || player.complete || player.inFlight) return;
+    if (!player || player.complete) return;
+    if (player.inFlight) {
+      // A late join or delayed tee change can deliver several throws at once.
+      this.pendingThrows.push(entry);
+      return;
+    }
     const disc = discFromId(entry.discId);
     const previousLie = { ...player.lie };
     this.group = recordPlayerThrow(this.group, entry.uid);
@@ -1874,6 +1920,7 @@ export class PracticeScene extends Phaser.Scene {
       this.destroyRemoteFlightVisual(remote.id);
     }
     this.remoteFlights = airborne;
+    this.flushPendingThrows();
     this.finishRoundIfReady();
   }
 
@@ -1946,7 +1993,8 @@ export class PracticeScene extends Phaser.Scene {
   private localPresenceDraft(): RoomPresence {
     const frame = this.resolvePlayerFrame() as PresenceFrame;
     const look = lookFromProfile(this.profile);
-    const showLie = !this.bag.holding && !this.discInBasket;
+    const showLie = this.mode !== "fly" && !this.discInBasket && (!this.bag.holding || !this.obRetrieved);
+    const landed = this.runtimes.get(this.group.activePlayerId)?.bagSlot;
     return {
       uid: this.youUid ?? this.profile.profileId,
       x: this.playerX,
@@ -1954,6 +2002,9 @@ export class PracticeScene extends Phaser.Scene {
       pose: this.pose,
       facingLeft: this.facingLeft,
       frame,
+      bagState: this.mode === "bag" ? "open" : bagOnGround(this.mode) ? "ground" : "worn",
+      bagSlots: this.profile.bagSlots,
+      discId: showLie && landed !== undefined ? this.bag.discs[landed]?.id ?? this.selectedDisc.id : this.selectedDisc.id,
       clothes: look,
       holding: this.bag.holding,
       lieX: showLie ? this.discCm.x : null,
@@ -1964,6 +2015,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private publishLocalPresence(force: boolean, time = 0) {
+    if (this.shopping) return;
     if (!this.online || !this.presenceSync || !this.youUid) return;
     if (!force && time - this.lastPresencePublishAt < 80) return;
     this.lastPresencePublishAt = time || this.time.now;
@@ -2020,38 +2072,55 @@ export class PracticeScene extends Phaser.Scene {
     const { presence } = visual;
     const flip = presence.facingLeft && presence.pose === "side";
     const c = presence.clothes;
-    const key = `${presence.pose}:${flip ? "L" : "R"}:${presence.frame}:${c.hat}:${c.hair}:${c.shirt}:${c.pants}:${c.shoes}`;
+    const key = `${presence.bagState}:${presence.bagSlots}:${presence.discId}:${presence.pose}:${flip ? "L" : "R"}:${presence.frame}:${c.hat}:${c.hair}:${c.shirt}:${c.pants}:${c.shoes}`;
     if (key === visual.paintedKey) return;
     visual.paintedKey = key;
     const ctx = visual.canvas.getContext("2d");
     if (!ctx) return;
-    paintPlayer(ctx, presence.pose, resolveClothes(c), presence.frame as PlayerFrame);
+    paintPlayer(ctx, presence.pose, { ...resolveClothes(c), checkingBag: presence.bagState === "open" }, presence.frame);
+    if (presence.bagState === "worn") paintWornBag(ctx, presence.pose, presence.bagSlots ?? 5);
+    const mold = presence.discId ?? "fairway";
+    const discKey = "seat-disc-" + mold;
+    if (!this.textures.exists(discKey)) {
+      const texture = this.textures.createCanvas(discKey, DISC_SIZE, DISC_SIZE);
+      if (!texture) throw new Error("Discen fick ingen textur.");
+      paintDisc(texture.context, REST_DISC_VIEW, mold);
+      texture.refresh();
+    }
+    visual.heldDisc.setTexture(discKey);
+    visual.lieDisc.setTexture(discKey);
     visual.texture.refresh();
     visual.player.setFlipX(flip);
   }
 
   private placeRemoteSeats() {
+    let seat = 0;
     for (const visual of this.remoteSeats.values()) {
       const { presence } = visual;
       const x = this.cmToPx(presence.x);
       const y = this.cmToPx(presence.y);
-      this.placeAvatar(visual.player, visual.shadow, x, y);
+      // Separate overlapping avatars at the tee without moving the actual lie.
+      const close = Math.abs(x - this.cmToPx(this.playerX)) < 16 && Math.abs(y - this.cmToPx(this.playerY)) < 15;
+      const avatarX = close ? x + (seat === 1 ? -30 : 30) : x;
+      const avatarY = close && seat === 2 ? y + 32 : y;
+      this.placeAvatar(visual.player, visual.shadow, avatarX, avatarY);
+      if (close) seat++;
 
       const bakedDisc =
         presence.frame === "hold" || presence.frame === "windup" || presence.frame === "release";
-      if (presence.holding && !bakedDisc) {
+      if (presence.holding && !bakedDisc && presence.bagState === "worn") {
         const side = presence.facingLeft ? -5 : 5;
-        const hx = x + (presence.pose === "side" ? side : 4);
-        const hy = y - 10;
-        visual.heldShadow.setPosition(hx, hy + 2).setDepth(y + 1).setVisible(true);
-        visual.heldDisc.setPosition(hx, hy).setDepth(y + 2).setVisible(true);
+        const hx = avatarX + (presence.pose === "side" ? side : 4);
+        const hy = avatarY - 10;
+        visual.heldShadow.setPosition(hx, hy + 2).setDepth(avatarY + 1).setVisible(true);
+        visual.heldDisc.setPosition(hx, hy).setDepth(avatarY + 2).setVisible(true);
       } else {
         visual.heldDisc.setVisible(false);
         visual.heldShadow.setVisible(false);
       }
 
       if (
-        !presence.holding &&
+        !this.remoteFlights.some(f => f.playerId === visual.uid) &&
         !presence.discInBasket &&
         presence.lieX !== null &&
         presence.lieY !== null
@@ -2299,22 +2368,33 @@ export class PracticeScene extends Phaser.Scene {
 
   private drawNameplates() {
     const localName = this.rosterNameFor(this.youUid ?? this.group.activePlayerId);
-    drawNameplate(this.worldGfx, localName, this.playerX, this.playerY, { you: true });
+    if (this.online) drawNameplate(this.worldGfx, localName, this.cmToPx(this.playerX), this.cmToPx(this.playerY) - 5, { you: true });
     for (const visual of this.remoteSeats.values()) {
       const name = this.rosterNameFor(visual.uid);
-      drawNameplate(
-        this.worldGfx,
-        name,
-        this.cmToPx(visual.presence.x),
-        this.cmToPx(visual.presence.y),
-        { you: false },
-      );
+      const { x, y } = visual.player;
+      const { bagState, bagSlots } = visual.presence;
+      if (bagState === "open" || bagState === "ground") {
+        paintGroundBag(this.worldGfx, x + (visual.presence.x < this.pxToCm(18) ? 11 : -11), y, bagSlots ?? 5, bagState === "open");
+      }
+      const overlap = Math.abs(x - this.player.x) < 65 && Math.abs(y - this.player.y) < 14;
+      drawNameplate(this.worldGfx, name, x, y - (overlap ? 20 : 5), { you: false });
     }
   }
 
   private drawAim() {
     this.worldGfx.clear();
     this.drawMandoMarkers();
+    for (const [i, hole] of this.course.holes.entries()) {
+      const { x, y } = hole.basket;
+      const label = String(hole.number);
+      const active = i === this.holeIndex;
+      paintTextOutlined(this.worldGfx, label, x - 3 * label.length, y - BASKET_H - 8,
+        active ? 0xffdf75 : 0xfff8ec, 0x1a1420);
+      if (active) {
+        this.worldGfx.fillStyle(0xffdf75, 1);
+        this.worldGfx.fillRect(x - 5, y - BASKET_H, 10, 1);
+      }
+    }
     if (this.obMark && !this.obRetrieved) {
       const mx = this.cmToPx(this.obMark.x);
       const my = this.cmToPx(this.obMark.y);
@@ -2416,35 +2496,7 @@ export class PracticeScene extends Phaser.Scene {
       );
     }
 
-    // Brief flashes first; status toast draws last so it keeps the corner.
-    if (time < this.waterFlashUntil) {
-      drawToast(this.hud, "VATTEN +1");
-    }
-    if (time < this.korgUntil) {
-      drawToast(this.hud, "KORG");
-    }
-
-    if (this.roundDone) {
-      const best =
-        this.personalBest ?? loadBest(window.localStorage, this.scorecard.courseId);
-      const bestLine = best
-        ? `BÄSTA ${best.total} (${best.toPar >= 0 ? "+" : ""}${best.toPar})`
-        : null;
-      const earned = klirrForFinishedRound(this.scorecard);
-      drawToast(
-        this.hud,
-        `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`,
-        earned > 0 ? `+${earned} KLIRR` : bestLine,
-      );
-    } else if (shouldAllowAdvance(this.group)) {
-      const done =
-        this.group.players.length === 1
-          ? `HÅLET KLART  ${this.activePlayer().strokes} SLAG`
-          : "ALLA KLARA";
-      drawToast(this.hud, done);
-    } else if (this.activePlayer().complete) {
-      drawToast(this.hud, `${this.activePlayer().name.toUpperCase()} KLAR`);
-    }
+    if (this.mode === "walk") this.drawStatus(time);
 
     if (this.mode === "clothes") {
       drawClothesPanel(
@@ -2467,10 +2519,47 @@ export class PracticeScene extends Phaser.Scene {
       if (!this.online) drawButtons(this.hud, this.courseHudButtons());
       drawButtons(this.hud, [replayButton(Boolean(this.lastThrowReplay), y)]);
     }
-    if (time < this.achievementFlashUntil && this.achievementFlashLabel) {
-      drawToast(this.hud, this.achievementFlashLabel, "PRESTATION");
+
+    if (this.mode === "walk") {
+      drawMapButton(this.hud);
+      drawSkills(this.hud, this.progress, this.skillsOpen, this.skillCursor);
+      if (this.map.terrain.visible) {
+        const others = [...this.remoteSeats.values()].map(({ presence }) =>
+          ({ x: this.cmToPx(presence.x), y: this.cmToPx(presence.y) }));
+        this.map.show(this.hud, this.holeIndex, this.player, others);
+      }
     }
-    if (this.mode === "walk") drawSkills(this.hud, this.progress, this.skillsOpen, this.skillCursor);
+  }
+
+  private drawStatus(time: number) {
+    const achievement = time < this.achievementFlashUntil && this.achievementFlashLabel;
+    if (achievement) {
+      drawToast(this.hud, achievement, "PRESTATION");
+    } else if (time < this.waterFlashUntil) {
+      drawToast(this.hud, "VATTEN +1");
+    } else if (time < this.korgUntil) {
+      drawToast(this.hud, "KORG");
+    } else if (this.roundDone) {
+      const best =
+        this.personalBest ?? loadBest(window.localStorage, this.scorecard.courseId);
+      const bestLine = best
+        ? `BÄSTA ${best.total} (${best.toPar >= 0 ? "+" : ""}${best.toPar})`
+        : null;
+      const earned = klirrForFinishedRound(this.scorecard);
+      drawToast(
+        this.hud,
+        `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`,
+        earned > 0 ? `+${earned} KLIRR` : bestLine,
+      );
+    } else if (shouldAllowAdvance(this.group)) {
+      const done =
+        this.group.players.length === 1
+          ? `HÅLET KLART  ${this.activePlayer().strokes} SLAG`
+          : "ALLA KLARA";
+      drawToast(this.hud, done);
+    } else if (this.activePlayer().complete) {
+      drawToast(this.hud, `${this.activePlayer().name.toUpperCase()} KLAR`);
+    }
   }
 
   private scoreHud(): ScoreHud {
@@ -2530,7 +2619,7 @@ export class PracticeScene extends Phaser.Scene {
       return ["GÅ TILL NÄSTA TEE  SPACE"];
     }
     if (shouldAllowAdvance(this.group)) return ["SPACE NYTT HÅL"];
-    if (this.activePlayer().complete) return ["T BYTER  VÄNTA PÅ ALLA"];
+    if (this.activePlayer().complete) return [this.online ? "VÄNTA PÅ ALLA" : "T BYTER  VÄNTA PÅ ALLA"];
     if (this.discInBasket) return ["I KORGEN"];
     return [lieWalkHint(this.walkAction())];
   }
