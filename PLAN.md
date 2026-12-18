@@ -74,7 +74,7 @@ Turordning följer PDGA 802.02 (away). Sim: `turnPlayerId`, `startPlayerThrow` /
 - Omkast från samma läge (vatten, 802.02.D): samma spelare behåller turen.
 - Turmarkeringen tvingar inte vem som får kasta (802.02.E). Den visar bara turen.
 
-Ett nytt hål kan inte påbörjas förrän alla är klara med det pågående. Klar betyder att discen ligger i korgen. Man får gå mot nästa tee, men utkastet där är stängt tills alla är klara. Nästa hål skapas med `startNextHole` (samma id, ny tee-ordning).
+Ett nytt hål kan inte påbörjas förrän alla är klara med det pågående. Klar betyder att discen ligger i korgen. Efter hålet visas resultat, XP och vägen till nästa tee. Man får gå dit direkt. Inom 1,5 m från tee öppnas nästa hål automatiskt när alla är klara. Space börjar då sikta. Nästa hål skapas med `startNextHole` (samma id, ny tee-ordning).
 
 ## Kastmodell
 

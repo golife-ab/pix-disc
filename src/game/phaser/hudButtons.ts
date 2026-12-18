@@ -170,7 +170,7 @@ export function playActionButtons(input: {
       w: 72,
       h: 16,
       label: input.spaceLabel ?? "KAST",
-      shortcut: input.bagOpen ? "ENTER" : "SPACE",
+      shortcut: input.bagOpen ? "ENTER" : input.spaceEnabled === false ? "" : "SPACE",
       enabled: input.mode === "bag" ? true : (input.spaceEnabled ?? true),
     },
     { id: "bag", x: 78, y, w: 64, h: 16, label: "VÄSKA", shortcut: "V", enabled: true, selected: input.bagOpen },

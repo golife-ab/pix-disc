@@ -34,15 +34,17 @@ export function createCourseMap(scene: Phaser.Scene, course: CourseDef) {
       terrain.setVisible(false);
       marks.clear();
     },
-    show(g: PixelGfx, current: number, local: WorldPoint, others: WorldPoint[]) {
+    show(g: PixelGfx, current: number, local: WorldPoint, others: WorldPoint[], toTee = false) {
       terrain.setVisible(true);
       marks.clear();
       drawWindow(g, 21, 12, 470, 264);
-      paintText(g, `KARTA   HÅL ${course.holes[current]!.number}   PAR ${course.holes[current]!.par}`, 34, 22, UI.navy);
+      const next = toTee ? course.holes[current + 1] : undefined;
+      const target = next ?? course.holes[current]!;
+      paintText(g, `KARTA   ${next ? "TEE" : "HÅL"} ${target.number}   PAR ${target.par}`, 34, 22, UI.navy);
       paintText(g, "Q  STÄNG", 418, 22, UI.rust);
       paintText(g, "DU", 47, 259, UI.navy);
       paintText(g, "MEDSPELARE", 105, 259, UI.navy);
-      paintText(g, "AKTUELL KORG", 214, 259, UI.navy);
+      paintText(g, next ? "NÄSTA TEE" : "AKTUELL KORG", 214, 259, UI.navy);
       for (const [px, color] of [[35, UI.sky], [93, UI.rust], [202, UI.gold]] as const) {
         g.fillStyle(color);
         g.fillRect(px, 259, 7, 7);
@@ -53,10 +55,15 @@ export function createCourseMap(scene: Phaser.Scene, course: CourseDef) {
         const px = x(hole.basket.x) + 28;
         const py = y(hole.basket.y) + 37;
         const label = String(hole.number);
-        const active = index === current;
+        const active = !next && index === current;
         const left = px > 462 ? px - 16 : px + 7;
         if (active) marks.fillStyle(UI.gold).fillRect(px + 1, py - 6, 4, 3);
         paintTextOutlined(marks, label, left, py - 8, active ? 0xffdf75 : UI.paper, UI.ink);
+      }
+      if (next) {
+        marker(next.tee, UI.gold);
+        const left = Math.max(34, Math.min(436, x(next.tee.x) + 10));
+        paintTextOutlined(marks, `TEE ${next.number}`, left, Math.max(41, y(next.tee.y) + 23), 0xffdf75, UI.ink);
       }
     },
   };
