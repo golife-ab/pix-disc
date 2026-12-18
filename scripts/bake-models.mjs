@@ -8,6 +8,7 @@ const models = {
   bag: [22, 20],
   "tour-bag": [26, 20],
   "gold-hat": [24, 19],
+  "sun-hat": [28, 19],
   counter: [60, 30],
   crate: [22, 18],
   bulletin: [120, 40],
@@ -193,10 +194,19 @@ for (const [id, model, ...settings] of [
   ["fir", "spruce", 34, 54, 10, 0x163820],
   ["maple", "oak", 40, 58, 12, 0x163820],
   ["driver", "flyer", 28, 22, 38],
+  ["groundStarter", "satchel", 12, 12],
+  ["groundRound", "bag", 13, 12],
+  ["groundTour", "tour-bag", 14, 12],
   ["tote", "satchel", 6, 6],
   ["sling", "bag", 7, 7],
   ["pack", "tour-bag", 8, 8],
 ]) {
   sheet[id] = bake(readMesh("assets/sculta/" + model + ".glb"), ...settings);
 }
+// Same camera and framing when trying on a shop hat or choosing no cap.
+const bare = readMesh("assets/sculta/player.glb");
+for (const part of bare) {
+  if (["hat", "cream", "logo"].includes(part.name)) part.indices = [];
+}
+sheet.bare = bake(bare, ...models.player);
 writeFileSync("src/game/phaser/modelSprites.json", JSON.stringify(sheet, null, 2) + "\n");

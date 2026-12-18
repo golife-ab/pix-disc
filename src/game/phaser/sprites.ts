@@ -3,6 +3,7 @@
 // Palette keys: `h` hat, `a` hair, `t` shirt, `n` pants, `b` shoes.
 // `d` is a baked disc blob on hold / windup frames only.
 
+import { HAT_GOLD, HAT_NONE, HAT_SUN } from "@/profile/clothes";
 import {
   discColorsFor,
   discRows,
@@ -289,6 +290,26 @@ const SIDE_RELEASE = sheet([
   "................",
 ]);
 
+// Kneel beside the bag, leaning forward with both hands on the open flap.
+const CHECK_BAG = sheet([
+  "................",
+  "................",
+  ".......ohhhhho..",
+  "......oahhhhhho.",
+  "......oahhhhhho.",
+  "......oaassssso.",
+  ".....otaaasseoo.",
+  "....otttasssso..",
+  "...otttttosso...",
+  "...onttttttttss.",
+  "..oonnnttttoss..",
+  "..obnnnnnnno....",
+  "..obbooonnno....",
+  "....oo..obbbbo..",
+  "........oooooo..",
+  "................",
+]);
+
 export type Pose = "front" | "back" | "side";
 export type WalkFrame = "idle" | "stepA" | "stepB";
 export type PlayerFrame = WalkFrame | "hold" | "windup" | "release";
@@ -406,6 +427,8 @@ export type PlayerPaint = {
   hair?: string;
   pants?: string;
   shoes?: string;
+  hatIndex?: number;
+  checkingBag?: boolean;
 };
 
 const PLAYER_FRAMES: readonly PlayerFrame[] = ["idle", "stepA", "stepB", "hold", "windup", "release"];
@@ -421,7 +444,7 @@ export function paintPlayer(
   hatOrFrame: string | PlayerFrame = "idle",
   frame: PlayerFrame = "idle",
 ) {
-  const paint: Required<PlayerPaint> =
+  const paint =
     typeof shirtOrPaint === "object"
       ? {
           shirt: shirtOrPaint.shirt,
@@ -446,7 +469,9 @@ export function paintPlayer(
         ? hatOrFrame
         : frame;
 
-  paintSprite(ctx, playerRows(pose, resolvedFrame), {
+  const checking = typeof shirtOrPaint === "object" && shirtOrPaint.checkingBag;
+  const rows = checking ? CHECK_BAG : playerRows(pose, resolvedFrame);
+  paintSprite(ctx, rows, {
     h: paint.hat,
     a: paint.hair,
     t: paint.shirt,
@@ -457,6 +482,42 @@ export function paintPlayer(
     e: PLAYER_COLORS.e,
     d: PLAYER_COLORS.d,
   });
+  if (typeof shirtOrPaint !== "object" || shirtOrPaint.hatIndex === undefined) return;
+  const hat = shirtOrPaint.hatIndex;
+  const cy = checking ? 1 : 0;
+  const cx = checking ? 10 : pose !== "side" ? 8 : resolvedFrame === "windup" ? 6 : resolvedFrame === "release" ? 8 : 7;
+  if (hat === HAT_GOLD) {
+    ctx.fillStyle = "#ffed92";
+    ctx.fillRect(cx - 1, cy, 3, 2);
+    ctx.fillStyle = "#cc701b";
+    ctx.fillRect(cx - 5, cy + 3, 10, 1);
+    ctx.fillStyle = "#ffe995";
+    ctx.fillRect(cx - 4, cy + 2, 8, 1);
+  } else if (hat === HAT_SUN) {
+    ctx.fillStyle = "#142842";
+    ctx.fillRect(cx - 5, cy + 2, 10, 1);
+    ctx.fillStyle = "#176469";
+    ctx.fillRect(cx - 6, cy + 3, 12, 1);
+    ctx.fillStyle = "#ffd73e";
+    ctx.fillRect(cx + 2, cy + 2, 2, 1);
+  } else if (hat !== HAT_NONE) {
+    ctx.fillStyle = "#fff1bd";
+    ctx.fillRect(cx + (pose === "side" ? 2 : -1), cy + 1, 2, 2);
+    if (pose === "side") {
+      ctx.fillStyle = paint.hat;
+      ctx.fillRect(cx + 3, cy + 3, 3, 1);
+    }
+  }
+  if (pose === "back") {
+    ctx.fillStyle = paint.hair;
+    ctx.fillRect(4, 4, 8, 3);
+  } else if (!checking) {
+    ctx.fillStyle = "#ef8860";
+    ctx.fillRect(cx - 2, 6, 2, 1);
+    if (pose === "front") ctx.fillRect(10, 6, 2, 1);
+    ctx.fillStyle = "#ffda6d";
+    ctx.fillRect(cx + 1, 8, 1, 1);
+  }
 }
 
 export function paintDisc(

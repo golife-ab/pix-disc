@@ -41,7 +41,7 @@ In-game bana är `worldArt.ts` — krispa pixlar, mint-gräs, 1 px kanter. Inte 
 
 ## Spelgrafik från modellerna
 
-De sju studierna ovan ligger kvar som referens. Spelet använder 22 nya Sculta-scener med 31 projektioner. Varje modell har redigerbar källa och en GLB i den här katalogen. [Byggskriptet](../../scripts/bake-models.mjs) anger storlek, kameravinkel och kontur per projektion.
+De sju studierna ovan ligger kvar som referens. Spelet använder 23 nya Sculta-scener med 36 projektioner. Varje modell har redigerbar källa och en GLB i den här katalogen. [Byggskriptet](../../scripts/bake-models.mjs) anger storlek, kameravinkel och kontur per projektion.
 
 | Plats | Sculta-källor |
 | --- | --- |
