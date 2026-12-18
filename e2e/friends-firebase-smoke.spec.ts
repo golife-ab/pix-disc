@@ -20,6 +20,7 @@ type LobbyE2e = {
   playerUid: string;
   playerName: string;
   joinCode: string;
+  inClubhouse: boolean;
   roomCode: string | null;
   roomNetwork: string | null;
   roomHost: boolean | null;
@@ -236,9 +237,19 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     expect(hostSeats.length).toBeGreaterThanOrEqual(2);
     await shot(host, "04-host-sees-joiner.png");
 
-    // Host START (room cursor on start)
+    for (const page of [host, guest]) {
+      await expect.poll(async () => (await readLobby(page)).inClubhouse).toBe(true);
+    }
+    await tapView(guest, 256, 72);
+    await tapKey(guest, "2");
+    expect((await readLobby(host)).courseId).toBe("practice");
+    await tapKey(guest, "Escape");
     await focusGame(host);
-    await tapKey(host, "b");
+    await tapKey(host, "ArrowUp", 2100);
+    await tapKey(host, "Space");
+    await shot(host, "04-course-menu.png");
+    await tapKey(host, "ArrowDown");
+    await tapKey(host, "Enter");
     await expect.poll(async () => (await readLobby(guest)).courseId).toBe("jarva-front9");
     await expect.poll(async () => (await readLobby(host)).confirming).toBe(false);
     await tapKey(host, "1");

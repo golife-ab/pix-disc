@@ -191,7 +191,8 @@ Första skärmen är en **lobby**. Skapa rum och gå med är vänner-bara (fyrbo
 Klubbhuset är ett golv att gå på.
 
 - Dörr in till butiken.
-- **Anslagstavla.** Gå fram till den och tryck Space. Den visar topplistan: namn, rating, bästa runda per bana. Ingen separat sida som ersätter tavlan. En ruta i spelet räcker.
+- I vänrum väntar spelarna i klubbhuset. Tavlan öppnar banmenyn med Space, klick eller B. Värden väljer bana för alla. Endast medspelare har små namn över figurerna.
+- **Anslagstavla utanför vänrum.** Gå fram till den och tryck Space. Den visar topplistan: namn, rating, bästa runda per bana. Ingen separat sida som ersätter tavlan. En ruta i spelet räcker.
 - Redo-yta för gruppen.
 
 Alla i huset syns, med namn, tröja och väska. Närvaro skrivs till Realtime Database och tas bort när fliken stängs.

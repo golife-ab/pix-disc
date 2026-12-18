@@ -9,7 +9,9 @@ import {
 } from "@/cloud/club-presence";
 import type { ClubPresenceSync } from "@/cloud/club-presence-sync";
 import { getIdToken } from "@/cloud/firebase-client";
-import { getLobbyBackend } from "@/cloud/lobby";
+import type { LobbyScene } from "./LobbyScene";
+import { COURSE_CHOICES } from "@/content/courses/catalog";
+import { courseBoardButtons, drawCourseBoard, drawRoomHeader } from "./roomBoard";
 import {
   CLUB_SPAWN,
   CLUB_WORLD,
@@ -21,13 +23,13 @@ import {
 import { addInterior } from "@/game/phaser/interiorArt";
 import { paintWornBag } from "@/game/phaser/models";
 import { drawButtons, hitHudButton } from "@/game/phaser/hudButtons";
+import { drawNameplate } from "./pixelUi";
 import { pointerInView } from "@/game/phaser/pointer";
 import {
   clubhouseActionButtons,
   drawBoardPanel,
   drawClubhouseChrome,
   drawHotspotHint,
-  drawPresenceTag,
   paintClubHotspot,
   paintClubhouseRoom,
   type ClubhouseLaunch,
@@ -50,10 +52,7 @@ import {
 } from "@/game/sim/leaderboard";
 import {
   asCourseChoice,
-  launchFromRoom,
-  roomAfterHostStart,
   type LaunchConfig,
-  type LobbyRoom,
 } from "@/game/sim/lobby";
 import {
   buildReadyGroup,
@@ -93,6 +92,10 @@ export class ClubhouseScene extends Phaser.Scene {
   private walkClock = 0;
   private playerFrame: PlayerFrame = "idle";
   private boardOpen = false;
+  private courseCursor = 0;
+  private get lobby() { return this.scene.get("lobby") as LobbyScene; }
+  private get room() { return this.lobby.waitingRoom; }
+  private menuKeys!: Phaser.Input.Keyboard.Key[];
   private boardRows: LeaderboardRow[] = [];
   private message: string | null = null;
   private leaving = false;
@@ -126,13 +129,16 @@ export class ClubhouseScene extends Phaser.Scene {
     this.leaving = false;
     this.padReady = false;
     this.remotes = [];
-    this.playerX = CLUB_SPAWN.x;
-    this.playerY = CLUB_SPAWN.y;
+    const seat = this.room?.seats.findIndex(s => s.you) ?? 0;
+    this.playerX = CLUB_SPAWN.x + ([0, -118, 118, 0][seat] ?? 0);
+    this.playerY = seat === 3 ? 140 : CLUB_SPAWN.y;
     this.ensureTextures();
     this.paintedKey = "";
-    addInterior(this, "clubhouse-floor", CLUB_WORLD, (g) => {
+    addInterior(this, this.room ? "waiting-room-floor" : "clubhouse-floor", CLUB_WORLD, (g) => {
       paintClubhouseRoom(g, CLUB_WORLD.w, CLUB_WORLD.h);
-      for (const spot of this.spots) paintClubHotspot(g, spot);
+      for (const spot of this.spots) {
+        paintClubHotspot(g, this.room && spot.id === "board" ? { ...spot, label: "BANOR  B" } : spot);
+      }
     });
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(10000);
     this.playerCanvas = document.createElement("canvas");
@@ -157,6 +163,7 @@ export class ClubhouseScene extends Phaser.Scene {
       esc: Phaser.Input.Keyboard.KeyCodes.ESC,
       k: Phaser.Input.Keyboard.KeyCodes.K,
     }) as ClubhouseScene["keys"];
+    this.menuKeys = ["B", "ONE", "TWO", "THREE", "FOUR", "N", "G"].map(key => keyboard.addKey(key));
     keyboard.addCapture(["UP", "DOWN", "LEFT", "RIGHT", "SPACE", "ENTER", "ESC", "K"]);
     this.input.on("pointerdown", this.onPointer, this);
     this.cameras.main.setBounds(0, 0, CLUB_WORLD.w, CLUB_WORLD.h);
@@ -173,8 +180,10 @@ export class ClubhouseScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.teardown, this);
     this.events.on(Phaser.Scenes.Events.WAKE, this.returnFromShop, this);
     this.drawHud();
-    void this.refreshBoard();
-    void this.publishBoard();
+    if (!this.room) {
+      void this.refreshBoard();
+      void this.publishBoard();
+    }
   }
 
   private returnFromShop() {
@@ -182,7 +191,7 @@ export class ClubhouseScene extends Phaser.Scene {
     this.launch = this.readLaunch();
     this.leaving = false;
     this.paintLocalPlayer();
-    void this.refreshBoard();
+    if (!this.room) void this.refreshBoard();
   }
 
   private readLaunch(): ClubhouseLaunch {
@@ -211,6 +220,7 @@ export class ClubhouseScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (this.leaving || !this.sys.isActive()) return;
+    if (this.room && this.lobby.roomBusy) { this.input.keyboard?.resetKeys(); return; }
     if (!this.boardOpen) this.walk(delta / 1000);
     this.handleKeys();
     if (this.leaving || !this.sys.isActive() || !this.player) return;
@@ -219,7 +229,64 @@ export class ClubhouseScene extends Phaser.Scene {
     this.drawHud();
   }
 
+  private openCourseBoard() {
+    if (!this.room) return;
+    this.courseCursor = COURSE_CHOICES.indexOf(this.room.courseId);
+    this.message = null;
+    this.boardOpen = true;
+    this.input.keyboard?.resetKeys();
+  }
+
+  private async selectCourse(index: number) {
+    if (!this.room?.host || this.lobby.roomBusy) return;
+    this.courseCursor = index;
+    this.message = "SPARAR";
+    this.drawHud();
+    if (await this.lobby.chooseRoomCourse(COURSE_CHOICES[index]!)) {
+      this.message = null;
+      this.closeBoard();
+    } else this.message = "KUNDE INTE SPARA";
+  }
+
+  private async roomAction(action: "name" | "guest" | "start") {
+    const keyboard = this.input.keyboard;
+    if (keyboard && action === "name") {
+      keyboard.resetKeys();
+      keyboard.enabled = false;
+    }
+    try {
+      await this.lobby.roomAction(action);
+      if (action === "name") this.profile = this.registry.get("profile") as Profile;
+      if (action === "start" && this.room?.status !== "playing" && this.room?.network === "rtdb") {
+        this.message = "KUNDE INTE STARTA";
+      }
+    } finally {
+      if (keyboard && action === "name") keyboard.enabled = true;
+    }
+  }
+
   private handleKeys() {
+    const down = Phaser.Input.Keyboard.JustDown;
+    if (this.room) {
+      const shortcut = this.menuKeys.findIndex(key => down(key));
+      if (this.boardOpen) {
+        if (down(this.keys.esc) || shortcut === 0) this.closeBoard();
+        else if (!this.room.host) {
+          if (down(this.keys.enter) || down(this.keys.space)) this.closeBoard();
+        } else if (shortcut >= 1 && shortcut <= 4) void this.selectCourse(shortcut - 1);
+        else if (down(this.keys.up)) this.courseCursor = (this.courseCursor + COURSE_CHOICES.length - 1) % COURSE_CHOICES.length;
+        else if (down(this.keys.down)) this.courseCursor = (this.courseCursor + 1) % COURSE_CHOICES.length;
+        else if (down(this.keys.enter) || down(this.keys.space)) void this.selectCourse(this.courseCursor);
+        return;
+      }
+      if (shortcut === 0) return this.openCourseBoard();
+      if (shortcut === 5) { void this.roomAction("name"); return; }
+      if (shortcut === 6) { void this.roomAction("guest"); return; }
+      if (shortcut === 1 || down(this.keys.enter)) {
+        if (this.room.host) void this.roomAction("start");
+        return;
+      }
+    }
     if (Phaser.Input.Keyboard.JustDown(this.keys.k)) {
       this.leaveClubhouse();
       return;
@@ -290,6 +357,7 @@ export class ClubhouseScene extends Phaser.Scene {
   private canStartFromPad(): boolean {
     const group = this.readyGroup();
     if (!group.allReady) return false;
+    if (this.room && !this.room.host) return false;
     if (!this.launch.roomCode) return this.padReady;
     return this.launch.host && this.padReady;
   }
@@ -304,6 +372,7 @@ export class ClubhouseScene extends Phaser.Scene {
     if (!spot) return;
     switch (spot.id) {
       case "board":
+        if (this.room) return this.openCourseBoard();
         this.boardOpen = true;
         this.message = null;
         void this.refreshBoard();
@@ -323,6 +392,7 @@ export class ClubhouseScene extends Phaser.Scene {
 
   private onReadyPad() {
     if (this.canStartFromPad()) {
+      if (this.room) { void this.roomAction("start"); return; }
       const group = buildReadyGroup(this.readyMembers(), this.launch.courseId, Math.random);
       void this.startFromReadyPad(group.playerIds, group.names, group.firstTeeOrder);
       return;
@@ -345,7 +415,7 @@ export class ClubhouseScene extends Phaser.Scene {
     const nameById = new Map(playerIds.map((uid, i) => [uid, names[i] ?? "SPELARE"]));
     const orderedNames = orderedIds.map((uid) => nameById.get(uid) ?? "SPELARE");
 
-    let launch: LaunchConfig = {
+    const launch: LaunchConfig = {
       courseId: this.launch.courseId,
       guest: orderedIds.length > 1,
       roomCode: this.launch.roomCode,
@@ -354,39 +424,6 @@ export class ClubhouseScene extends Phaser.Scene {
       youUid: this.launch.roomCode ? this.profile.profileId : undefined,
     };
 
-    if (this.launch.roomCode && this.launch.host) {
-      try {
-        const backend = getLobbyBackend();
-        // Mark playing so joiners follow via lobby watch.
-        const stubRoom: LobbyRoom = {
-          code: this.launch.roomCode,
-          network: "rtdb",
-          host: true,
-          hostUid: this.profile.profileId,
-          courseId: this.launch.courseId,
-          guest: orderedIds.length > 1,
-          visibility: "friends",
-          status: "lobby",
-          seats: orderedIds.map((uid, i) => ({
-            uid,
-            name: orderedNames[i] ?? "SPELARE",
-            ready: true,
-            you: uid === this.profile.profileId,
-            empty: false,
-          })),
-        };
-        const playing = roomAfterHostStart(stubRoom);
-        const patched = await backend.patch(playing, true);
-        launch = {
-          ...launchFromRoom(patched, this.profile.profileId),
-          seats: orderedIds.map((uid, i) => ({ uid, name: orderedNames[i] ?? "SPELARE" })),
-          guest: orderedIds.length > 1,
-        };
-      } catch {
-        // Offline / soft fail — still launch with local roster.
-      }
-    }
-
     this.registry.set("launch", launch);
     this.registry.set("courseId", launch.courseId);
     this.scene.stop("lobby");
@@ -394,6 +431,8 @@ export class ClubhouseScene extends Phaser.Scene {
   }
 
   private closeBoard() {
+    this.input.keyboard?.resetKeys();
+    this.message = null;
     this.boardOpen = false;
   }
 
@@ -450,6 +489,7 @@ export class ClubhouseScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.closeBoard();
+    if (this.room) void this.lobby.roomAction("back");
     const target = this.launch.returnTo === "practice" ? "practice" : "lobby";
     this.scene.wake(target);
     this.scene.stop();
@@ -458,9 +498,21 @@ export class ClubhouseScene extends Phaser.Scene {
   private onPointer(pointer: Phaser.Input.Pointer) {
     const at = pointerInView(this.game.canvas, pointer.event);
     if (!at) return;
+    if (this.room) {
+      if (this.lobby.roomBusy) return;
+      if (this.boardOpen) {
+        const choice = hitHudButton(courseBoardButtons(this.room, this.courseCursor), at.x, at.y);
+        if (choice) void this.selectCourse(COURSE_CHOICES.findIndex(id => id === choice));
+        else if (at.y >= 206 || at.y < 48 || at.x < 84 || at.x > 428) this.closeBoard();
+        return;
+      }
+      if (at.x >= 196 && at.x <= 316 && at.y >= 36 && at.y <= 96) return this.openCourseBoard();
+    }
     const id = hitHudButton(this.buttons(), at.x, at.y);
     if (!id) return;
     switch (id) {
+      case "club:board": this.openCourseBoard(); return;
+      case "club:start": void this.roomAction("start"); return;
       case "club:space":
         this.onSpace();
         return;
@@ -486,6 +538,12 @@ export class ClubhouseScene extends Phaser.Scene {
           ? "STARTA"
           : readyPadLabel(group, this.padReady)
         : (spot?.label ?? null);
+    if (this.room) return [
+      { id: "club:space", x: 4, y: 268, w: 138, h: 16, label: spot?.id === "board" ? "BANOR" : label ?? "GÅ", shortcut: "SPACE", enabled: !!spot },
+      { id: "club:board", x: 146, y: 268, w: 104, h: 16, label: "BANOR", shortcut: "B", enabled: true },
+      { id: "club:start", x: 254, y: 268, w: 138, h: 16, label: this.room.host ? "STARTA" : "VÄNTA", shortcut: this.room.host ? "ENTER" : "", enabled: this.room.host },
+      { id: "club:leave", x: 396, y: 268, w: 112, h: 16, label: "LÄMNA", shortcut: "ESC", enabled: true },
+    ];
     return clubhouseActionButtons({
       atHotspot: Boolean(spot),
       boardOpen: this.boardOpen,
@@ -496,7 +554,13 @@ export class ClubhouseScene extends Phaser.Scene {
 
   private drawHud() {
     this.hud.clear();
-    drawClubhouseChrome(this.hud, this.message, Boolean(this.presenceSync));
+    if (this.room) {
+      drawRoomHeader(this.hud, this.room, this.message);
+      if (this.boardOpen) {
+        drawCourseBoard(this.hud, this.room, this.courseCursor, this.message);
+        return;
+      }
+    } else drawClubhouseChrome(this.hud, this.message, Boolean(this.presenceSync));
     const spot = this.atHotspot();
     if (spot && !this.boardOpen) {
       const c = hotspotCenter(spot);
@@ -507,20 +571,11 @@ export class ClubhouseScene extends Phaser.Scene {
             ? "STARTA"
             : readyPadLabel(group, this.padReady)
           : spot.label;
-      drawHotspotHint(this.hud, label, c.x, spot.y - 5);
-    } else if (!this.boardOpen) {
-      drawPresenceTag(
-        this.hud,
-        this.profile.name,
-        this.profile.bagSlots,
-        this.playerX,
-        this.playerY - 16,
-        this.padReady,
-      );
+      if (!this.room || spot.id !== "board") drawHotspotHint(this.hud, label, c.x, spot.y - 5);
     }
     for (const visual of this.remoteSeats.values()) {
       const p = visual.presence;
-      drawPresenceTag(this.hud, p.name, p.bagSlots, p.x, p.y - 16, p.ready);
+      drawNameplate(this.hud, p.name, p.x, p.y, p.ready);
     }
     if (this.boardOpen) drawBoardPanel(this.hud, this.boardRows);
     drawButtons(this.hud, this.buttons());

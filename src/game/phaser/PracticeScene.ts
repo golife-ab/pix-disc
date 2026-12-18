@@ -2365,8 +2365,6 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private drawNameplates() {
-    const localName = this.rosterNameFor(this.youUid ?? this.group.activePlayerId);
-    if (this.online) drawNameplate(this.worldGfx, localName, this.cmToPx(this.playerX), this.cmToPx(this.playerY) - 5, { you: true });
     for (const visual of this.remoteSeats.values()) {
       const name = this.rosterNameFor(visual.uid);
       const { x, y } = visual.player;
@@ -2374,8 +2372,7 @@ export class PracticeScene extends Phaser.Scene {
       if (bagState === "open" || bagState === "ground") {
         paintGroundBag(this.worldGfx, x + (visual.presence.x < this.pxToCm(18) ? 11 : -11), y, bagSlots ?? 5, bagState === "open");
       }
-      const overlap = Math.abs(x - this.player.x) < 65 && Math.abs(y - this.player.y) < 14;
-      drawNameplate(this.worldGfx, name, x, y - (overlap ? 20 : 5), { you: false });
+      drawNameplate(this.worldGfx, name, x, y);
     }
   }
 

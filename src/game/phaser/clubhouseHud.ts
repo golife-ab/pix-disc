@@ -115,24 +115,6 @@ export function drawHotspotHint(g: PixelGfx, label: string, x: number, y: number
   paintText(g, label, lx, ly, UI.cream, 1);
 }
 
-/** Name + väska plate above a remote (or local) body. */
-export function drawPresenceTag(
-  g: PixelGfx,
-  name: string,
-  bagSlots: number,
-  x: number,
-  y: number,
-  ready: boolean,
-) {
-  const label = `${name.trim() || "SPELARE"} / ${bagSlots}${ready ? " REDO" : ""}`;
-  const tw = textWidth(label);
-  const lx = Math.max(3, Math.min(VIEW_W - tw - 3, Math.round(x - tw / 2)));
-  const ly = Math.round(y - 18);
-  g.fillStyle(UI.ink, 0.85);
-  g.fillRect(lx - 3, ly - 2, tw + 6, 11);
-  paintText(g, label, lx, ly, ready ? UI.gold : UI.cream, 1);
-}
-
 export function paintClubHotspot(g: PixelGfx, spot: ClubHotspot) {
   const { x, y, w, h } = spot;
   g.fillStyle(UI.shadow, 0.28);
