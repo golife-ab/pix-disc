@@ -1,3 +1,4 @@
+import { walkTo } from "@/game/sim/walkbounds";
 import Phaser from "phaser";
 import { getIdToken, persistProfile } from "@/cloud/firebase-client";
 import { getShopPresenceSync } from "@/cloud/shop-presence-client";
@@ -14,6 +15,7 @@ import { fullShopStock, type ShopStockCounts } from "@/content/shop-stock";
 import {
   SHOP_SPAWN,
   SHOP_WORLD,
+  shopWalkBounds,
   nearestShelf,
   shopShelves,
   type ShopShelf,
@@ -247,8 +249,13 @@ export class ShopScene extends Phaser.Scene {
       mx *= 0.7071;
       my *= 0.7071;
     }
-    this.playerX = Phaser.Math.Clamp(this.playerX + mx * WALK_PX_PER_SEC * dt, 16, SHOP_WORLD.w - 16);
-    this.playerY = Phaser.Math.Clamp(this.playerY + my * WALK_PX_PER_SEC * dt, 96, SHOP_WORLD.h - 16);
+    const from = { x: this.playerX, y: this.playerY };
+    const next = walkTo(from, {
+      x: from.x + mx * WALK_PX_PER_SEC * dt,
+      y: from.y + my * WALK_PX_PER_SEC * dt,
+    }, shopWalkBounds);
+    this.playerX = next.x;
+    this.playerY = next.y;
     const facing = poseFromWalk(mx, my);
     if (facing) {
       this.pose = facing.pose;
@@ -347,26 +354,7 @@ export class ShopScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.closeInspect();
-    let target: "practice" | "clubhouse" | "lobby";
-    switch (this.launch.returnTo) {
-      case "practice":
-        target = "practice";
-        break;
-      case "clubhouse":
-        target = "clubhouse";
-        break;
-      case "lobby":
-        target = "lobby";
-        break;
-      default: {
-        const _exhaustive: never = this.launch.returnTo;
-        target = _exhaustive;
-        break;
-      }
-    }
-    // Wake the slept caller first, then stop. Stopping mid-update used to throw
-    // on setFlipX and leave practice/lobby asleep (soft-lock).
-    this.scene.wake(target);
+    this.scene.wake(this.launch.returnTo);
     this.scene.stop();
   }
 

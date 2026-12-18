@@ -18,9 +18,10 @@ export type ClubPresence = {
   at: string;
 };
 
-export type ClubPresenceDraft = Omit<ClubPresence, "at">;
+export type ClubPresenceDraft = Omit<ClubPresence, "at"> & { courseId?: string };
 
 export type ClubPresenceRecord = {
+  courseId?: string;
   name: string;
   x: number;
   y: number;
@@ -117,6 +118,7 @@ export function clubPresenceRecord(draft: ClubPresenceDraft, at: string): ClubPr
     pants: clothes.pants,
     shoes: clothes.shoes,
     bagSlots: Math.max(1, Math.floor(draft.bagSlots)),
+    ...(draft.courseId ? { courseId: draft.courseId } : {}),
     ready: draft.ready === true,
     at,
   };
@@ -137,6 +139,7 @@ export function clubPresenceFingerprint(draft: ClubPresenceDraft): string {
     c.shoes,
     draft.name.trim(),
     draft.bagSlots,
+    draft.courseId,
     draft.ready ? "1" : "0",
   ].join(":");
 }

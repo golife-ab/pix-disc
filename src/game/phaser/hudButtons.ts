@@ -62,7 +62,7 @@ export function hitHudButton(buttons: readonly HudButton[], x: number, y: number
 }
 
 export function lobbyHomeButtons(state: LobbyState): HudButton[] {
-  // Three rows + NAMN/KONTO/KLUBB at y=178 — keep menu above the bottom chrome.
+  // Three rows + NAMN/KONTO/BUTIK at y=178 — keep menu above the bottom chrome.
   return HOME_ITEMS.map((item, index) => ({
     id: `home:${item}`,
     x: 128,
@@ -139,7 +139,6 @@ export type PlayHudKind =
   | "space"
   | "bag"
   | "clothes"
-  | "shop"
   | "guest"
   | "turn"
   | "lobby"
@@ -174,8 +173,7 @@ export function playActionButtons(input: {
       enabled: input.mode === "bag" ? true : (input.spaceEnabled ?? true),
     },
     { id: "bag", x: 78, y, w: 64, h: 16, label: "VÄSKA", shortcut: "V", enabled: true, selected: input.bagOpen },
-    { id: "clothes", x: 144, y, w: 64, h: 16, label: "KLÄDER", shortcut: "C", enabled: true },
-    { id: "shop", x: 210, y, w: 64, h: 16, label: "BUTIK", shortcut: "K", enabled: true },
+    { id: "clothes", x: 144, y, w: 130, h: 16, label: "KLÄDER", shortcut: "C", enabled: true },
   ];
   const walk: HudButton[] = hotSeat
     ? [

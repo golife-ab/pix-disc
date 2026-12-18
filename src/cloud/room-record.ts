@@ -10,6 +10,7 @@ import {
 
 /** JSON stored at `pixdisc/rooms/{code}` in Realtime Database. */
 export type RtdbRoomMeta = {
+  listed?: boolean;
   roundId?: string;
   order?: string[];
   hostUid: string;
@@ -28,6 +29,7 @@ export type RtdbSeat = {
 };
 
 export type RtdbRoomRecord = {
+  clubPresence?: Record<string, { ready: boolean; courseId?: string }>;
   meta: RtdbRoomMeta;
   seats: Record<string, RtdbSeat>;
 };
@@ -47,10 +49,11 @@ export function hostRecord(input: {
       guest: false,
       visibility: "friends",
       status: "lobby",
+      listed: true,
       createdAt: input.now,
     },
     seats: {
-      [input.hostUid]: { name: input.hostName, ready: true, joinedAt: input.now },
+      [input.hostUid]: { name: input.hostName, ready: false, joinedAt: input.now },
     },
   };
 }
@@ -61,7 +64,10 @@ export function recordToLobbyRoom(
   youUid: string,
   network: LobbyRoom["network"],
 ): LobbyRoom {
-  const hostSeat = record.seats[record.meta.hostUid];
+  const ready = (uid: string) => {
+    const presence = record.clubPresence?.[uid];
+    return presence?.ready === true && presence.courseId === record.meta.courseId;
+  };
   const others = Object.entries(record.seats)
     .filter(([uid]) => uid !== record.meta.hostUid)
     .sort((a, b) => {
@@ -72,7 +78,7 @@ export function recordToLobbyRoom(
     {
       uid: record.meta.hostUid,
       name: record.meta.hostName,
-      ready: hostSeat?.ready ?? true,
+      ready: ready(record.meta.hostUid),
       you: youUid === record.meta.hostUid,
       empty: false,
     },
@@ -82,7 +88,7 @@ export function recordToLobbyRoom(
     seats.push({
       uid,
       name: seat.name,
-      ready: seat.ready,
+      ready: ready(uid),
       you: youUid === uid,
       empty: false,
     });
@@ -101,6 +107,7 @@ export function recordToLobbyRoom(
   }
   return {
     code,
+    listed: record.meta.listed === true,
     roundId: record.meta.roundId,
     host: youUid === record.meta.hostUid,
     hostUid: record.meta.hostUid,

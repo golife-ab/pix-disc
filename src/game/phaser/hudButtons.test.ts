@@ -56,20 +56,19 @@ describe("klickbara knappar", () => {
     expect(hitHudButton(buttons, 120, 112)).toBe("room:start");
   });
 
-  test("spelrad har både väska, butik och kast", () => {
+  test("spelrad har väska och kast utan butik", () => {
     const buttons = playActionButtons({ mode: "walk", twoPlayers: false, bagOpen: false });
     expect(buttons.map((btn) => btn.id)).toEqual([
       "space",
       "bag",
       "clothes",
-      "shop",
       "guest",
       "turn",
       "lobby",
     ]);
     expect(hitHudButton(buttons, 90, 276)).toBe("bag");
     expect(hitHudButton(buttons, 10, 276)).toBe("space");
-    expect(hitHudButton(buttons, 220, 276)).toBe("shop");
+    expect(hitHudButton(buttons, 220, 276)).toBe("clothes");
     expect(buttons.find((btn) => btn.id === "bag")?.selected).toBeFalsy();
   });
 
@@ -80,7 +79,7 @@ describe("klickbara knappar", () => {
       hotSeat: false,
       bagOpen: false,
     });
-    expect(buttons.map((btn) => btn.id)).toEqual(["space", "bag", "clothes", "shop", "lobby"]);
+    expect(buttons.map((btn) => btn.id)).toEqual(["space", "bag", "clothes", "lobby"]);
     expect(buttons.find((btn) => btn.id === "guest")).toBeUndefined();
     expect(buttons.find((btn) => btn.id === "turn")).toBeUndefined();
     expect(hitHudButton(buttons, 300, 276)).toBe("lobby");

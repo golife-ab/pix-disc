@@ -4,10 +4,10 @@
       "rooms": {
         "$code": {
           ".read": "auth != null && (!data.exists() || data.child('seats').hasChild(auth.uid) || data.child('meta').child('visibility').val() === 'friends')",
-          ".write": "auth != null && ((!data.exists() && newData.child('meta').child('hostUid').val() === auth.uid && newData.child('meta').child('visibility').val() === 'friends') || data.child('meta').child('hostUid').val() === auth.uid)",
+          ".write": "auth != null && ((!data.exists() && newData.child('meta').child('hostUid').val() === auth.uid && newData.child('meta').child('visibility').val() === 'friends') || (data.child('meta/hostUid').val() === auth.uid && (data.child('meta/status').val() === 'lobby' || newData.child('seats').hasChild(auth.uid))))",
           "seats": {
             "$uid": {
-              ".write": "auth != null && auth.uid === $uid"
+              ".write": "auth != null && auth.uid === $uid && ((data.exists() && newData.exists()) || data.parent().parent().child('meta/status').val() === 'lobby')"
             }
           },
           "presence": {
@@ -32,6 +32,16 @@
           },
           "round": {
             ".write": "auth != null && data.parent().child('seats').hasChild(auth.uid) && newData.hasChild('holeIndex') && newData.hasChild('updatedBy') && newData.child('updatedBy').val() === auth.uid && newData.child('holeIndex').isNumber() && (!data.exists() || newData.child('holeIndex').val() >= data.child('holeIndex').val())"
+          }
+        }
+      },
+      "lobby": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['name','code','size','course']) && newData.child('name').isString() && newData.child('name').val().length <= 32 && newData.child('course').isString() && newData.child('course').val().length <= 32 && newData.child('size').isNumber() && newData.child('size').val() >= 0 && newData.child('size').val() <= 4 && (newData.child('code').val() === '' && newData.child('size').val() === 0 || (newData.child('code').val().matches(/^[A-Z]{4}$/) && root.child('pixdisc/rooms').child(newData.child('code').val()).child('meta/listed').val() === true && root.child('pixdisc/rooms').child(newData.child('code').val()).child('seats').hasChild(auth.uid) && (newData.child('size').val() === 0 || root.child('pixdisc/rooms').child(newData.child('code').val()).child('meta/hostUid').val() === auth.uid)))",
+          "$field": {
+            ".validate": "$field === 'name' || $field === 'code' || $field === 'size' || $field === 'course'"
           }
         }
       }

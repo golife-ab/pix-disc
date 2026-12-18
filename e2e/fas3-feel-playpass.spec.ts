@@ -23,7 +23,7 @@ type LobbyE2e = {
   joinCode: string;
   roomCode: string | null;
   roomNetwork: string | null;
-  seats: Array<{ uid: string | null; name: string; empty: boolean; you: boolean }>;
+  seats: Array<{ uid: string | null; name: string; empty: boolean; ready: boolean; you: boolean }>;
 };
 
 type OnlineE2e = {
@@ -138,7 +138,7 @@ async function throwOnce(page: Page): Promise<void> {
 test.describe("Fas 3 feel play-pass (friends path)", () => {
   test.skip(!firebaseReady && !isFriendsCiGate(), missingFirebaseMsg ?? "Firebase missing");
 
-  test("lobby → room → nameplates → bag → shop → throw", async ({ browser }) => {
+  test("lobby → room → nameplates → bag → throw", async ({ browser }) => {
     if (!firebaseReady) {
       throw new Error(missingFirebaseMsg ?? "Friends feel gate FAILED: Firebase missing");
     }
@@ -205,6 +205,12 @@ test.describe("Fas 3 feel play-pass (friends path)", () => {
 
     await focusGame(host);
     await tapKey(host, "Enter");
+    expect((await readLobby(host)).screen).toBe("room");
+    await tapKey(host, "r");
+    await expect.poll(async () => (await readLobby(guest)).seats.filter(s => s.ready).length).toBe(1);
+    expect((await readLobby(guest)).screen).toBe("room");
+    await focusGame(guest);
+    await tapKey(guest, "r");
     await waitForPix(host);
     await waitForPix(guest);
     await focusGame(host);
@@ -229,16 +235,8 @@ test.describe("Fas 3 feel play-pass (friends path)", () => {
 
     await focusGame(host);
     await tapKey(host, "k");
-    await expect.poll(async () => (await readOnline(host)).sleeping, { timeout: 10_000 }).toBe(true);
-    await shot(host, "08-shop-density.png");
-    await tapKey(host, "Escape");
-    await expect
-      .poll(async () => {
-        const snap = await readOnline(host);
-        return snap.mode === "walk" && !snap.sleeping && snap.sceneActive;
-      }, { timeout: 10_000 })
-      .toBe(true);
-    await shot(host, "09-shop-return.png");
+    expect((await readOnline(host)).sleeping).toBe(false);
+    expect((await readOnline(host)).sceneActive).toBe(true);
 
     const freshHost = await readOnline(host);
     const freshGuest = await readOnline(guest);
