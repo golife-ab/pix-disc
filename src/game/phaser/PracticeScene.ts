@@ -90,6 +90,7 @@ import {
 import {
   canStartNextHole,
   cycleActivePlayer,
+  nextHoleTeeOrder,
   recordPlayerThrow,
   turnPlayerId,
   updateLie,
@@ -103,7 +104,6 @@ import {
   namesFromGroup,
   recreateGroupAtTee,
   renameGroupPlayer,
-  shouldAllowAdvance,
   toggleGuestNames,
   type PlayerRuntime,
 } from "@/game/sim/hotseat";
@@ -320,6 +320,8 @@ export class PracticeScene extends Phaser.Scene {
   private selectedDisc: BagDisc = selectedDisc(starterBagState(2));
   private hintFlashUntil = 0;
   private gateFlashUntil = 0;
+  private teeBrake = false;
+  private lastHoleXp = 0;
   private korgUntil = 0;
   private waterFlashUntil = 0;
   private playerCanvas!: HTMLCanvasElement;
@@ -745,7 +747,13 @@ export class PracticeScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.space)) this.onSpace(time);
 
     if (this.mode === "walk") {
+      const wasAtTee = this.atNextTee();
       this.walk(dt);
+      if (this.atNextTee()) {
+        // Stop a held direction from carrying the player straight past the lie.
+        if (!wasAtTee) this.teeBrake = true;
+        if (canStartNextHole(this.group)) this.beginHole(this.holeIndex + 1, false);
+      }
       this.autoPickUpIfAtLie();
     } else {
       this.walkClock = 0;
@@ -930,6 +938,8 @@ export class PracticeScene extends Phaser.Scene {
       this.walkPose = facing.pose;
       this.walkFacingLeft = facing.facingLeft;
     }
+    if (!moving) this.teeBrake = false;
+    if (this.teeBrake) return;
     this.walkClock = tickWalkClock(this.walkClock, dt, moving);
     const from = { x: this.playerX, y: this.playerY };
     if (moving) {
@@ -1054,18 +1064,7 @@ export class PracticeScene extends Phaser.Scene {
     }
     if (this.mode === "walk") {
       const player = { x: this.playerX, y: this.playerY };
-      if (this.roundDone) {
-        this.beginHole(0, true);
-        return;
-      }
-      if (shouldAllowAdvance(this.group)) {
-        this.tryAdvanceHole(player);
-        return;
-      }
-      if (this.activePlayer().complete) {
-        this.gateFlashUntil = time + 1600;
-        return;
-      }
+      if (this.activePlayer().complete) return;
       if (canRetrieve(player, this.discCm, this.obMark, this.obRetrieved)) {
         this.retrieveDisc();
         return;
@@ -1092,22 +1091,16 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "power") this.throwDisc(time);
   }
 
-  private tryAdvanceHole(player: Point) {
-    if (!canStartNextHole(this.group)) {
-      this.gateFlashUntil = this.time.now + 1600;
-      return;
-    }
+  private nextTee() {
+    if (!this.activePlayer().complete) return;
     const next = this.course.holes[this.holeIndex + 1];
-    if (!next) {
-      this.beginHole(0, true);
-      return;
-    }
-    const teeCm = { x: this.pxToCm(next.tee.x), y: this.pxToCm(next.tee.y) };
-    if (!canThrowFrom(player, teeCm)) {
-      this.hintFlashUntil = this.time.now + 1400;
-      return;
-    }
-    this.beginHole(this.holeIndex + 1, false);
+    if (!next) return;
+    return { x: this.pxToCm(next.tee.x), y: this.pxToCm(next.tee.y) };
+  }
+
+  private atNextTee() {
+    const tee = this.nextTee();
+    return !!tee && canThrowFrom({ x: this.playerX, y: this.playerY }, tee);
   }
 
   private retrieveDisc() {
@@ -1121,6 +1114,9 @@ export class PracticeScene extends Phaser.Scene {
 
   private beginHole(index: number, teleport: boolean) {
     this.lastThrowReplay = null;
+    if (teleport) this.teeBrake = false;
+    this.lastHoleXp = 0;
+    this.gateFlashUntil = this.hintFlashUntil = this.korgUntil = this.waterFlashUntil = 0;
     this.holeIndex = index;
     this.layout = this.course.holes[index]!;
     const teeCm = { x: this.pxToCm(this.layout.tee.x), y: this.pxToCm(this.layout.tee.y) };
@@ -1133,7 +1129,8 @@ export class PracticeScene extends Phaser.Scene {
         ? { x: this.playerX, y: this.playerY }
         : null;
     const previousActive =
-      this.online && this.youUid ? this.youUid : this.group?.activePlayerId;
+      this.online && this.youUid ? this.youUid :
+        keepWalk ? nextHoleTeeOrder(this.group)[0] : this.group?.activePlayerId;
     this.group = recreateGroupAtTee(
       this.rosterNames,
       teeCm,
@@ -1172,6 +1169,7 @@ export class PracticeScene extends Phaser.Scene {
     const trackScore = this.online ? player.id === this.youUid : player.id === "p0";
     if (trackScore && !this.scorecard.holes.some(h => h.hole === this.layout.number)) {
       const xp = holeXp(this.layout.par, player.strokes, basket);
+      this.lastHoleXp = xp;
       this.roundXp += xp;
       this.updateProgress({ ...this.progress, xp: this.progress.xp + xp });
       this.scorecard = recordHole(
@@ -1581,7 +1579,9 @@ export class PracticeScene extends Phaser.Scene {
       twoPlayers: !this.online && this.group.players.length > 1,
       hotSeat: !this.online,
       bagOpen: this.mode === "bag",
-      spaceLabel: this.mode === "bag" ? "BYT" : walkSpace,
+      spaceLabel: this.mode === "walk" && this.activePlayer().complete
+        ? this.nextTee() && !this.atNextTee() ? "TILL TEE" : "VÄNTAR"
+        : this.mode === "bag" ? "BYT" : walkSpace,
       spaceEnabled: this.canPressWalkSpace(),
     });
   }
@@ -1596,8 +1596,6 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private canPressWalkSpace() {
-    if (this.roundDone) return true;
-    if (shouldAllowAdvance(this.group)) return true;
     if (this.activePlayer().complete) return false;
     return this.walkAction() !== "blocked";
   }
@@ -2437,6 +2435,33 @@ export class PracticeScene extends Phaser.Scene {
       paintGroundBag(this.worldGfx, px + side * 11, py, this.profile.bagSlots, this.mode === "bag");
     }
     this.drawNameplates();
+    const tee = this.nextTee();
+    if (tee) {
+      const x = this.cmToPx(tee.x);
+      const y = this.cmToPx(tee.y);
+      this.worldGfx.setDepth(9999);
+      const number = this.course.holes[this.holeIndex + 1]!.number;
+      paintTextOutlined(this.worldGfx, `TEE ${number}`, x - 15, y + 7, 0xffdf75, 0x1a1420);
+      const dx = x - this.player.x;
+      const dy = y - this.player.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > 14) {
+        const ux = dx / distance;
+        const uy = dy / distance;
+        const r = Math.min(37, distance - 4);
+        // Keep the chevron legible against both paths and grass.
+        for (const outline of [true, false]) {
+          this.worldGfx.fillStyle(outline ? 0x1a1420 : 0xffdf75);
+          for (let i = -6; i <= 6; i++) {
+            const offset = r - Math.abs(i);
+            const px = Math.round(this.player.x + offset * ux - i * uy);
+            const py = Math.round(this.player.y + offset * uy + i * ux);
+            if (outline) this.worldGfx.fillRect(px - 2, py - 2, 5, 5);
+            else this.worldGfx.fillRect(px - 1, py - 1, 3, 3);
+          }
+        }
+      }
+    }
     if (this.mode !== "aim" && this.mode !== "power") return;
     const origin = throwOrigin(this.discCm, this.obMark);
     const x = this.cmToPx(origin.x);
@@ -2472,12 +2497,8 @@ export class PracticeScene extends Phaser.Scene {
     const score = this.scoreHud();
     drawScorePlate(this.hud, score);
 
-    if (time < this.hintFlashUntil) {
-      const flash =
-        shouldAllowAdvance(this.group) && this.course.holes[this.holeIndex + 1]
-          ? "GÅ TILL NÄSTA TEE"
-          : lieFlash(Boolean(this.obMark && !this.obRetrieved));
-      drawBanner(this.hud, flash, null, 214);
+    if (time < this.hintFlashUntil && !this.activePlayer().complete) {
+      drawBanner(this.hud, lieFlash(Boolean(this.obMark && !this.obRetrieved)), null, 214);
     }
 
     if (time < this.gateFlashUntil) {
@@ -2526,7 +2547,7 @@ export class PracticeScene extends Phaser.Scene {
       if (this.map.terrain.visible) {
         const others = [...this.remoteSeats.values()].map(({ presence }) =>
           ({ x: this.cmToPx(presence.x), y: this.cmToPx(presence.y) }));
-        this.map.show(this.hud, this.holeIndex, this.player, others);
+        this.map.show(this.hud, this.holeIndex, this.player, others, !!this.nextTee());
       }
     }
   }
@@ -2551,14 +2572,9 @@ export class PracticeScene extends Phaser.Scene {
         `RUNDA KLART  ${totalStrokes(this.scorecard)} SLAG`,
         earned > 0 ? `+${earned} KLIRR` : bestLine,
       );
-    } else if (shouldAllowAdvance(this.group)) {
-      const done =
-        this.group.players.length === 1
-          ? `HÅLET KLART  ${this.activePlayer().strokes} SLAG`
-          : "ALLA KLARA";
-      drawToast(this.hud, done);
     } else if (this.activePlayer().complete) {
-      drawToast(this.hud, `${this.activePlayer().name.toUpperCase()} KLAR`);
+      const next = this.course.holes[this.holeIndex + 1];
+      if (next) drawToast(this.hud, `HÅL ${next.number}  PAR ${next.par}`, `${next.lengthM} M`);
     }
   }
 
@@ -2582,7 +2598,7 @@ export class PracticeScene extends Phaser.Scene {
           ? `${totalStrokes(this.scorecard)} (${toPar(this.scorecard) >= 0 ? "+" : ""}${toPar(this.scorecard)})`
           : null,
       disc:
-        throwing || this.mode === "bag" || this.mode === "clothes"
+        this.activePlayer().complete || throwing || this.mode === "bag" || this.mode === "clothes"
           ? null
           : this.bag.holding
             ? this.selectedDisc.name
@@ -2614,12 +2630,25 @@ export class PracticeScene extends Phaser.Scene {
         throw new Error(`Okänt läge: ${_exhaustive}`);
       }
     }
-    if (this.roundDone) return ["SPACE NY RUNDA"];
-    if (shouldAllowAdvance(this.group) && this.course.holes[this.holeIndex + 1]) {
-      return ["GÅ TILL NÄSTA TEE  SPACE"];
+    if (this.activePlayer().complete) {
+      const player = this.activePlayer();
+      const delta = player.strokes - this.layout.par;
+      const score = !this.discInBasket ? "MAXSLAG" : player.strokes === 1 ? "ACE" :
+        delta === -2 ? "EAGLE" : delta === -1 ? "BIRDIE" : delta === 0 ? "PAR" : delta > 0 ? "+" + delta : String(delta);
+      const xp = this.lastHoleXp && (this.online || player.id === "p0") ? `  +${this.lastHoleXp} XP` : "";
+      const result = `HÅL ${this.layout.number}  ${player.strokes} SLAG  ${score}${xp}`;
+      const tee = this.nextTee();
+      const waiting = this.group.players.filter(p => !p.complete);
+      const status = waiting.length
+        ? (this.online ? "VÄNTAR PÅ " : "T BYT TILL ") + compactDisplayName(waiting[0]!.name).slice(0, 12)
+          + (waiting.length > 1 ? ` +${waiting.length - 1}` : "")
+        : "";
+      if (!tee) return [result, status || "RUNDAN KLAR"];
+      const meters = Math.ceil(distanceCm({ x: this.playerX, y: this.playerY }, tee) / 100);
+      const number = this.course.holes[this.holeIndex + 1]!.number;
+      const target = this.atNextTee() ? `VID TEE ${number}` : `TEE ${number}  ${meters} M`;
+      return [result, target + "   " + (status || (meters <= 4 ? "GÅ TILL TEE" : "FÖLJ PILEN"))];
     }
-    if (shouldAllowAdvance(this.group)) return ["SPACE NYTT HÅL"];
-    if (this.activePlayer().complete) return [this.online ? "VÄNTA PÅ ALLA" : "T BYTER  VÄNTA PÅ ALLA"];
     if (this.discInBasket) return ["I KORGEN"];
     return [lieWalkHint(this.walkAction())];
   }

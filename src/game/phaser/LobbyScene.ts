@@ -859,7 +859,7 @@ export class LobbyScene extends Phaser.Scene {
     this.gfx.fillRect(298, 17, 12, 1);
     this.gfx.fillRect(305, 20, 6, 1);
     const name = this.state.playerName.toUpperCase();
-    const status = accountStatusLine(this.account);
+    const status = this.hydrating ? "HÄMTAR KONTO" : accountStatusLine(this.account);
     const identity = name + "  /  " + status;
     if (!this.skillsOpen) paintTextOutlined(this.gfx, "BARA VÄNNER", 223, 36, UI.cream, UI.navy);
     paintTextOutlined(this.gfx, identity, Math.round((VIEW_W - textWidth(identity)) / 2),
