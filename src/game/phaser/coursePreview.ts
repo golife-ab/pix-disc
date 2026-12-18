@@ -1,4 +1,4 @@
-import { resolveCourseDef, type CatalogCourseId } from "@/content/courses/catalog";
+import { resolveCourseDef } from "@/content/courses/catalog";
 import { paintGrass, paintDirtPath, WORLD } from "@/game/phaser/worldArt";
 
 /** Inner map size inside the Spela bana preview chrome. */
@@ -30,7 +30,7 @@ export function fitOverviewRect(
 /** Draw at preview resolution so even a long 18-hole course keeps visible pins. */
 export function paintCourseOverview(
   dest: CanvasRenderingContext2D,
-  courseId: CatalogCourseId,
+  courseId: string,
   destW: number,
   destH: number,
 ) {
@@ -90,4 +90,5 @@ export function paintCourseOverview(
   dest.fillRect(x(start.x) - 3, y(start.y) - 3, 7, 7);
   dest.fillStyle = WORLD.teeHi;
   dest.fillRect(x(start.x) - 2, y(start.y) - 2, 5, 5);
+  return { x, y };
 }

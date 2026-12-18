@@ -20,6 +20,7 @@ import {
   ref,
   get,
   set,
+  update,
   onValue,
   onDisconnect,
   type Database,
@@ -137,6 +138,9 @@ export function rtdbClient(): RtdbClient | null {
     async get(path) {
       const snap = await get(ref(database, path));
       return snap.exists() ? snap.val() : null;
+    },
+    async update(path, changes) {
+      await update(ref(database, path), changes);
     },
     async set(path, value) {
       await set(ref(database, path), value);

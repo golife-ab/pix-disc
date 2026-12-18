@@ -76,6 +76,7 @@ export type RoomSeat = {
 };
 
 export type LobbyRoom = {
+  roundId?: string;
   code: string;
   host: boolean;
   hostUid: string;
@@ -98,6 +99,7 @@ export type LobbyState = {
 };
 
 export type LaunchConfig = {
+  roundId?: string;
   courseId: CourseChoice;
   guest: boolean;
   roomCode: string | null;
@@ -124,7 +126,7 @@ export type LobbyBackend = {
     code: string;
   }): Promise<LobbyRoom>;
   join(input: { code: string; uid: string; playerName: string }): Promise<{ room: LobbyRoom } | { error: string }>;
-  patch(room: LobbyRoom): Promise<LobbyRoom>;
+  patch(room: LobbyRoom, startRound?: boolean): Promise<LobbyRoom>;
   /** Live seat/meta updates while sitting in the room. Returns unsubscribe. */
   watch(code: string, youUid: string, onRoom: (room: LobbyRoom) => void): () => void;
 };
@@ -365,6 +367,7 @@ export function launchFromRoom(room: LobbyRoom, youUid?: string): LaunchConfig {
     courseId: room.courseId,
     guest: room.guest || filled > 1,
     roomCode: room.code,
+    roundId: room.roundId,
     online,
     seats,
     youUid: online ? youUid : undefined,
@@ -481,18 +484,18 @@ async function confirmRoom(state: LobbyState, backend: LobbyBackend): Promise<Lo
         return { type: "stay", state };
       }
       let room = roomAfterHostStart(state.room);
-      if (room !== state.room) room = await backend.patch(room);
+      if (room !== state.room) room = await backend.patch(room, true);
       const next = { ...state, room };
       return { type: "launch", state: next, launch: launchFromRoom(room, state.playerUid) };
     }
     case "course": {
       const next = cycleRoomCourse(state);
-      if (next.room) await backend.patch(next.room);
+      if (next.room && next.room !== state.room) await backend.patch(next.room);
       return { type: "stay", state: next };
     }
     case "guest": {
       const next = cycleRoomGuest(state);
-      if (next.room) await backend.patch(next.room);
+      if (next.room && next.room !== state.room) await backend.patch(next.room);
       return { type: "stay", state: next };
     }
     case "back":

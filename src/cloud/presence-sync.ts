@@ -31,7 +31,12 @@ export function createPresenceSync(
       const path = roomPresencePath(code, draft.uid);
       if (fingerprint !== lastFingerprint) {
         lastFingerprint = fingerprint;
-        await client.set(path, record);
+        try {
+          await client.set(path, record);
+        } catch (error) {
+          if (lastFingerprint === fingerprint) lastFingerprint = null;
+          throw error;
+        }
       }
       if (!disconnectArmed.has(draft.uid) && client.onDisconnectClear) {
         disconnectArmed.add(draft.uid);
@@ -39,6 +44,9 @@ export function createPresenceSync(
       }
       return {
         uid: draft.uid,
+        bagState: record.bagState,
+        bagSlots: record.bagSlots,
+        discId: record.discId,
         x: record.x,
         y: record.y,
         pose: record.pose,

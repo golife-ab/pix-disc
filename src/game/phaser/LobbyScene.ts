@@ -1,3 +1,5 @@
+import { drawSkills, skillHit, UPGRADE_X } from "./skillHud";
+import { readProgress, saveProgress, SKILLS, upgrade } from "../sim/skills";
 import { drawPlayerPreview } from "@/game/phaser/clothesHud";
 import { lookFromProfile } from "@/profile/clothes";
 import { paintModel } from "@/game/phaser/models";
@@ -87,6 +89,8 @@ export class LobbyScene extends Phaser.Scene {
   private gfx!: Phaser.GameObjects.Graphics;
   private account: AccountSnapshot = peekAccount();
   accountOpen = false;
+  private skillsOpen = false;
+  private skillCursor = 0;
   private accountCursor = 0;
   private accountBusy = false;
   private accountMsg = "";
@@ -106,6 +110,7 @@ export class LobbyScene extends Phaser.Scene {
     four: Phaser.Input.Keyboard.Key;
     five: Phaser.Input.Keyboard.Key;
     six: Phaser.Input.Keyboard.Key;
+    p: Phaser.Input.Keyboard.Key;
     a: Phaser.Input.Keyboard.Key;
     e: Phaser.Input.Keyboard.Key;
     b: Phaser.Input.Keyboard.Key;
@@ -125,6 +130,7 @@ export class LobbyScene extends Phaser.Scene {
   private previewCourseId: CourseChoice | null = null;
 
   create() {
+    this.skillsOpen = false;
     this.previewImage = null;
     this.previewCourseId = null;
     this.hydrating = true;
@@ -151,6 +157,7 @@ export class LobbyScene extends Phaser.Scene {
       four: Phaser.Input.Keyboard.KeyCodes.FOUR,
       five: Phaser.Input.Keyboard.KeyCodes.FIVE,
       six: Phaser.Input.Keyboard.KeyCodes.SIX,
+      p: Phaser.Input.Keyboard.KeyCodes.P,
       a: Phaser.Input.Keyboard.KeyCodes.A,
       e: Phaser.Input.Keyboard.KeyCodes.E,
       b: Phaser.Input.Keyboard.KeyCodes.B,
@@ -231,6 +238,8 @@ export class LobbyScene extends Phaser.Scene {
       roomNetwork: room?.network ?? null,
       roomHost: room?.host ?? null,
       roomStatus: room?.status ?? null,
+      courseId: room?.courseId ?? null,
+      confirming: this.confirming,
       seats: (room?.seats ?? []).map((seat) => ({
         uid: seat.uid,
         name: seat.name,
@@ -265,8 +274,35 @@ export class LobbyScene extends Phaser.Scene {
     if (this.state.screen === "room" && this.state.room) this.startRoomWatch();
   }
 
+  private toggleSkills() {
+    this.skillsOpen = !this.skillsOpen;
+    this.input.keyboard?.resetKeys();
+    this.draw();
+  }
+
+  private raiseSkill() {
+    const id = this.profile.profileId;
+    const current = readProgress(window.localStorage, id);
+    const next = upgrade(current, SKILLS[this.skillCursor]!);
+    if (next !== current) saveProgress(window.localStorage, id, next);
+  }
+
   update() {
     if (this.hydrating || this.confirming || this.accountBusy || this.renaming) return;
+    const down = Phaser.Input.Keyboard.JustDown;
+    if (down(this.keys.p) && this.state.screen === "home" && !this.accountOpen) {
+      this.toggleSkills();
+      return;
+    }
+    if (this.skillsOpen) {
+      if (down(this.keys.esc)) this.toggleSkills();
+      else if (down(this.keys.up)) this.skillCursor = (this.skillCursor + 2) % 3;
+      else if (down(this.keys.down)) this.skillCursor = (this.skillCursor + 1) % 3;
+      else if (down(this.keys.enter)) this.raiseSkill();
+      else return;
+      this.draw();
+      return;
+    }
     if (this.accountOpen) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.up)) this.moveAccount(-1);
       if (Phaser.Input.Keyboard.JustDown(this.keys.down)) this.moveAccount(1);
@@ -564,6 +600,14 @@ export class LobbyScene extends Phaser.Scene {
     this.roomUnsub = this.backend.watch(code, youUid, (next) => {
       if (this.state.screen !== "room") return;
       if (this.state.room?.code !== code) return;
+      // Returning before the host must not replay the completed round.
+      const previous = this.registry.get("launch") as LaunchConfig | undefined;
+      if (!next.host && next.status === "playing" && previous?.roomCode === code &&
+          previous.roundId === next.roundId) {
+        this.state = { ...this.state, room: { ...next, status: "lobby" } };
+        this.draw();
+        return;
+      }
       this.state = { ...this.state, room: next, joinError: null };
       // Host start flips status → playing; joiners enter the same hole.
       if (next.status === "playing" && !next.host && next.network === "rtdb") {
@@ -590,6 +634,22 @@ export class LobbyScene extends Phaser.Scene {
   private onPointer(pointer: Phaser.Input.Pointer) {
     const at = pointerInView(this.game.canvas, pointer.event);
     if (!at) return;
+    if (this.hydrating || this.accountBusy || this.renaming || this.confirming) return;
+    if (this.state.screen === "home" && !this.accountOpen) {
+      const hit = skillHit(at.x, at.y, this.skillsOpen, true);
+      if (hit === "toggle") {
+        this.toggleSkills();
+        return;
+      }
+      if (this.skillsOpen) {
+        if (hit) {
+          this.skillCursor = SKILLS.indexOf(hit);
+          if (at.x >= UPGRADE_X) this.raiseSkill();
+          this.draw();
+        }
+        return;
+      }
+    }
     const id = hitHudButton(this.buttons(), at.x, at.y);
     if (!id) return;
     this.click(id);
@@ -801,7 +861,7 @@ export class LobbyScene extends Phaser.Scene {
     const name = this.state.playerName.toUpperCase();
     const status = accountStatusLine(this.account);
     const identity = name + "  /  " + status;
-    paintTextOutlined(this.gfx, "BARA VÄNNER", 223, 36, UI.cream, UI.navy);
+    if (!this.skillsOpen) paintTextOutlined(this.gfx, "BARA VÄNNER", 223, 36, UI.cream, UI.navy);
     paintTextOutlined(this.gfx, identity, Math.round((VIEW_W - textWidth(identity)) / 2),
       49, UI.paper, UI.ink);
 
@@ -874,6 +934,9 @@ export class LobbyScene extends Phaser.Scene {
     paintText(this.gfx, klirr, 9, VIEW_H - 19, UI.rust, 1);
     drawWindow(this.gfx, Math.round((VIEW_W - netW) / 2), VIEW_H - 24, netW, 18);
     paintText(this.gfx, net, Math.round((VIEW_W - textWidth(net)) / 2), VIEW_H - 19, UI.navy, 1);
+    if (this.state.screen === "home" && !this.accountOpen) {
+      drawSkills(this.gfx, readProgress(window.localStorage, this.profile.profileId), this.skillsOpen, this.skillCursor, true);
+    }
   }
 
   private paintAccount() {

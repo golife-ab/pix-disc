@@ -1,5 +1,5 @@
 import { isFirebaseConfigured, publicFirebaseEnv } from "@/cloud/config";
-import { lobbyRoomToRecord, recordToLobbyRoom, hostRecord, type RtdbRoomRecord } from "@/cloud/room-record";
+import { recordToLobbyRoom, hostRecord, type RtdbRoomRecord } from "@/cloud/room-record";
 import { roomPath, roomSeatPath } from "@/cloud/rtdb-paths";
 import {
   sitInHostRoom,
@@ -15,6 +15,7 @@ import {
 export type RtdbClient = {
   get(path: string): Promise<unknown>;
   set(path: string, value: unknown): Promise<void>;
+  update(path: string, changes: Record<string, unknown>): Promise<void>;
   /** Subscribe to path; callback gets current value (null if missing). */
   on(path: string, cb: (value: unknown) => void): () => void;
   /** Clear path when the client disconnects (tab close / network drop). Optional for memory stubs. */
@@ -35,8 +36,32 @@ export function createRtdbLobbyBackend(
     async join(input) {
       return joinRtdbRoom(client, { ...input, now: now() });
     },
-    async patch(room) {
-      await client.set(roomPath(room.code), lobbyRoomToRecord(room, now()));
+    async patch(room, startRound = false) {
+      // A guest may change their own name, never the room or other seats.
+      const own = room.seats.find(s => s.you && s.uid);
+      if (!room.host) {
+        if (own?.uid) await client.set(roomSeatPath(room.code, own.uid) + "/name", own.name);
+        return room;
+      }
+      const host = room.seats.find(s => s.uid === room.hostUid);
+      const changes: Record<string, unknown> = {
+        "meta/courseId": room.courseId,
+        "meta/guest": room.guest,
+        "meta/status": room.status,
+      };
+      if (host) {
+        changes["meta/hostName"] = host.name;
+        changes[`seats/${room.hostUid}/name`] = host.name;
+      }
+      if (startRound && room.status === "playing") {
+        // Publish the start and reset only the previous round in one RTDB write.
+        room = { ...room, roundId: now() };
+        changes["meta/roundId"] = room.roundId;
+        changes["meta/order"] = room.seats.flatMap(s => s.uid && !s.empty && s.uid !== "hotseat-guest" ? [s.uid] : []);
+        changes.throws = null;
+        changes.round = null;
+      }
+      await client.update(roomPath(room.code), changes);
       return room;
     },
     watch(code, youUid, onRoom) {
