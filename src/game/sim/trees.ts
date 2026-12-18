@@ -4,11 +4,25 @@ export type TreeCircle = { x: number; y: number; r: number };
 export type Point = { x: number; y: number };
 
 /**
- * Walk blocker uses the trunk only. Flight keeps the full canopy radius (`rCm`)
- * so a throw still clips the crown while the player can stand under it.
+ * Walk blocker uses the trunk only. Flight keeps a canopy larger than the
+ * authored `rCm` so leafy pixels on foot-anchored sprites actually collide.
  */
 export function trunkRadiusCm(canopyRCm: number): number {
   return Math.max(28, Math.min(55, Math.round(canopyRCm * 0.35)));
+}
+
+/**
+ * Flight hit circle: lift into the crown (sprites are foot-anchored) and widen
+ * so the visible canopy is not a free tunnel.
+ */
+export function flightCanopyTree(tree: TreeCircle): TreeCircle {
+  const lift = Math.max(120, Math.round(tree.r * 0.9));
+  const radius = Math.max(tree.r + 40, Math.round(tree.r * 1.55));
+  return { x: tree.x, y: tree.y - lift, r: radius };
+}
+
+export function flightCanopyTrees(trees: ReadonlyArray<TreeCircle>): TreeCircle[] {
+  return trees.map(flightCanopyTree);
 }
 
 export function insideTree(point: Point, tree: TreeCircle): boolean {
@@ -84,21 +98,39 @@ function escapeTreeCluster(point: Point, trees: ReadonlyArray<TreeCircle>): Poin
 }
 
 /**
- * Rest lie after a canopy hit: place just outside the trunk so the next throw
- * is not born inside the same obstacle.
+ * Rest lie after a canopy hit: place just outside so the next throw is not born
+ * inside the same obstacle. `clearance` adds a small bounce-out.
  */
-export function lieOutsideTree(hit: Point, tree: TreeCircle): Point {
-  const rim = pushOutOfTrees(hit, [{ ...tree, r: tree.r + 1 }], 1);
-  return { x: Math.round(rim.x), y: Math.round(rim.y) };
+export function lieOutsideTree(hit: Point, tree: TreeCircle, clearance = 12): Point {
+  const dx = hit.x - tree.x;
+  const dy = hit.y - tree.y;
+  const dist = Math.hypot(dx, dy);
+  const out = tree.r + Math.max(1, clearance);
+  if (dist < 1e-6) {
+    return { x: Math.round(tree.x + out), y: Math.round(tree.y) };
+  }
+  const rim = {
+    x: tree.x + (dx / dist) * out,
+    y: tree.y + (dy / dist) * out,
+  };
+  const freed = pushOutOfTrees(rim, [{ ...tree, r: tree.r + 1 }], 2);
+  return { x: Math.round(freed.x), y: Math.round(freed.y) };
 }
 
 export type TreeHit = {
+  /** Sample index of the segment end (path truncates here, point replaces it). */
   sampleIndex: number;
   tree: TreeCircle;
+  /** First contact on the canopy rim along the segment. */
+  point: Point;
+  /** 0…1 along previous→current sample. */
+  t: number;
 };
 
 /**
- * First planar tree hit along a sample path.
+ * First contact along a sample path, testing segments (not only sample points)
+ * so high-speed steps cannot tunnel through a canopy.
+ *
  * Trees that contain the throw origin stay inert until the disc exits them
  * (non-sticky), so a lie under/against a trunk cannot soft-lock every rethrow.
  */
@@ -115,13 +147,71 @@ export function findTreeHit(
     const sample = samples[i]!;
     for (let t = 0; t < trees.length; t += 1) {
       const tree = trees[t]!;
-      const inside = insideTree(sample, tree);
       if (!armed[t]) {
-        if (!inside) armed[t] = true;
+        if (!insideTree(sample, tree)) armed[t] = true;
         continue;
       }
-      if (inside) return { sampleIndex: i, tree };
+      if (i === 0) {
+        if (insideTree(sample, tree)) {
+          return { sampleIndex: 0, tree, point: { x: sample.x, y: sample.y }, t: 0 };
+        }
+        continue;
+      }
+      const prev = samples[i - 1]!;
+      const entry = segmentCircleEntry(prev, sample, tree);
+      if (entry) {
+        return { sampleIndex: i, tree, point: entry.point, t: entry.t };
+      }
     }
   }
   return null;
+}
+
+/**
+ * Earliest entry of segment A→B into the circle. Handles chords that pass through
+ * without either endpoint landing inside a sample.
+ */
+export function segmentCircleEntry(
+  a: Point,
+  b: Point,
+  tree: TreeCircle,
+): { point: Point; t: number } | null {
+  const r = tree.r;
+  if (r <= 0) return null;
+  const r2 = r * r;
+  const ax = a.x - tree.x;
+  const ay = a.y - tree.y;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const aInside = ax * ax + ay * ay <= r2;
+
+  if (aInside) {
+    return { point: { x: a.x, y: a.y }, t: 0 };
+  }
+
+  const A = dx * dx + dy * dy;
+  if (A < 1e-9) return null;
+
+  const B = 2 * (ax * dx + ay * dy);
+  const C = ax * ax + ay * ay - r2;
+  const disc = B * B - 4 * A * C;
+  if (disc < 0) return null;
+
+  const sqrt = Math.sqrt(disc);
+  const inv = 1 / (2 * A);
+  const t1 = (-B - sqrt) * inv;
+  const t2 = (-B + sqrt) * inv;
+
+  let t: number | null = null;
+  if (t1 > 0 && t1 <= 1) t = t1;
+  else if (t2 > 0 && t2 <= 1) t = t2;
+  if (t === null) return null;
+
+  return {
+    point: {
+      x: Math.round(a.x + dx * t),
+      y: Math.round(a.y + dy * t),
+    },
+    t,
+  };
 }

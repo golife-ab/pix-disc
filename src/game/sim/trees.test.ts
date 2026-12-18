@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
   findTreeHit,
+  flightCanopyTree,
   insideTree,
   lieOutsideTree,
   pushOutOfTrees,
+  segmentCircleEntry,
   trunkRadiusCm,
 } from "@/game/sim/trees";
 
@@ -12,6 +14,14 @@ describe("träd: gång och flykt utan soft-lock", () => {
     expect(trunkRadiusCm(150)).toBeLessThan(150);
     expect(trunkRadiusCm(150)).toBeGreaterThanOrEqual(28);
     expect(trunkRadiusCm(150)).toBeLessThanOrEqual(55);
+  });
+
+  test("flightCanopyTree lyfter och vidgar kronan för sprite-träff", () => {
+    const authored = { x: 1000, y: 2000, r: 150 };
+    const canopy = flightCanopyTree(authored);
+    expect(canopy.y).toBeLessThan(authored.y);
+    expect(canopy.r).toBeGreaterThan(authored.r);
+    expect(canopy.x).toBe(authored.x);
   });
 
   test("pushOutOfTrees skjuter ut överlapp till kanten", () => {
@@ -39,6 +49,16 @@ describe("träd: gång och flykt utan soft-lock", () => {
     expect(trees.every((tree) => !insideTree(freed, tree))).toBe(true);
   });
 
+  test("segmentCircleEntry fångar träd mellan glesa samples", () => {
+    const tree = { x: 150, y: 0, r: 40 };
+    const entry = segmentCircleEntry({ x: 0, y: 0 }, { x: 300, y: 0 }, tree);
+    expect(entry).not.toBeNull();
+    expect(entry!.point.x).toBe(110);
+    expect(entry!.point.y).toBe(0);
+    expect(entry!.t).toBeGreaterThan(0);
+    expect(entry!.t).toBeLessThan(1);
+  });
+
   test("findTreeHit ignorerar träd som täcker kaststarten tills discen lämnat dem", () => {
     const tree = { x: 0, y: 0, r: 100 };
     const samples = [
@@ -58,6 +78,7 @@ describe("träd: gång och flykt utan soft-lock", () => {
     expect(findTreeHit(samples, [tree])).toBeNull();
     const hit = findTreeHit(reenter, [tree]);
     expect(hit?.sampleIndex).toBe(3);
+    expect(hit?.point.x).toBe(100);
   });
 
   test("findTreeHit träffar ett nytt träd längs linjen", () => {
@@ -74,7 +95,23 @@ describe("träd: gång och flykt utan soft-lock", () => {
     expect(hit?.tree).toEqual(tree);
   });
 
-  test("lieOutsideTree lägger läget precis utanför kronan", () => {
+  test("findTreeHit träffar krona som hoppas över mellan samples", () => {
+    const tree = { x: 150, y: 0, r: 40 };
+    const samples = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 200, y: 0 },
+      { x: 300, y: 0 },
+    ];
+    const hit = findTreeHit(samples, [tree]);
+    expect(hit).not.toBeNull();
+    expect(hit!.sampleIndex).toBe(2);
+    expect(Math.hypot(hit!.point.x - tree.x, hit!.point.y - tree.y)).toBeLessThanOrEqual(
+      tree.r + 1,
+    );
+  });
+
+  test("lieOutsideTree lägger läget precis utanför kronan med bounce-clearance", () => {
     const tree = { x: 0, y: 0, r: 150 };
     const lie = lieOutsideTree({ x: 10, y: 0 }, tree);
     expect(insideTree(lie, tree)).toBe(false);

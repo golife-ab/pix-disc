@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { FAIRWAY } from "@/content/discs";
+import { FAIRWAY, MID, PUTTER } from "@/content/discs";
 import { simulateThrow, type ThrowInput } from "@/game/sim/flight";
 
 const NEUTRAL = { speed: 7, glide: 5, turn: 0, fade: 0 };
+const UNDERSTABLE = { speed: 7, glide: 5, turn: -2, fade: 1 };
+const OVERSTABLE = { speed: 7, glide: 4, turn: 0, fade: 3 };
 
 function throwFrom(partial: Partial<ThrowInput> & Pick<ThrowInput, "aimDegrees" | "power" | "disc">): ThrowInput {
   return {
@@ -43,13 +45,63 @@ describe("kast", () => {
 
   test("hyzer och anhyzer böjer åt varsitt håll", () => {
     const base = { aimDegrees: 0, power: 80, disc: FAIRWAY };
+    const flat = simulateThrow(throwFrom({ ...base, hyzer: 0 }));
     const hyzer = simulateThrow(throwFrom({ ...base, hyzer: 1 }));
     const anhyzer = simulateThrow(throwFrom({ ...base, hyzer: -1 }));
 
-    expect(hyzer.landing.y).toBeLessThan(0);
-    expect(anhyzer.landing.y).toBeGreaterThan(0);
+    expect(hyzer.landing.y).toBeLessThan(flat.landing.y);
+    expect(anhyzer.landing.y).toBeGreaterThan(flat.landing.y);
     expect(hyzer.landing.x).toBeGreaterThan(0);
     expect(anhyzer.landing.x).toBeGreaterThan(0);
+    // Release angle must move the path — not cosmetic-only.
+    expect(flat.landing.y - hyzer.landing.y).toBeGreaterThan(400);
+    expect(anhyzer.landing.y - flat.landing.y).toBeGreaterThan(400);
+  });
+
+  test("RHBH: understable turn höger tidigt sedan fade vänster (S-kurva)", () => {
+    const fairway = simulateThrow(throwFrom({ aimDegrees: 0, power: 90, disc: FAIRWAY }));
+    const flippy = simulateThrow(throwFrom({ aimDegrees: 0, power: 90, disc: UNDERSTABLE }));
+    const fairYs = fairway.samples.map((s) => s.y);
+    const flipYs = flippy.samples.map((s) => s.y);
+    const fairPeak = Math.max(...fairYs);
+    const flipPeak = Math.max(...flipYs);
+    // Aim +x: +y is RHBH right (turn), then fade left of the apex.
+    expect(fairYs[Math.floor(fairYs.length * 0.2)]!).toBeGreaterThan(0);
+    expect(fairPeak).toBeGreaterThan(0);
+    expect(fairYs.indexOf(fairPeak)).toBeLessThan(fairYs.length - 5);
+    expect(fairway.landing.y).toBeLessThan(fairPeak);
+    // Flippy mold turns harder right before (or without fully) fading back.
+    expect(flipPeak).toBeGreaterThan(fairPeak);
+    expect(flipYs[Math.floor(flipYs.length * 0.25)]!).toBeGreaterThan(0);
+  });
+
+  test("RHBH: hyzer mer vänster, anhyzer mer höger / S-kurva", () => {
+    const base = { aimDegrees: 0, power: 90, disc: FAIRWAY };
+    const flat = simulateThrow(throwFrom({ ...base, hyzer: 0 }));
+    const hyzer = simulateThrow(throwFrom({ ...base, hyzer: 0.8 }));
+    const anhyzer = simulateThrow(throwFrom({ ...base, hyzer: -0.8 }));
+    const mildAnhyzer = simulateThrow(throwFrom({ ...base, hyzer: -0.35 }));
+    expect(hyzer.landing.y).toBeLessThan(flat.landing.y);
+    expect(anhyzer.landing.y).toBeGreaterThan(flat.landing.y);
+    // Mild anhyzer: more right than flat, and path peaks before a fade-back when possible.
+    expect(mildAnhyzer.landing.y).toBeGreaterThan(flat.landing.y);
+    expect(mildAnhyzer.landing.y).toBeLessThan(anhyzer.landing.y);
+    const peak = Math.max(...mildAnhyzer.samples.map((s) => s.y));
+    expect(peak).toBeGreaterThan(0);
+    expect(peak).toBeGreaterThanOrEqual(mildAnhyzer.landing.y);
+  });
+
+  test("RHBH: flight numbers styr turn/fade för putter/mid/fairway", () => {
+    const putter = simulateThrow(throwFrom({ aimDegrees: 0, power: 85, disc: PUTTER }));
+    const mid = simulateThrow(throwFrom({ aimDegrees: 0, power: 85, disc: MID }));
+    const fairway = simulateThrow(throwFrom({ aimDegrees: 0, power: 85, disc: FAIRWAY }));
+    const over = simulateThrow(throwFrom({ aimDegrees: 0, power: 85, disc: OVERSTABLE }));
+    // Stable putter stays near the line; overstable finishes left of understable mid/fairway apex.
+    expect(Math.abs(putter.landing.y)).toBeLessThan(500);
+    expect(Math.max(...fairway.samples.map((s) => s.y))).toBeGreaterThan(
+      Math.max(...putter.samples.map((s) => s.y)),
+    );
+    expect(over.landing.y).toBeLessThan(mid.landing.y);
   });
 
   test("hårdhet 100 går längre än hårdhet 20", () => {
