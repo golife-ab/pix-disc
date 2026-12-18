@@ -3,7 +3,6 @@ import {
   hitHudButton,
   lobbyHomeButtons,
   lobbyJoinButtons,
-  lobbyJoinSlots,
   lobbyPlayButtons,
   lobbyRoomButtons,
   playActionButtons,
@@ -38,15 +37,9 @@ describe("klickbara knappar", () => {
     expect(buttons[4]!.shortcut).toBe("ESC");
   });
 
-  test("gå med har kodrutor plus GÅ MED, RADERA och TILLBAKA", () => {
-    const state = { ...createLobbyState("Anton", "u1"), screen: "join" as const };
-    const slots = lobbyJoinSlots(state);
-    const buttons = [...slots, ...lobbyJoinButtons()];
-    expect(slots.map((btn) => btn.shortcut)).toEqual(["1", "2", "3", "4"]);
-    expect(hitHudButton(buttons, 150, 112)).toBe("join:slot:0");
-    expect(hitHudButton(lobbyJoinButtons(), 132, 152)).toBe("join:go");
-    expect(hitHudButton(lobbyJoinButtons(), 220, 152)).toBe("join:erase");
-    expect(hitHudButton(lobbyJoinButtons(), 300, 152)).toBe("join:back");
+  test("grupplistan har en väg till kodfältet", () => {
+    expect(hitHudButton(lobbyJoinButtons(), 150, 112)).toBe("join:go");
+    expect(hitHudButton(lobbyJoinButtons(), 150, 142)).toBe("join:back");
   });
 
   test("rum STARTA är klickbar", () => {

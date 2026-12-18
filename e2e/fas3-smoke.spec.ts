@@ -35,10 +35,13 @@ type PixScene = {
 };
 
 type LobbyScene = {
+  skills: { open: boolean };
+  scene: { get(id: string): { skills: { open: boolean }; padReady: boolean } };
   accountOpen: boolean;
   state: {
     screen: string;
     joinCode: string;
+    playerUid: string;
     joinError: string | null;
     room: { code: string } | null;
   };
@@ -171,19 +174,36 @@ test.describe("Fas 3 smoke expansion", () => {
     await focusGame(page);
     await shot(page, "01-lobby-home.png");
 
-    // 3 = GÅ MED → join screen with empty code slots
+    // The directory stays available without forcing code entry.
     await tapKey(page, "3");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("join");
     expect((await readLobby(page)).joinCode).toBe("");
     await shot(page, "02-lobby-join.png");
 
-    // I/O dropped (look like 1/0). Avoid digits: 1–4 cycle slots on join.
-    await page.keyboard.type("abiojk", { delay: 40 });
-    await expect.poll(async () => (await readLobby(page)).joinCode).toBe("ABJK");
+    const playerOpen = () => page.evaluate(() => (window as GameWindow).__lobby!.skills.open);
+    await tapKey(page, "p");
+    await expect.poll(playerOpen).toBe(true);
+    await tapKey(page, "Escape");
+    await expect.poll(playerOpen).toBe(false);
+    await tapView(page, 115, 114);
+    const code = page.locator("input[name=roomCode]");
+    await expect(code).toBeFocused();
+    await code.pressSequentially("pnak123");
+    await expect(code).toHaveValue("pnak123");
+    await code.press("Enter");
+    await expect(page.getByText("Ange fyra bokstäver", { exact: false })).toBeVisible();
+    await code.selectText();
+    await page.keyboard.insertText("prka");
+    await code.press("ArrowLeft");
+    await code.press("Backspace");
+    await code.press("n");
+    await expect(code).toHaveValue("prna");
+    await expect(page.getByRole("alert").filter({ hasText: "Ange fyra" })).toHaveCount(0);
     await shot(page, "03-lobby-code-typed.png");
-
-    await tapKey(page, "Backspace");
-    await expect.poll(async () => (await readLobby(page)).joinCode).toBe("ABJ");
+    await code.press("Escape");
+    await expect(code).toBeHidden();
+    expect((await readLobby(page)).screen).toBe("join");
+    expect(await playerOpen()).toBe(false);
 
     await tapKey(page, "Escape");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("home");
@@ -194,6 +214,32 @@ test.describe("Fas 3 smoke expansion", () => {
     const room = await readLobby(page);
     expect(room.roomCode).toMatch(/^[A-HJ-NP-Z]{4}$/);
     await shot(page, "04-lobby-create-room.png");
+    const roomState = () => page.evaluate(() => {
+      const room = (window as GameWindow).__lobby!.scene.get("clubhouse");
+      return { open: room.skills.open, ready: room.padReady };
+    });
+    const progressKey = await page.evaluate(() => {
+      const lobby = (window as GameWindow).__lobby!;
+      const key = "pixdisc.skills." + lobby.state.playerUid;
+      localStorage.setItem(key, JSON.stringify({ xp: 25, distance: 0, accuracy: 0, control: 0 }));
+      return key;
+    });
+    await tapKey(page, "p");
+    await tapKey(page, "r");
+    await tapView(page, 329, 274);
+    await expect.poll(roomState).toEqual({ open: true, ready: false });
+    await shot(page, "04-room-skills.png");
+    await tapKey(page, "ArrowDown");
+    await tapKey(page, "Enter");
+    await tapKey(page, "Enter");
+    expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), progressKey))
+      .toEqual({ xp: 25, distance: 0, accuracy: 1, control: 0 });
+    await tapKey(page, "Escape");
+    await expect.poll(roomState).toEqual({ open: false, ready: false });
+    await tapView(page, 57, 275);
+    await expect.poll(roomState).toEqual({ open: true, ready: false });
+    await tapKey(page, "p");
+    await expect.poll(roomState).toEqual({ open: false, ready: false });
 
     await tapKey(page, "Escape");
     await expect.poll(async () => (await readLobby(page)).screen).toBe("home");

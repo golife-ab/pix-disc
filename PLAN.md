@@ -2,7 +2,7 @@
 
 Pixeldiscgolf i Game Boy Color-stil. Top-down, egna sprites, inte Nintendo-figurer. Spelet heter **PixDisc**. Valutan heter **Klirr**.
 
-Nästa agent läser det här dokumentet och börjar med fas 0. Bygg inte Firebase, butik eller multiplayer förrän den fasen säger det. Varje fas ska gå att spela lokalt med `npm run dev` innan nästa fas börjar.
+Fas 0–8 finns i spelet i varierande grad. Se [genomgången av roadmap och gränssnitt](docs/plan-audit.md) för kvarvarande arbete. Varje fas ska gå att spela lokalt med `npm run dev` innan nästa fas börjar.
 
 Committa och deploya inte förrän Anton ber om det. Håll appen körbar lokalt hela tiden.
 
@@ -186,7 +186,11 @@ Köp sker i en transaktion: autentiserad användare, pris från katalogen, lager
 
 ## Lobby och andra spelare (fas 6–7)
 
-Huvudmenyn har solospel, skapa öppen grupp, lobby och butik. Lobbyn visar väntande spelare och öppna grupper med lediga platser via RTDB `pixdisc/lobby/{uid}`. Välj en grupp direkt eller skriv koden med fyra bokstäver. Backspace tar bort en bokstav. Äldre rum visas inte i listan. Nätet är Firebase Auth (anonym) + Realtime Database på Spark i **pixdisc-golife** (`anton@golife.se`). Utan `NEXT_PUBLIC_FIREBASE_*` körs rummen lokalt i fliken. Kläder ligger i Firestore `profiles/{uid}`; rum i RTDB `pixdisc/rooms/{kod}`. Samma Auth-uid.
+- Min spelare (P) finns i huvudmenyn, grupplistan, grupprummet och på banan. Markera lediga poäng. När panelen är öppen ska inga knapptryck gå vidare till rummet.
+- En enda knapp för rumskod öppnar samma typ av textdialog som för namn. Enter skickar och Esc avbryter. Öppna grupper går fortfarande att välja direkt.
+- Visa nästa handling en gång. Prioritera redo, kast och vägen till nästa tee framför återkommande statusrader.
+
+Huvudmenyn har solospel, skapa öppen grupp, lobby och butik. Lobbyn visar väntande spelare och öppna grupper med lediga platser via RTDB `pixdisc/lobby/{uid}`. Välj en grupp direkt eller öppna ANGE RUMSKOD med Enter och skriv eller klistra in fyra bokstäver. Backspace tar bort en bokstav. Äldre rum visas inte i listan. Nätet är Firebase Auth (anonym) + Realtime Database på Spark i **pixdisc-golife** (`anton@golife.se`). Utan `NEXT_PUBLIC_FIREBASE_*` körs rummen lokalt i fliken. Kläder ligger i Firestore `profiles/{uid}`; rum i RTDB `pixdisc/rooms/{kod}`. Samma Auth-uid.
 
 Klubbhuset är ett golv att gå på.
 
@@ -222,7 +226,7 @@ Varje fas slutar med att `npm run dev` och `npm test` går, och att det som list
 
 - Förbättra spelarmodellen, visa ryggväskan och ställ ned den vid kast och när väskan öppnas. Nollställ hyzer och anhyzer inför varje nytt kast. Ge puttar i cirklarna en låg, kort bana och låt höjd och träff i kedjorna avgöra korgträffen.
 
-Det här byggs först, och inget annat. Nästa agent tar vid här och gör listan spelbar. Inget från senare faser.
+Ursprunglig avgränsning för den första spelbara versionen följer nedan.
 
 - Next.js, TypeScript, Phaser, Vitest, Serwist, PWA-manifest och ikoner.
 - En gräsyta, pixelgubbe, skugga. Ytan har en tee, en korg, minst ett träd och en OB-linje.
@@ -313,6 +317,10 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 - [x] Achievements (ess, birdie, klarad bana, trädstopp, vindkast).
 - [x] Omkast med plikt. R eller OMKAST +1 och sedan bekräftelse. Första kastet står kvar, plikten ger ett slag och nästa kast från det förra läget räknas normalt.
 - [x] Järva hål 10–27 som egen slinga, samma gång och samma turregler.
+
+### Nästa steg att planera — bilresan
+
+Prioriterad idé från [idélistan](ideas/inbox.md). När gruppen är redo lastar spelarna väskorna i bagaget och kliver in. En spelare kör till banan på en ny väg varje gång. Börja med den befintliga gruppstorleken på högst fyra. Beslut kvar om förarval, frånkoppling och hur övning och solo ska fungera.
 
 ## Antaganden
 

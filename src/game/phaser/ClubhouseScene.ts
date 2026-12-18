@@ -1,3 +1,4 @@
+import { LobbySkills } from "./lobbySkills";
 import { walkTo } from "@/game/sim/walkbounds";
 import Phaser from "phaser";
 import { fetchBulletinBoard, publishBulletinBoard } from "@/cloud/bulletin-api";
@@ -92,6 +93,7 @@ export class ClubhouseScene extends Phaser.Scene {
   private facingLeft = false;
   private walkClock = 0;
   private playerFrame: PlayerFrame = "idle";
+  private skills!: LobbySkills;
   private boardOpen = false;
   private courseCursor = 0;
   private get lobby() { return this.scene.get("lobby") as LobbyScene; }
@@ -116,6 +118,7 @@ export class ClubhouseScene extends Phaser.Scene {
     space: Phaser.Input.Keyboard.Key;
     enter: Phaser.Input.Keyboard.Key;
     esc: Phaser.Input.Keyboard.Key;
+    p: Phaser.Input.Keyboard.Key;
     k: Phaser.Input.Keyboard.Key;
   };
 
@@ -125,6 +128,7 @@ export class ClubhouseScene extends Phaser.Scene {
 
   create() {
     this.profile = this.registry.get("profile") as Profile;
+    this.skills = new LobbySkills(this.profile.profileId);
     this.launch = this.readLaunch();
     this.boardOpen = false;
     this.boardRows = leaderboardRows([entryFromProfile(this.profile)]);
@@ -166,6 +170,7 @@ export class ClubhouseScene extends Phaser.Scene {
       space: Phaser.Input.Keyboard.KeyCodes.SPACE,
       enter: Phaser.Input.Keyboard.KeyCodes.ENTER,
       esc: Phaser.Input.Keyboard.KeyCodes.ESC,
+      p: Phaser.Input.Keyboard.KeyCodes.P,
       k: Phaser.Input.Keyboard.KeyCodes.K,
     }) as ClubhouseScene["keys"];
     this.menuKeys = ["B", "ONE", "TWO", "THREE", "FOUR", "N", "R", "T"].map(key => keyboard.addKey(key));
@@ -193,6 +198,7 @@ export class ClubhouseScene extends Phaser.Scene {
 
   private returnFromShop() {
     this.profile = this.registry.get("profile") as Profile;
+    this.skills = new LobbySkills(this.profile.profileId);
     this.launch = this.readLaunch();
     this.leaving = false;
     this.paintLocalPlayer();
@@ -238,8 +244,12 @@ export class ClubhouseScene extends Phaser.Scene {
       });
       return;
     }
-    if (!this.boardOpen) this.walk(delta / 1000);
-    this.handleKeys();
+    if (this.room && !this.boardOpen && this.skills.handleKeys(this.keys)) {
+      this.input.keyboard?.resetKeys();
+    } else if (!this.skills.open) {
+      if (!this.boardOpen) this.walk(delta / 1000);
+      this.handleKeys();
+    }
     if (this.leaving || !this.sys.isActive() || !this.player) return;
     this.syncPlayerSprite();
     this.publishLocalPresence(false, this.time.now);
@@ -540,6 +550,11 @@ export class ClubhouseScene extends Phaser.Scene {
     if (!at) return;
     if (this.room) {
       if (this.lobby.roomBusy) return;
+      if (this.skills.open) {
+        this.skills.pointer(at.x, at.y);
+        this.input.keyboard?.resetKeys();
+        return;
+      }
       if (this.scoresOpen) return this.closeBoard();
       if (this.boardOpen) {
         const choice = hitHudButton(courseBoardButtons(this.room, this.courseCursor), at.x, at.y);
@@ -554,6 +569,10 @@ export class ClubhouseScene extends Phaser.Scene {
     const id = hitHudButton(this.buttons(), at.x, at.y);
     if (!id) return;
     switch (id) {
+      case "club:skills":
+        this.skills.toggle();
+        this.input.keyboard?.resetKeys();
+        return;
       case "club:scores": this.openScores(); return;
       case "club:board": this.openCourseBoard(); return;
       case "club:ready": this.setReady(!this.padReady); return;
@@ -583,7 +602,7 @@ export class ClubhouseScene extends Phaser.Scene {
           : readyPadLabel(group, this.padReady)
         : (spot?.label ?? null);
     if (this.room) return [
-      { id: "club:space", x: 4, y: 268, w: 116, h: 16, label: spot?.id === "board" ? "BANOR" : label ?? "GÅ", shortcut: "SPACE", enabled: !!spot },
+      { id: "club:skills", x: 4, y: 268, w: 116, h: 16, label: this.skills.label, shortcut: "P", enabled: true, selected: this.skills.hasPoints },
       { id: "club:board", x: 124, y: 268, w: 74, h: 16, label: "BANOR", shortcut: "B", enabled: true },
       { id: "club:scores", x: 202, y: 268, w: 92, h: 16, label: "TOPPLISTA", shortcut: "T", enabled: true },
       { id: "club:ready", x: 298, y: 268, w: 94, h: 16, label: this.padReady ? "ÅNGRA REDO" : "REDO", shortcut: "R", enabled: !this.starting, selected: this.padReady },
@@ -600,6 +619,7 @@ export class ClubhouseScene extends Phaser.Scene {
   private drawHud() {
     this.hud.clear();
     if (this.room) {
+      if (this.skills.open) return this.skills.draw(this.hud);
       drawRoomHeader(this.hud, this.room, this.message);
       if (this.scoresOpen) return drawBoardPanel(this.hud, this.boardRows);
       if (this.boardOpen) {

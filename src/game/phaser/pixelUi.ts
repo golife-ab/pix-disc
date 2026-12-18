@@ -152,8 +152,6 @@ export type ScoreHud = {
   turn: string | null;
   round: string | null;
   disc: string | null;
-  /** Klirr balance drawn as the gold last row of the plate. */
-  klirr: number;
 };
 
 export const SCORE_PLATE_ORIGIN = { x: 4, y: 4 } as const;
@@ -164,7 +162,7 @@ export type ScorePlateRow = {
   color: number;
 };
 
-/** Format Klirr for the score plate (and shop HUD). */
+/** Format the balance outside the course. */
 export function klirrChipLabel(balance: number): string {
   const amount =
     typeof balance === "number" && Number.isFinite(balance) ? Math.max(0, Math.floor(balance)) : 0;
@@ -173,7 +171,7 @@ export function klirrChipLabel(balance: number): string {
 
 /**
  * One readable turn/score block:
- * hole → strokes(+disc) → TUR only when multi → round → Klirr.
+ * hole → strokes(+disc) → TUR only when multi → round.
  * Solo drops the SPELARE/TUR echo (nameplate covers identity).
  * Guest seats use compact Spelare-XXXX → S-XXXX (same as world plates).
  */
@@ -198,7 +196,6 @@ export function scorePlateRows(score: ScoreHud): ScorePlateRow[] {
     rows.push({ text: score.round, color: UI.ink });
   }
 
-  rows.push({ text: klirrChipLabel(score.klirr), color: UI.gold });
   return rows;
 }
 

@@ -5,7 +5,6 @@ import {
   PLAY_ITEMS,
   PLAY_LABELS,
   ROOM_ITEMS,
-  joinCodeSlots,
   type LobbyState,
 } from "@/game/sim/lobby";
 import { hudButtonPaint } from "@/game/phaser/hudContrast";
@@ -93,23 +92,9 @@ export function lobbyPlayButtons(state: LobbyState): HudButton[] {
 
 export function lobbyJoinButtons(): HudButton[] {
   return [
-    { id: "join:go", x: 128, y: 148, w: 84, h: 18, label: "GÅ MED", shortcut: "ENTER", enabled: true },
-    { id: "join:erase", x: 214, y: 148, w: 80, h: 18, label: "RADERA", shortcut: "BS", enabled: true },
-    { id: "join:back", x: 296, y: 148, w: 88, h: 18, label: "TILLBAKA", shortcut: "ESC", enabled: true },
+    { id: "join:go", x: 18, y: 102, w: 248, h: 24, label: "ANGE RUMSKOD", shortcut: "ENTER", enabled: true },
+    { id: "join:back", x: 18, y: 135, w: 248, h: 20, label: "TILLBAKA", shortcut: "ESC", enabled: true },
   ];
-}
-
-export function lobbyJoinSlots(state: LobbyState): HudButton[] {
-  return joinCodeSlots(state.joinCode).map((ch, index) => ({
-    id: `join:slot:${index}`,
-    x: 148 + index * 36,
-    y: 108,
-    w: 32,
-    h: 22,
-    label: ch,
-    shortcut: String(index + 1),
-    enabled: true,
-  }));
 }
 
 export function lobbyRoomButtons(state: LobbyState): HudButton[] {
@@ -169,6 +154,7 @@ export function playActionButtons(input: {
       w: 72,
       h: 16,
       label: input.spaceLabel ?? "KAST",
+      selected: input.mode === "walk" && input.spaceEnabled,
       shortcut: input.bagOpen ? "ENTER" : input.spaceEnabled === false ? "" : "SPACE",
       enabled: input.mode === "bag" ? true : (input.spaceEnabled ?? true),
     },
