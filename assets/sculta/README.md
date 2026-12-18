@@ -38,3 +38,27 @@ sculta eval --strict --unit mm --out tuft.glb --render tuft-front.png --view fro
 | `tuft.sculta` | Tre grässtrån. Studie till sparse GBA-tufts. |
 
 In-game bana är `worldArt.ts` — krispa pixlar, mint-gräs, 1 px kanter. Inte uppskalad Sculta-PNG.
+
+## Spelgrafik från modellerna
+
+De sju studierna ovan ligger kvar som referens. Spelet använder 22 nya Sculta-scener med 31 projektioner. Varje modell har redigerbar källa och en GLB i den här katalogen. [Byggskriptet](../../scripts/bake-models.mjs) anger storlek, kameravinkel och kontur per projektion.
+
+| Plats | Sculta-källor |
+| --- | --- |
+| Torg och bana | clubhouse, cabin, shed, pennant, oak, birch, spruce, reeds, target |
+| Torg, konto, kläder och väska | player, flyer, satchel, bag, tour-bag |
+| Klubbhus, butik och resultat | bulletin, shop-door, plant, trophy, counter, crate, disc-rack, gold-hat |
+
+Kör från projektroten med Sculta 0.4.7 i PATH.
+
+```sh
+npm run models:bake
+npm run typecheck
+npm test
+```
+
+För att enbart baka om befintliga GLB-filer räcker `npm run models:bake -- --glb-only`. Vanliga byggen läser den incheckningsbara [spritefilen](../../src/game/phaser/modelSprites.json) direkt. Sculta behövs bara när modellkällorna ändras.
+
+- Arbeta i millimeter med Z uppåt och framsidan mot −Y. Använd separata namngivna material för alla delar som byter färg. Profilen styr till exempel `hat`, `hair`, `shirt`, `pants` och `shoes`.
+- Skriptet kör strikt scene-export, projicerar trianglar ortografiskt, djupsorterar per pixel och använder fyra ljusnivåer. En pixel reserveras runt silhuetten. GLB-läsaren är avsedd för Scultas flata scener med enhetliga material.
+- [Ritaren](../../src/game/phaser/models.ts) använder heltalskoordinater. Punkt betyder transparent och A är kontur. [Rumsbakgrunderna](../../src/game/phaser/interiorArt.ts) bakas en gång per spelinstans. Gånganimation och flygande disc behåller sina handritade småbildsrutor.

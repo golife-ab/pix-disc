@@ -1,0 +1,7 @@
+# Three skirts of needles and a snow-bright spring tip.
+units("mm")
+trunk = cyl(1.9,12,segs=8,z0=0) | mat("bark",color=(0.72,0.40,0.21))
+def tier(r,z) = cone(r,0.4,11,segs=9) | align_z0(z)
+lower = tier(8,5) | mat("deep",color=(0.09,0.46,0.32))
+mid = tier(7,10) | mat("leaf",color=(0.13,0.60,0.37))
+top = tier(5.5,15) | mat("tips",color=(0.32,0.76,0.40))

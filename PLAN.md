@@ -290,6 +290,7 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 ### Fas 8 — Mer bana
 
+- Grafikpass för hela spelet. Bygg originalmodeller i Sculta för torg, banor, utrustning, butik, klubbhus och resultat. Baka till palettbegränsade 2D-sprites i förväg. Behåll 512×288, kollisionsytor, läsbar HUD och befintliga kontroller. Kontrollera flödet från lobbyn och tillbaka.
 - [x] Vind i kastsimuleringen (banvind på skog / 10–27).
 - [x] Skogsbana (9 hål, täta träd, vind).
 - [x] Achievements (ess, birdie, klarad bana, trädstopp, vindkast).

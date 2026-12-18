@@ -1,0 +1,9 @@
+# Ribbed gold beanie with contrasting cuff and a pompom.
+units("mm")
+knit = revolve([(9,1),(8.5,7),(7,10),(4,12),(1,12.5)],segs=12)
+  | mat("knit",color=(1,0.77,0.15))
+pompom = icosphere(3.2,subdiv=1,at=(0,0,14)) | mat("wool",color=(1,0.91,0.53))
+band = cyl(10.5,5,segs=16,z0=0) | bevel(all,0.75) | mat("band",color=(0.97,0.52,0.10))
+stripe = cyl(10.7,1.6,segs=16,z0=1.5) | mat("stripe",color=(1,0.90,0.53))
+patch = box(5,1,4,at=(3,-10.3,3)) | mat("patch",color=(0.17,0.24,0.44))
+badge = box(2,1,2,at=(3,-11,3)) | mat("badge",color=(1,0.76,0.12))

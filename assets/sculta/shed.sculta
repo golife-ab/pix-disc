@@ -1,0 +1,9 @@
+# Small open-sided equipment shed with a shallow metal roof.
+units("mm")
+walls = box(26,16,16,z0=0) | mat("wood",color=(0.753,0.565,0.314))
+posts = box(2,20,16,at=[(i,0,8) for i in [-12,12]]) | mat("wallEdge",color=(0.353,0.282,0.188))
+trim = box(14,2,14,at=(0,-8,7)) | mat("trim",color=(0.2,0.15,0.21))
+door = box(12,2,12,at=(0,-9,6)) | mat("door",color=(0.251,0.439,0.659))
+sash = box(1.5,2,12,at=(0,-10,6)) | mat("rail",color=(0.77,0.86,0.94))
+roof = box(31,24,4,rot=(18,0,0),at=(0,0,18)) | mat("teal",color=(0.17,0.63,0.58))
+lip = box(32,2,2,at=(0,-12,14)) | mat("roofEdge",color=(0.165,0.282,0.408))
