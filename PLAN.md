@@ -208,7 +208,7 @@ Hot-seat, samma tangentbord, två namn, inget nät: fas 3.
 ## Scoring på banan
 
 - Slag räknas per kast.
-- Vatten: slag + 1, nästa kast från förra liggläget, eller från dropzone om hålet har en.
+- Vid landning i vatten räknas kastet och en plikt. Välj vattenkanten där discen senast lämnade land (1) eller kasta om från förra läget (2). Nästa kast räknas som vanligt.
 - OB: slag + 1. Nästa kast sker där discen gick ut, inte från liggläget i OB och inte från förra kastet. En markering visar den platsen. Discen ligger kvar där den landade. Spelaren måste gå dit och hämta den innan det går att kasta. Sedan kastas det från markeringen.
 - Korg när discen överlappar korgen och höjden är låg. Då tar flykten slut. Discen fastnar i korgen och ritas där. Den flyger inte igenom och lägger sig inte på marken bredvid.
 - Max per hål: par + 4.
@@ -250,7 +250,7 @@ Gång till discen, kast bara därifrån och korgträff är redan fas 0.
 
 Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
-- [x] Vatten på övningsytan: slag + 1, nästa kast från förra liggläget.
+- [x] Vatten på övningsytan ger en plikt och val mellan vattenkant och omkast.
 - [x] OB-kastet ger slag + 1. Tester på straff och max-slag (par + 4).
 - Samma regler på riktiga hål (kommer med fas 3).
 

@@ -106,3 +106,60 @@ test("omkast från samma tee behåller kastet och lägger till exakt en plikt", 
   await drive();
   expect((await score()).strokes).toBe(3);
 });
+
+for (const choice of ["bank", "previous"] as const) {
+  test("vatten med en plikt och nytt kast från " + choice, async ({ page }) => {
+    await page.goto("/");
+    await page.waitForFunction(() => (window as Window & { __lobby?: { hydrating: boolean } }).__lobby?.hydrating === false);
+    await tap(page, "1");
+    await tap(page, "1");
+    await mode(page, "walk");
+    type WaterScene = Scene & {
+      aim: number; power: number; time: { now: number }; throwDisc(time: number): void;
+      waterBanks: Map<string, unknown>; hole: { strokes: number };
+    };
+    const read = () => page.evaluate(() => {
+      const s = (window as unknown as GameWindow).__pix as WaterScene;
+      return { lie: s.discCm, strokes: s.hole.strokes, pending: s.waterBanks.size };
+    });
+    const tee = (await read()).lie;
+    await tap(page, "3");
+    await tap(page, "Space");
+    await mode(page, "aim");
+    await tap(page, "Space");
+    await mode(page, "power");
+    await page.evaluate(() => {
+      const scene = (window as unknown as GameWindow).__pix as WaterScene;
+      scene.aim = 30;
+      scene.power = 55;
+      scene.throwDisc(scene.time.now);
+    });
+    await expect.poll(async () => (await read()).pending, { timeout: 10000 }).toBe(1);
+    await tap(page, "Space");
+    expect(await read()).toMatchObject({ pending: 1, strokes: 2 });
+    if (choice === "bank") {
+      const box = (await page.locator("canvas").boundingBox())!;
+      await page.mouse.click(box.x + 180 * box.width / 512, box.y + 162 * box.height / 288);
+    } else await tap(page, "2");
+    await expect.poll(async () => (await read()).pending).toBe(0);
+    const after = await read();
+    expect(after.strokes).toBe(2);
+    if (choice === "previous") expect(after.lie).toEqual(tee);
+    else {
+      expect(after.lie.y).toBe(8999);
+      expect(after.lie.x).toBeGreaterThan(5500);
+      await page.evaluate(() => {
+        const s = (window as unknown as GameWindow).__pix;
+        s.playerX = s.discCm.x;
+        s.playerY = s.discCm.y;
+      });
+    }
+    await tap(page, "Space");
+    await mode(page, "aim");
+    await tap(page, "Space");
+    await mode(page, "power");
+    await tap(page, "Space");
+    await mode(page, "fly");
+    expect((await read()).strokes).toBe(3);
+  });
+}

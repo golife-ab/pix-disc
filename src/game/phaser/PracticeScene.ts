@@ -32,6 +32,8 @@ import {
   unlockAchievements,
   type AchievementId,
 } from "@/game/sim/achievements";
+import { bankLie } from "../sim/water";
+import { drawWaterChoice, waterButtons } from "./waterHud";
 import { abandonThrow, canRethrow } from "../sim/rethrow";
 import { bagDiscs, type BagDisc } from "@/content/discs";
 import { resolveFlightRest } from "@/game/sim/flight-resolve";
@@ -90,6 +92,7 @@ import {
   recordPlayerThrow,
   turnPlayerId,
   updateLie,
+  playFromBank,
   type GroupHoleState,
 } from "@/game/sim/group";
 import {
@@ -266,6 +269,7 @@ export class PracticeScene extends Phaser.Scene {
   private powerStartedAt = 0;
   private flight: Flight | null = null;
   private flightStartedAt = 0;
+  private waterBanks = new Map<string, Point>();
   private lastThrows = new Map<string, RoomThrowDraft>();
   private confirmRethrowUntil = 0;
   private penaltyUntil = 0;
@@ -682,6 +686,15 @@ export class PracticeScene extends Phaser.Scene {
   update(time: number, delta: number) {
     const dt = delta / 1000;
     if (this.renaming) return;
+    if (this.waterBanks.has(this.group.activePlayerId)) {
+      const down = Phaser.Input.Keyboard.JustDown;
+      if (down(this.keys.one)) void this.chooseWater("bank");
+      else if (down(this.keys.two)) void this.chooseWater("previous");
+      this.advanceRemoteFlights(time);
+      this.placeRemoteSeats();
+      this.drawHud(time);
+      return;
+    }
     if (this.mode !== "walk" || this.skillsOpen || this.map.terrain.visible) this.confirmRethrowUntil = 0;
     if (Phaser.Input.Keyboard.JustDown(this.keys.q) && this.mode === "walk" && !this.skillsOpen) this.toggleMap();
     if (this.map.terrain.visible) {
@@ -1098,6 +1111,7 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private beginHole(index: number, teleport: boolean) {
+    this.waterBanks.clear();
     this.lastThrows.clear();
     this.sendingPenalty = null;
     this.penaltyErrorUntil = 0;
@@ -1454,6 +1468,11 @@ export class PracticeScene extends Phaser.Scene {
 
   private onPointer(pointer: Phaser.Input.Pointer) {
     const at = pointerInView(this.game.canvas, pointer.event);
+    if (this.waterBanks.has(this.group.activePlayerId)) {
+      const choice = at && hitHudButton(waterButtons, at.x, at.y);
+      if (choice === "bank" || choice === "previous") void this.chooseWater(choice);
+      return;
+    }
     if (!at) {
       this.onHudPointer(pointer);
       return;
@@ -1795,10 +1814,15 @@ export class PracticeScene extends Phaser.Scene {
       this.pendingThrows.push(entry);
       return;
     }
+    if (entry.waterChoice) {
+      this.applyWaterChoice(entry.uid, entry.waterChoice, entry.at);
+      return;
+    }
     if (entry.rethrow) {
       this.applyRethrow(entry.uid);
       return;
     }
+    this.waterBanks.delete(entry.uid);
     this.lastThrows.set(entry.uid, entry);
     const disc = discFromId(entry.discId);
     const previousLie = { x: entry.x, y: entry.y };
@@ -1882,7 +1906,10 @@ export class PracticeScene extends Phaser.Scene {
           holding: false,
         });
       }
-      if (rest.waterFlash) this.waterFlashUntil = time + 1600;
+      if (rest.waterFlash) {
+        this.rememberWater(remote.playerId, remote.flight, remote.previousLie);
+        this.waterFlashUntil = time + 1600;
+      }
       if (remote.flight.outcome === "basket") {
         playBasket();
         this.korgUntil = time + 1600;
@@ -2157,7 +2184,12 @@ export class PracticeScene extends Phaser.Scene {
     this.localThrowAt = null;
     this.persistActiveRuntime();
     this.syncHoleFromGroup();
-    if (rest.waterFlash) this.waterFlashUntil = time + 1600;
+    if (rest.waterFlash) {
+      this.rememberWater(playerId, flight, this.previousLie);
+      this.waterFlashUntil = time + 1600;
+      this.padArmed = false;
+      this.input.keyboard?.resetKeys();
+    }
     this.grantAchievements(
       achievementsFromThrow({
         outcome: flight.outcome,
@@ -2181,6 +2213,58 @@ export class PracticeScene extends Phaser.Scene {
     this.syncDiscRest();
     this.mode = "walk";
     this.syncCameraFollow(this.discCm);
+  }
+
+  private rememberWater(uid: string, flight: Flight, previous: Point) {
+    if (this.group.players.find(p => p.id === uid)?.complete) return;
+    const ponds = holeFieldCm(this.layout, this.pxPerMeter).water ?? [];
+    this.waterBanks.set(uid, bankLie(flight.samples, ponds, this.walkBounds, previous));
+  }
+
+  private async chooseWater(choice: "bank" | "previous") {
+    const uid = this.group.activePlayerId;
+    const draft = this.lastThrows.get(uid);
+    if (!draft || this.sendingPenalty || !this.waterBanks.has(uid)) return;
+    let at: string | undefined;
+    if (this.online) {
+      this.sendingPenalty = draft;
+      try {
+        if (!this.roundSync) throw new Error("Rum saknas");
+        at = (await this.roundSync.publishThrow({ ...draft, waterChoice: choice })).at;
+      } catch {
+        if (this.sendingPenalty === draft) this.penaltyErrorUntil = this.time.now + 3000;
+        return;
+      } finally {
+        if (this.sendingPenalty === draft) this.sendingPenalty = null;
+      }
+    }
+    if (this.lastThrows.get(uid) === draft && this.sys.isActive()) this.applyWaterChoice(uid, choice, at);
+  }
+
+  private applyWaterChoice(uid: string, choice: "bank" | "previous", at?: string) {
+    const bank = this.waterBanks.get(uid);
+    const draft = this.lastThrows.get(uid);
+    const runtime = this.runtimes.get(uid);
+    if (!bank || !draft || !runtime) return;
+    this.waterBanks.delete(uid);
+    this.lastThrows.delete(uid);
+    const local = uid === this.group.activePlayerId;
+    const lie = choice === "bank" ? bank : { x: draft.x, y: draft.y };
+    if (choice === "bank") this.group = playFromBank(this.group, uid, lie, { lieEstablishedAt: at });
+    this.runtimes.set(uid, {
+      ...runtime, discCm: lie, previousLie: lie, holding: choice === "previous",
+      bagSlot: local ? this.bag.discs.findIndex(d => d.id === draft.discId) : runtime.bagSlot,
+    });
+    if (local) {
+      this.applyActiveRuntime();
+      if (choice === "bank") {
+        this.applySuggestedDiscForLie(lie, { x: this.pxToCm(this.layout.basket.x), y: this.pxToCm(this.layout.basket.y) });
+      }
+      this.persistActiveRuntime();
+      this.input.keyboard?.resetKeys();
+      this.penaltyErrorUntil = 0;
+      this.waterFlashUntil = this.time.now + 1800;
+    }
   }
 
   private rethrowButtons(y: number) {
@@ -2490,6 +2574,11 @@ export class PracticeScene extends Phaser.Scene {
 
   private drawHud(time: number) {
     this.hud.clear();
+    if (this.waterBanks.has(this.group.activePlayerId)) {
+      drawScorePlate(this.hud, this.scoreHud());
+      drawWaterChoice(this.hud, !!this.sendingPenalty, time < this.penaltyErrorUntil);
+      return;
+    }
     if (this.mode !== "clothes") drawMessageBar(this.hud, this.hintLines());
 
     const score = this.scoreHud();
