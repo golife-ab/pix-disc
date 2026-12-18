@@ -200,3 +200,37 @@ describe("kast", () => {
     expect(simulateThrow(input)).toEqual(simulateThrow(input));
   });
 });
+
+test("lägre kast ger flackare nedslag och längre studs vid samma kraft", () => {
+  const flights = [-1, 0, 1].map(height => simulateThrow(throwFrom({
+    height, aimDegrees: 0, power: 72, disc: FAIRWAY,
+  })));
+  const [low, normal, high] = flights.map(f => {
+    const impact = f.samples.findIndex(s => s.z === 0);
+    expect(impact).toBeGreaterThan(0);
+    const first = f.samples[impact]!;
+    return {
+      peak: peakZ(f),
+      skip: Math.hypot(f.landing.x - first.x, f.landing.y - first.y),
+      bounce: Math.max(...f.samples.slice(impact).map(s => s.z)),
+    };
+  });
+  expect(low!.peak).toBeLessThan(normal!.peak);
+  expect(normal!.peak).toBeLessThan(high!.peak);
+  expect(low!.skip).toBeGreaterThan(normal!.skip);
+  expect(normal!.skip).toBeGreaterThan(high!.skip);
+  expect(low!.bounce).toBeGreaterThan(normal!.bounce);
+  expect(normal!.bounce).toBeGreaterThan(high!.bounce);
+});
+
+test("en studs kan träffa en stam men får inte rädda en vattenlandning", () => {
+  const input = throwFrom({ height: -1, aimDegrees: 0, power: 80, disc: NEUTRAL });
+  const flight = simulateThrow(input);
+  const x = flight.samples.find(s => !s.z)!.x;
+  const water = [{ x: x - 5, y: -50, w: 100, h: 100 }];
+  const trees = [{ x: x + 250, y: 0, r: 100 }];
+  expect(simulateThrow({ ...input, field: { trees } }).outcome).toBe("tree");
+  const wet = simulateThrow({ ...input, field: { water, trees } });
+  expect(wet.outcome).toBe("water");
+  expect(wet.landing.x).toBe(x);
+});

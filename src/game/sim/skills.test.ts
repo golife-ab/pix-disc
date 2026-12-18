@@ -17,8 +17,8 @@ test("första korgträffen låser upp ett val, poängen kan inte spenderas igen"
 test("träning förlänger drivern och förfinar vinklarna utan att förkorta putten", () => {
   const pro = { xp: 3600, distance: 4, accuracy: 4, control: 4 };
   const full = release(pro, false, 8, 100, 0.14, 0.17);
-  expect(full).toEqual({ aimDegrees: 8, power: 100, hyzer: 0.14, nose: 0.17 });
-  expect(release(INITIAL, false, 8, 100, 0.14, 0.17)).toEqual({ aimDegrees: 6, power: 72, hyzer: 0.25, nose: 0.25 });
+  expect(full).toEqual({ height: 0, aimDegrees: 8, power: 100, hyzer: 0.14, nose: 0.17 });
+  expect(release(INITIAL, false, 8, 100, 0.14, 0.17)).toEqual({ height: 0, aimDegrees: 6, power: 72, hyzer: 0.25, nose: 0.25 });
   const drive = (p: typeof pro) => simulateThrow({
     ...release(p, false, 0, 100, 0, 0), x: 0, y: 0, wind: { x: 0, y: 0 }, disc: FAIRWAY,
   }).landing.x;

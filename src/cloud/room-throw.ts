@@ -13,6 +13,7 @@ export type RoomThrow = {
   aimDegrees: number;
   hyzer: number;
   nose: number;
+  height?: number;
   power: number;
   discId: BagDisc["id"];
   at: string;
@@ -44,6 +45,7 @@ export function parseRoomThrow(id: string, raw: unknown): RoomThrow | null {
     aimDegrees: value.aimDegrees,
     hyzer: value.hyzer,
     nose,
+    height: typeof value.height === "number" && Number.isFinite(value.height) ? Math.min(1, Math.max(-1, value.height)) : 0,
     power: value.power,
     discId: value.discId,
     at,
@@ -71,6 +73,7 @@ export function roomThrowRecord(draft: RoomThrowDraft, at: string): Omit<RoomThr
     aimDegrees: draft.aimDegrees,
     hyzer: draft.hyzer,
     nose: draft.nose,
+    height: draft.height ?? 0,
     power: draft.power,
     discId: draft.discId,
     at,
