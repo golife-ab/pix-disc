@@ -61,3 +61,60 @@ test("putt ger XP som kan fördelas en gång och behålls", async ({ page }) => 
   await practice();
   expect((await stats()).distance).toBe(1);
 });
+
+test("Front9 öppnar varje tee vid ankomst och avslutar rundan efter nian", async ({ page }) => {
+  type Game = Window & { __pix: Scene & {
+    holeIndex: number;
+    layout: { basket: { x: number; y: number } };
+    course: { holes: { tee: { x: number; y: number } }[] };
+    pxPerMeter: number;
+    hole: { complete: boolean; strokes: number };
+    scorecard: { holes: unknown[] };
+    hintLines(): string[];
+  }};
+  const tap = (key: string) => page.keyboard.press(key, { delay: 100 });
+  await page.goto("/");
+  await page.waitForFunction(() => (window as Window & { __lobby?: { hydrating: boolean } }).__lobby?.hydrating === false);
+  await tap("1");
+  await tap("2");
+  await page.waitForFunction(() => (window as unknown as Game).__pix?.mode === "walk");
+  for (let i = 0; i < 9; i++) {
+    // Use real putts and the last five metres of each walk to isolate the transitions.
+    await page.evaluate(() => {
+      const s = (window as unknown as Game).__pix;
+      const { x, y } = s.layout.basket;
+      s.playerX = Math.round(x * 100 / s.pxPerMeter) - 1000;
+      s.playerY = Math.round(y * 100 / s.pxPerMeter);
+      s.discCm = { x: s.playerX, y: s.playerY };
+    });
+    await tap("1");
+    await tap("Space");
+    await tap("Space");
+    await page.evaluate(() => {
+      const s = (window as unknown as Game).__pix;
+      if (s.mode !== "power") throw new Error(s.mode);
+      s.power = 58;
+      s.throwDisc(s.time.now);
+    });
+    await page.waitForFunction(() => (window as unknown as Game).__pix.hole.complete, null, { timeout: 5000 });
+    if (i === 8) break;
+    const hint = await page.evaluate(() => (window as unknown as Game).__pix.hintLines().join(" "));
+    expect(hint).toContain(`TEE ${i + 2} `);
+    expect(hint).toContain("+45 XP");
+    await page.evaluate(() => {
+      const s = (window as unknown as Game).__pix;
+      const { x, y } = s.course.holes[s.holeIndex + 1]!.tee;
+      s.playerX = Math.round(x * 100 / s.pxPerMeter) - 500;
+      s.playerY = Math.round(y * 100 / s.pxPerMeter);
+    });
+    await page.keyboard.press("ArrowRight", { delay: 650 });
+    expect(await page.evaluate(() => {
+      const s = (window as unknown as Game).__pix;
+      return [s.holeIndex, s.hole.strokes, s.scorecard.holes.length, s.mode];
+    })).toEqual([i + 1, 0, i + 1, "walk"]);
+    await tap("Space");
+    expect(await page.evaluate(() => (window as unknown as Game).__pix.mode)).toBe("aim");
+    await tap("Escape");
+  }
+  expect(await page.evaluate(() => (window as unknown as Game).__pix.roundDone)).toBe(true);
+});

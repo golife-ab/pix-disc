@@ -93,7 +93,7 @@ describe("klickbara knappar", () => {
       bagOpen: false,
       spaceEnabled: false,
     });
-    expect(locked.find((btn) => btn.id === "space")?.enabled).toBe(false);
+    expect(locked.find((btn) => btn.id === "space")).toMatchObject({ enabled: false, shortcut: "" });
     expect(hitHudButton(locked, 10, 276)).toBeNull();
     const atLie = playActionButtons({
       mode: "walk",
