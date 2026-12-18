@@ -1,0 +1,6 @@
+# Starter canvas bag. Loop, rolled hem and a square leather patch.
+units("mm")
+handle = torus(4,1,segs=12,rings=6) | rot(90,0,0) | move(0,0,9) | mat("handle",color=(0.42,0.21,0.16))
+body = box(14,7,9,z0=0) | bevel(all,1.4) | mat("canvas",color=(0.99,0.77,0.36))
+band = box(14,8,2,z0=7) | mat("hem",color=(0.69,0.31,0.17))
+badge = box(5,1,4,at=(0,-3.8,4)) | mat("patch",color=(0.57,0.30,0.2))
