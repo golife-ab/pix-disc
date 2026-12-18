@@ -1,6 +1,7 @@
+import { paintModel } from "./models";
 import { STARTER_BAG } from "@/content/discs";
 import { type BagState, bagMenuRows } from "@/game/sim/bag";
-import { discColorsFor, type DiscMoldId } from "@/game/phaser/discView";
+import { discColorsFor } from "@/game/phaser/discView";
 import { paintText, paintTextOutlined, textWidth } from "@/game/phaser/font";
 import { THROW_HUD_PANEL, type ThrowHudRow } from "@/game/phaser/throwHud";
 import { compactDisplayName } from "@/profile/display-name";
@@ -24,10 +25,6 @@ export const UI = {
   water: 0x3a88c8,
   shadow: 0x100c14,
 } as const;
-
-function discFill(mold: DiscMoldId): number {
-  return hexColor(discColorsFor(mold).r);
-}
 
 export type PixelGfx = {
   fillStyle: (color: number, alpha?: number) => void;
@@ -277,8 +274,9 @@ export function drawNameplate(
 export function drawMessageBar(g: PixelGfx, lines: string[]) {
   const pad = 4;
   const inner = 10 + lines.length * 12;
-  const y = VIEW_H - inner - pad;
-  drawWindow(g, pad, y, VIEW_W - pad * 2, inner);
+  const y = VIEW_H - 20 - inner - pad;
+  const width = Math.min(VIEW_W - pad * 2, Math.max(...lines.map(line => textWidth(line))) + 24);
+  drawWindow(g, (VIEW_W - width) / 2, y, width, inner);
   lines.forEach((line, index) => {
     paintText(
       g,
@@ -344,13 +342,14 @@ export function drawThrowPanel(g: PixelGfx, rows: ThrowHudRow[]) {
   });
 }
 
-export function drawBagPanel(g: PixelGfx, bag: BagState) {
+export function drawBagPanel(g: PixelGfx, bag: BagState, slots = 5) {
   const x = 348;
   const y = 4;
   const w = 160;
   const h = 168;
   drawWindow(g, x, y, w, h);
   paintText(g, "VÄSKA", x + 10, y + 8, UI.rust, 1);
+  paintModel(g, slots >= 16 ? "tour-bag" : slots >= 10 ? "bag" : "satchel", x + 61, y + 4);
   const grip = bag.holding ? "HÅLLER" : "TOMHÄNT";
   paintText(g, grip, x + w - 10 - textWidth(grip), y + 8, bag.holding ? UI.navy : UI.muted, 1);
   for (const row of bagMenuRows(bag)) {
@@ -366,8 +365,11 @@ export function drawBagPanel(g: PixelGfx, bag: BagState) {
     }
     const color = row.cursor ? UI.rust : UI.ink;
     paintText(g, `${row.slot + 1}`, x + 16, rowY + 6, color, 1);
-    drawMiniDisc(g, x + 28, rowY + 5, discFill(row.disc.id));
-    paintText(g, row.disc.name, x + 40, rowY + 6, color, 1);
+    const colors = discColorsFor(row.disc.id);
+    paintModel(g, "driver", x + 115, rowY + 6, {
+      disc: hexColor(colors.r), rim: hexColor(colors.d), stamp: hexColor(colors.s),
+    });
+    paintText(g, row.disc.name, x + 30, rowY + 6, color, 1);
     const stats = `${row.disc.stats.speed} ${row.disc.stats.glide} ${row.disc.stats.turn} ${row.disc.stats.fade}`;
     paintText(g, stats, x + 16, rowY + 18, UI.muted, 1);
   }

@@ -1,5 +1,5 @@
 import { resolveCourseDef, type CatalogCourseId } from "@/content/courses/catalog";
-import { paintCourseTerrain, WORLD } from "@/game/phaser/worldArt";
+import { paintGrass, paintDirtPath, WORLD } from "@/game/phaser/worldArt";
 
 /** Inner map size inside the Spela bana preview chrome. */
 export const COURSE_PREVIEW = {
@@ -8,37 +8,6 @@ export const COURSE_PREVIEW = {
   w: 200,
   h: 120,
 } as const;
-
-const sourceCache = new Map<string, HTMLCanvasElement>();
-
-/** Full-res course sketch (cached) — fairways, tee, green, water, trees as dots. */
-export function bakeCourseOverviewSource(courseId: CatalogCourseId): HTMLCanvasElement {
-  const cached = sourceCache.get(courseId);
-  if (cached) return cached;
-  const course = resolveCourseDef(courseId);
-  const canvas = document.createElement("canvas");
-  canvas.width = course.world.w;
-  canvas.height = course.world.h;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Banöversikt fick ingen rityta.");
-  paintCourseTerrain(ctx, course.holes, course.world.w, course.world.h, course.scenery);
-  for (const hole of course.holes) {
-    for (const tree of hole.trees) {
-      const r = Math.max(2, Math.round(tree.rCm / 80));
-      ctx.fillStyle = WORLD.hedgeMid;
-      ctx.fillRect(tree.x - r, tree.y - r, r * 2, r * 2);
-      ctx.fillStyle = WORLD.hedgeTop;
-      ctx.fillRect(tree.x - Math.max(1, r - 1), tree.y - Math.max(1, r - 1), Math.max(1, r), Math.max(1, r));
-    }
-    // Tee + basket pins stay readable when scaled down.
-    ctx.fillStyle = WORLD.teeHi;
-    ctx.fillRect(hole.tee.x - 3, hole.tee.y - 3, 6, 6);
-    ctx.fillStyle = "#d42828";
-    ctx.fillRect(hole.basket.x - 2, hole.basket.y - 4, 4, 8);
-  }
-  sourceCache.set(courseId, canvas);
-  return canvas;
-}
 
 /** Letterbox source into dest — nearest-neighbor friendly integer rect. */
 export function fitOverviewRect(
@@ -58,22 +27,67 @@ export function fitOverviewRect(
   };
 }
 
-/** Letterbox the course map into dest with nearest-neighbor scale (crisp pixels). */
+/** Draw at preview resolution so even a long 18-hole course keeps visible pins. */
 export function paintCourseOverview(
   dest: CanvasRenderingContext2D,
   courseId: CatalogCourseId,
   destW: number,
   destH: number,
 ) {
-  const source = bakeCourseOverviewSource(courseId);
-  dest.imageSmoothingEnabled = false;
-  dest.fillStyle = WORLD.grassShade;
-  dest.fillRect(0, 0, destW, destH);
-  const { ox, oy, dw, dh } = fitOverviewRect(source.width, source.height, destW, destH);
-  dest.drawImage(source, 0, 0, source.width, source.height, ox, oy, dw, dh);
-}
-
-/** Test helper — clears the baked source cache between cases. */
-export function clearCourseOverviewCache() {
-  sourceCache.clear();
+  const { holes } = resolveCourseDef(courseId);
+  const points = holes.flatMap((h) => [
+    h.tee,
+    ...h.fairway,
+    h.basket,
+    ...h.trees,
+    ...h.pathToNext,
+    ...h.water.flatMap((p) => [p, { x: p.x + p.w, y: p.y + p.h }]),
+  ]);
+  const xs = points.map((p) => p.x),
+    ys = points.map((p) => p.y);
+  const x0 = Math.min(...xs),
+    y0 = Math.min(...ys);
+  const w = Math.max(1, Math.max(...xs) - x0),
+    h = Math.max(1, Math.max(...ys) - y0);
+  const { ox, oy, dw, dh } = fitOverviewRect(w, h, destW - 20, destH - 20);
+  const x = (n: number) => 10 + ox + Math.round(((n - x0) * dw) / w);
+  const y = (n: number) => 10 + oy + Math.round(((n - y0) * dh) / h);
+  paintGrass(dest, destW, destH);
+  for (const hole of holes) {
+    const path = [hole.tee, ...hole.fairway, hole.basket, ...hole.pathToNext];
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1]!,
+        b = path[i]!;
+      paintDirtPath(dest, x(a.x), y(a.y), x(b.x), y(b.y), i > hole.fairway.length + 1 ? 1 : 2.4);
+    }
+    for (const pond of hole.water) {
+      dest.fillStyle = WORLD.waterDeep;
+      dest.fillRect(
+        x(pond.x),
+        y(pond.y),
+        Math.max(3, x(pond.x + pond.w) - x(pond.x)),
+        Math.max(3, y(pond.y + pond.h) - y(pond.y)),
+      );
+    }
+    for (const tree of hole.trees) {
+      dest.fillStyle = WORLD.hedgeEdge;
+      dest.fillRect(x(tree.x) - 1, y(tree.y) - 1, 3, 3);
+      dest.fillStyle = WORLD.hedgeMid;
+      dest.fillRect(x(tree.x) - 1, y(tree.y) - 2, 3, 2);
+    }
+  }
+  for (const { basket } of holes) {
+    const px = x(basket.x),
+      py = y(basket.y);
+    dest.fillStyle = "#202035";
+    dest.fillRect(px, py - 7, 1, 8);
+    dest.fillRect(px, py - 7, 6, 5);
+    dest.fillStyle = "#ff4837";
+    dest.fillRect(px + 1, py - 6, 4, 3);
+  }
+  const start = holes[0]!.tee;
+  dest.fillStyle = "#243878";
+  dest.fillRect(x(start.x) - 3, y(start.y) - 3, 7, 7);
+  dest.fillStyle = WORLD.teeHi;
+  dest.fillRect(x(start.x) - 2, y(start.y) - 2, 5, 5);
 }

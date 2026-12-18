@@ -1,3 +1,7 @@
+import { drawPlayerPreview } from "@/game/phaser/clothesHud";
+import { lookFromProfile } from "@/profile/clothes";
+import { paintModel } from "@/game/phaser/models";
+import { resolveCourseDef } from "@/content/courses/catalog";
 import Phaser from "phaser";
 import { type AccountSnapshot } from "@/cloud/account";
 import { promptEmailPassword } from "@/cloud/email-form";
@@ -120,6 +124,8 @@ export class LobbyScene extends Phaser.Scene {
   private previewCourseId: CourseChoice | null = null;
 
   create() {
+    this.previewImage = null;
+    this.previewCourseId = null;
     this.hydrating = true;
     this.profile = this.registry.get("profile") as Profile;
     this.backend = getLobbyBackend();
@@ -718,6 +724,21 @@ export class LobbyScene extends Phaser.Scene {
     strokeRect(this.gfx, x, y, w, h, UI.ink);
   }
 
+  private paintCourseDetails() {
+    const id = playItemAt(this.state.cursor);
+    if (id === "back") return;
+    const course = resolveCourseDef(id);
+    const par = course.holes.reduce((total, hole) => total + hole.par, 0);
+    const length = course.holes.reduce((total, hole) => total + hole.lengthM, 0);
+    paintText(this.gfx, course.name.toUpperCase().replace(" · ", " / "), 72, 210, UI.navy);
+    paintText(this.gfx, course.holes.length + " HÅL   PAR " + par + "   " + length + " M", 72, 184, UI.ink);
+    if (id === "jarva-front9") {
+      paintText(this.gfx, "KÄLLA  UDISC / JARVADISCGOLFPARK.COM   PROVISORISK KARTA", 72, 222, UI.muted);
+    } else if (id === "jarva-back18") {
+      paintText(this.gfx, "PROVISORISK KARTA", 72, 222, UI.muted);
+    }
+  }
+
   private showCoursePreview() {
     const item = playItemAt(this.state.cursor);
     const courseId: CourseChoice = item === "back" ? "practice" : item;
@@ -749,44 +770,25 @@ export class LobbyScene extends Phaser.Scene {
 
   private draw() {
     this.gfx.clear();
-    paintTextOutlined(
-      this.gfx,
-      "PIXDISC",
-      Math.round((VIEW_W - textWidth("PIXDISC", 2)) / 2),
-      10,
-      UI.gold,
-      UI.ink,
-      2,
-    );
-    paintTextOutlined(
-      this.gfx,
-      "BARA VÄNNER",
-      Math.round((VIEW_W - textWidth("BARA VÄNNER")) / 2),
-      30,
-      UI.cream,
-      UI.ink,
-      1,
-    );
+    // Solid 2 px outline around the whole word, including its diagonal corners.
+    const logo = (pad: number, offset: number, color: number) => paintText({
+      fillStyle: () => this.gfx.fillStyle(color, 1),
+      fillRect: (x, y, w, h) => this.gfx.fillRect(x - pad, y + offset - pad, w + pad * 2, h + pad * 2),
+    }, "PIXDISC", 171, 7, color, 3);
+    logo(2, 2, UI.ink);
+    logo(2, 0, UI.ink);
+    logo(0, 2, 0xb24925);
+    logo(0, 0, 0xffde55);
+    paintModel(this.gfx, "flyer", 313, 10);
+    this.gfx.fillStyle(UI.paper, 1);
+    this.gfx.fillRect(298, 17, 12, 1);
+    this.gfx.fillRect(305, 20, 6, 1);
     const name = this.state.playerName.toUpperCase();
-    paintTextOutlined(
-      this.gfx,
-      name,
-      Math.round((VIEW_W - textWidth(name)) / 2),
-      44,
-      UI.paper,
-      UI.ink,
-      1,
-    );
     const status = accountStatusLine(this.account);
-    paintTextOutlined(
-      this.gfx,
-      status,
-      Math.round((VIEW_W - textWidth(status)) / 2),
-      54,
-      this.account.durable ? UI.gold : UI.rust,
-      UI.ink,
-      1,
-    );
+    const identity = name + "  /  " + status;
+    paintTextOutlined(this.gfx, "BARA VÄNNER", 223, 36, UI.cream, UI.navy);
+    paintTextOutlined(this.gfx, identity, Math.round((VIEW_W - textWidth(identity)) / 2),
+      49, UI.paper, UI.ink);
 
     if (this.accountOpen) {
       this.hideCoursePreview();
@@ -795,9 +797,9 @@ export class LobbyScene extends Phaser.Scene {
       switch (this.state.screen) {
         case "home":
           this.hideCoursePreview();
-          drawWindow(this.gfx, 120, 64, 272, 100);
+          drawWindow(this.gfx, 120, 68, 272, 82);
           if (this.state.joinError) {
-            paintText(this.gfx, this.state.joinError, 136, 168, UI.rust, 1);
+            paintText(this.gfx, this.state.joinError, 136, 159, UI.rust, 1);
           }
           break;
         case "play":
@@ -805,6 +807,7 @@ export class LobbyScene extends Phaser.Scene {
           paintText(this.gfx, "VÄLJ BANA", 72, 70, UI.rust, 1);
           this.paintCoursePreviewFrame();
           this.showCoursePreview();
+          this.paintCourseDetails();
           break;
         case "join":
           this.hideCoursePreview();
@@ -853,21 +856,22 @@ export class LobbyScene extends Phaser.Scene {
     const klirrW = textWidth(klirr) + 10;
     const netW = textWidth(net) + 10;
     drawWindow(this.gfx, 4, VIEW_H - 24, klirrW, 18);
-    paintText(this.gfx, klirr, 9, VIEW_H - 19, UI.gold, 1);
+    paintText(this.gfx, klirr, 9, VIEW_H - 19, UI.rust, 1);
     drawWindow(this.gfx, Math.round((VIEW_W - netW) / 2), VIEW_H - 24, netW, 18);
-    paintText(this.gfx, net, Math.round((VIEW_W - textWidth(net)) / 2), VIEW_H - 19, UI.cream, 1);
+    paintText(this.gfx, net, Math.round((VIEW_W - textWidth(net)) / 2), VIEW_H - 19, UI.navy, 1);
   }
 
   private paintAccount() {
-    drawWindow(this.gfx, 112, 64, 288, 156);
+    drawWindow(this.gfx, 112, 64, 288, 166);
+    drawPlayerPreview(this.gfx, lookFromProfile(this.profile), 344, 83);
     paintText(this.gfx, "KONTO", 128, 74, UI.rust, 1);
     paintText(this.gfx, this.account.headline, 128, 88, UI.ink, 1);
     paintText(this.gfx, this.account.hint, 128, 102, UI.navy, 1);
     paintText(this.gfx, "GOOGLE ELLER E-POST", 128, 116, UI.ink, 1);
     paintText(this.gfx, "HÄMTAR KLÄDER PÅ NY ENHET", 128, 128, UI.navy, 1);
-    paintText(this.gfx, `NAMN  ${this.state.playerName.toUpperCase()}  N`, 128, 140, UI.ink, 1);
+    paintText(this.gfx, `NAMN  ${this.state.playerName.toUpperCase()}  N`, 128, 138, UI.ink, 1);
     if (this.accountMsg) {
-      paintText(this.gfx, this.accountMsg, 128, 152, UI.rust, 1);
+      paintText(this.gfx, this.accountMsg, 128, 214, UI.rust, 1);
     }
   }
 }

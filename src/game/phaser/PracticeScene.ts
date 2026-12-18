@@ -1,3 +1,4 @@
+import { paintWornBag } from "./models";
 import Phaser from "phaser";
 import { getIdToken, persistProfile } from "@/cloud/firebase-client";
 import { promptDisplayName } from "@/cloud/name-form";
@@ -379,6 +380,10 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private build() {
+    this.paintedDiscKey = "";
+    this.paintedKey = "";
+    this.lastThrowReplay = null;
+    this.replaying = false;
     this.profile = this.registry.get("profile") as Profile;
     const launch = this.registry.get("launch") as LaunchConfig | undefined;
     this.course = resolveCourseDef(
@@ -436,16 +441,14 @@ export class PracticeScene extends Phaser.Scene {
 
     const keyboard = this.input.keyboard;
     if (!keyboard) throw new Error("Tangentbordet saknas.");
-    const storedRoster = this.registry.get("rosterNames") as string[] | undefined;
     const playerName = this.profile.name || "Spelare";
     if (this.online && launch?.seats && launch.seats.length > 0) {
       this.rosterNames = launch.seats.map((seat) => seat.name);
       this.rosterIds = launch.seats.map((seat) => seat.uid);
     } else {
-      this.rosterNames = storedRoster ?? (launch?.guest ? [playerName, "Gäst"] : [playerName]);
+      this.rosterNames = launch?.guest ? [playerName, "Gäst"] : [playerName];
       this.rosterIds = null;
     }
-    this.registry.set("rosterNames", this.rosterNames);
     this.bag = starterBagState(this.profile.discSlot);
     this.selectedDisc = selectedDisc(this.bag);
     this.keys = keyboard.addKeys({
@@ -697,7 +700,7 @@ export class PracticeScene extends Phaser.Scene {
       },
     };
     for (const hole of this.course.holes) {
-      paintTextOutlined(textCtx, String(hole.number), hole.tee.x - 4, hole.tee.y - 22, 0xf7eed4, 0x1a1420);
+      paintTextOutlined(textCtx, String(hole.number), hole.tee.x - String(hole.number).length * 3, hole.tee.y - 27, 0xf7eed4, 0x1a1420);
     }
     paintTextOutlined(
       textCtx,
@@ -716,6 +719,7 @@ export class PracticeScene extends Phaser.Scene {
     if (!ctx) return;
     const colors = resolveClothes(lookFromProfile(this.profile));
     paintPlayer(ctx, this.pose, colors, this.playerFrame);
+    paintWornBag(ctx, this.pose, this.profile.bagSlots);
     this.playerTexture.refresh();
   }
 
@@ -781,7 +785,7 @@ export class PracticeScene extends Phaser.Scene {
     const frame = this.resolvePlayerFrame();
     const flip = this.facingLeft && this.pose === "side";
     const look = lookFromProfile(this.profile);
-    const key = `${this.pose}:${flip ? "L" : "R"}:${frame}:${look.hat}:${look.hair}:${look.shirt}:${look.pants}:${look.shoes}`;
+    const key = `${this.pose}:${flip ? "L" : "R"}:${frame}:${look.hat}:${look.hair}:${look.shirt}:${look.pants}:${look.shoes}:${this.profile.bagSlots}`;
     if (key === this.paintedKey) return;
     this.paintedKey = key;
     this.playerFrame = frame;
@@ -920,6 +924,9 @@ export class PracticeScene extends Phaser.Scene {
       return;
     }
     this.rosterNames = nextNames;
+    // Keep hot-seat choice for course switches, scoped to this launch.
+    const launch = this.registry.get("launch") as LaunchConfig | undefined;
+    if (launch) this.registry.set("launch", { ...launch, guest: nextNames.length > 1 });
     this.beginHole(this.holeIndex, true);
   }
 
@@ -1232,6 +1239,7 @@ export class PracticeScene extends Phaser.Scene {
       this.profile.pants === profile.pants &&
       this.profile.shoes === profile.shoes &&
       this.profile.discSlot === profile.discSlot &&
+      this.profile.bagSlots === profile.bagSlots &&
       this.profile.name === profile.name
     ) {
       return;
@@ -1315,7 +1323,6 @@ export class PracticeScene extends Phaser.Scene {
     } else if (this.rosterNames.length > 0) {
       this.rosterNames = this.rosterNames.map((entry, i) => (i === 0 ? name : entry));
     }
-    this.registry.set("rosterNames", this.rosterNames);
     if (this.group) {
       this.group = renameGroupPlayer(this.group, youId, name);
     }
@@ -1424,7 +1431,7 @@ export class PracticeScene extends Phaser.Scene {
       twoPlayers: !this.online && this.group.players.length > 1,
       hotSeat: !this.online,
       bagOpen: this.mode === "bag",
-      spaceLabel: walkSpace,
+      spaceLabel: this.mode === "bag" ? "BYT" : walkSpace,
       spaceEnabled: this.canPressWalkSpace(),
     });
   }
@@ -2218,7 +2225,7 @@ export class PracticeScene extends Phaser.Scene {
 
   private drawHud(time: number) {
     this.hud.clear();
-    drawMessageBar(this.hud, this.hintLines());
+    if (this.mode !== "clothes") drawMessageBar(this.hud, this.hintLines());
 
     const score = this.scoreHud();
     drawScorePlate(this.hud, score);
@@ -2289,7 +2296,7 @@ export class PracticeScene extends Phaser.Scene {
     }
 
     if (bagMenuActive(this.mode)) {
-      drawBagPanel(this.hud, this.bag);
+      drawBagPanel(this.hud, this.bag, this.profile.bagSlots);
     }
     if (this.padVisible()) drawDpad(this.hud, this.padArmed ? this.padDir : null);
     drawButtons(this.hud, this.playButtons());

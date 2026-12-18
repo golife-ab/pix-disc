@@ -1,3 +1,4 @@
+import { paintModel } from "./models";
 import { paintText } from "@/game/phaser/font";
 import { UI, drawCursor, drawWindow, strokeRect } from "@/game/phaser/pixelUi";
 import { paintPixelButton } from "@/game/phaser/pixelPanel";
@@ -7,6 +8,7 @@ import {
   CLOTHES_HELP_ROW,
   CLOTHES_HELP_SAVE,
   clothesLayout,
+  resolveClothes,
   hexColor,
   SAVE_LABEL,
   SLOT_LABELS,
@@ -26,6 +28,17 @@ type HudG = {
 function fillRect(hud: HudG, rect: UiRect, color: number) {
   hud.fillStyle(color, 1);
   hud.fillRect(rect.x, rect.y, rect.w, rect.h);
+}
+
+export function drawPlayerPreview(hud: HudG, look: ClothesLook, x: number, y: number) {
+  const colors = resolveClothes(look);
+  paintModel(hud, "player", x, y, {
+    hat: hexColor(colors.hat),
+    hair: hexColor(colors.hair),
+    shirt: hexColor(colors.shirt),
+    pants: hexColor(colors.pants),
+    shoes: hexColor(colors.shoes),
+  });
 }
 
 export function drawClothesPanel(
@@ -77,6 +90,7 @@ export function drawClothesPanel(
     );
   }
 
+  drawPlayerPreview(hud, look, layout.panel.x + 134, layout.panel.y + 108);
   const visible = slotCount(cursor);
   for (const swatch of layout.swatches) {
     if (swatch.index >= visible) continue;

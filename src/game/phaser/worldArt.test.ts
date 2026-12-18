@@ -1,3 +1,4 @@
+import sheet from "./modelSprites.json";
 import { describe, expect, test } from "vitest";
 import { PRACTICE } from "@/content/courses/practice";
 import { practiceCourse } from "@/content/courses/practice";
@@ -12,7 +13,6 @@ import {
   TREE_VARIANT_COUNT,
   TREE_W,
   WORLD,
-  basketRows,
   paintBasket,
   paintBuilding,
   paintCourseTerrain,
@@ -26,7 +26,6 @@ import {
   paintTeePad,
   paintTree,
   paintWaterPond,
-  treeRows,
   LOBBY_TOWN_SCENERY,
 } from "@/game/phaser/worldArt";
 
@@ -81,28 +80,30 @@ function countColor(pixels: PixelMap, color: string): number {
   return n;
 }
 
+function visibleMaterials(rows: string[], materials: string[]) {
+  return [...new Set(rows.join(""))].filter(key => key !== ".").map(key => materials[key.charCodeAt(0) - 65]);
+}
+
 describe("världssprites", () => {
   test("träd är 16×24 med outline och tre varianter", () => {
     expect(TREE_VARIANT_COUNT).toBe(3);
-    for (let variant = 0; variant < TREE_VARIANT_COUNT; variant += 1) {
-      const rows = treeRows(variant);
+    const variants = [sheet.oak, sheet.spruce, sheet.birch];
+    for (const { rows, materials } of variants) {
       expect(rows).toHaveLength(TREE_H);
       for (const row of rows) expect(row).toHaveLength(TREE_W);
-      expect(rows.some((row) => row.includes("o"))).toBe(true);
-      expect(rows.some((row) => row.includes("l"))).toBe(true);
-      expect(rows.some((row) => row.includes("d"))).toBe(true);
-      expect(rows.some((row) => row.includes("t"))).toBe(true);
+      expect(visibleMaterials(rows, materials)).toEqual(
+        expect.arrayContaining(["outline", "tips", "deep", "bark"]),
+      );
     }
-    expect(treeRows(0).join("\n")).not.toBe(treeRows(1).join("\n"));
-    expect(treeRows(1).join("\n")).not.toBe(treeRows(2).join("\n"));
+    expect(new Set(variants.map(({ rows }) => rows.join())).size).toBe(TREE_VARIANT_COUNT);
   });
 
   test("korg har rött band, kedjor och stolpe", () => {
-    const rows = basketRows();
+    const { rows, materials } = sheet.target;
     expect(rows).toHaveLength(BASKET_H);
-    expect(rows.some((row) => row.includes("r"))).toBe(true);
-    expect(rows.some((row) => row.includes("c"))).toBe(true);
-    expect(rows.some((row) => row.includes("k"))).toBe(true);
+    expect(visibleMaterials(rows, materials)).toEqual(
+      expect.arrayContaining(["band", "chain", "post"]),
+    );
   });
 
   test("paintTree och paintBasket ritar krispa palettfärger, inte lera", () => {
