@@ -24,6 +24,8 @@ type LobbyE2e = {
   roomNetwork: string | null;
   roomHost: boolean | null;
   roomStatus: string | null;
+  courseId: string | null;
+  confirming: boolean;
   seats: Array<{ uid: string | null; name: string; empty: boolean; you: boolean }>;
   joinError: string | null;
 };
@@ -41,6 +43,11 @@ type OnlineE2e = {
   activePlayerId: string | null;
   turnPlayerId: string | null;
   remoteSeatUids: string[];
+  remoteBags: string[];
+  remoteDiscs: string[];
+  mapOpen: boolean;
+  basketCount: number;
+  holeIndex: number;
   remoteFlightCount: number;
   seenThrowCount: number;
   strokesByUid: Record<string, number>;
@@ -56,6 +63,13 @@ type GameWindow = Window & {
     playerX: number;
     playerY: number;
     discCm: { x: number; y: number };
+    course: { holes: { tee: { x: number; y: number } }[] };
+    layout: { basket: { x: number; y: number } };
+    pxPerMeter: number;
+    group: { players: { complete: boolean }[] };
+    power: number;
+    throwDisc: (time: number) => void;
+    time: { now: number };
   };
 };
 
@@ -224,7 +238,10 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
 
     // Host START (room cursor on start)
     await focusGame(host);
-    await tapKey(host, "Enter");
+    await tapKey(host, "b");
+    await expect.poll(async () => (await readLobby(guest)).courseId).toBe("jarva-front9");
+    await expect.poll(async () => (await readLobby(host)).confirming).toBe(false);
+    await tapKey(host, "1");
 
     await waitForPix(host);
     await waitForPix(guest);
@@ -235,7 +252,10 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     const guestOnline = await readOnline(guest);
     expect(hostOnline.online).toBe(true);
     expect(guestOnline.online).toBe(true);
+    expect(hostOnline.courseId).toBe("jarva-front9");
     expect(hostOnline.courseId).toBe(guestOnline.courseId);
+    expect(hostOnline.basketCount).toBe(9);
+    expect(guestOnline.basketCount).toBe(9);
     expect(hostOnline.roomCode).toBe(code);
     expect(guestOnline.roomCode).toBe(code);
     expect(hostOnline.rosterIds?.length ?? 0).toBeGreaterThanOrEqual(2);
@@ -255,6 +275,10 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     expect(hostRemotes).toContain(guestOnline.youUid);
     expect(guestRemotes).toContain(hostOnline.youUid);
     await shot(host, "07-host-sees-avatar.png");
+    await tapKey(host, "q");
+    await expect.poll(async () => (await readOnline(host)).mapOpen).toBe(true);
+    await shot(host, "07-course-map.png");
+    await tapKey(host, "Escape");
 
     // Bag V on host while online (prefs: bag anytime except fly).
     await focusGame(host);
@@ -262,10 +286,22 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     await tapKey(host, "v");
     await expect.poll(async () => (await readOnline(host)).mode).toBe("bag");
     expect((await readOnline(host)).bagOpen).toBe(true);
+    await expect.poll(async () => (await readOnline(guest)).remoteBags).toEqual(["open"]);
+    await shot(guest, "08-guest-other-bag.png");
     await shot(host, "08-host-bag-v.png");
     await tapKey(host, "v");
     await expect.poll(async () => (await readOnline(host)).mode).toBe("walk");
     expect((await readOnline(host)).bagOpen).toBe(false);
+
+    await expect.poll(async () => (await readOnline(guest)).remoteBags).toEqual(["worn"]);
+    await tapKey(guest, "v");
+    await expect.poll(async () => (await readOnline(host)).remoteBags).toEqual(["open"]);
+    await tapKey(guest, "2");
+    await expect.poll(async () => (await readOnline(host)).remoteDiscs).toEqual(["mid"]);
+    await tapKey(guest, "Space");
+    await expect.poll(async () => (await readOnline(host)).remoteBags).toEqual(["ground"]);
+    await tapKey(guest, "Escape");
+    await expect.poll(async () => (await readOnline(host)).remoteBags).toEqual(["worn"]);
 
     // Shop K round-trip from online hole (sleep practice → Escape wakes).
     await focusGame(host);
@@ -273,6 +309,7 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     await expect
       .poll(async () => (await readOnline(host)).sleeping, { timeout: 10_000 })
       .toBe(true);
+    await expect.poll(async () => (await readOnline(guest)).remoteSeatUids).toEqual([]);
     await shot(host, "09-host-shop.png");
     await tapKey(host, "Escape");
     await expect
@@ -281,6 +318,7 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
         return snap.mode === "walk" && snap.sleeping === false && snap.sceneActive === true;
       }, { timeout: 10_000 })
       .toBe(true);
+    await expect.poll(async () => (await readOnline(guest)).remoteSeatUids).toContain(hostOnline.youUid);
     await shot(host, "10-host-shop-return.png");
 
     // Synced throw: active player throws; other sees throw / stroke update.
@@ -327,6 +365,47 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
 
     await shot(watcher, "11-watcher-after-synced-throw.png");
     await shot(thrower, "12-thrower-after-throw.png");
+
+    await throwOnce(watcher);
+    await expect.poll(async () => (await readOnline(thrower)).strokesByUid[otherUid]).toBe(1);
+    await expect.poll(async () => (await readOnline(thrower)).remoteFlightCount).toBe(0);
+    expect((await readOnline(thrower)).turnPlayerId).toBe((await readOnline(watcher)).turnPlayerId);
+    // Place both lies ten metres out to isolate scoring and the next-tee gate.
+    // The game still resolves each putt and publishes it through Firebase.
+    await Promise.all([host, guest].map(async page => {
+      await page.evaluate(() => {
+        const s = (window as unknown as GameWindow).__pix!;
+        const { x, y } = s.layout.basket;
+        s.playerX = Math.round(x * 100 / s.pxPerMeter) - 1000;
+        s.playerY = Math.round(y * 100 / s.pxPerMeter);
+        s.discCm = { x: s.playerX, y: s.playerY };
+      });
+      await tapKey(page, "1");
+      await tapKey(page, "Space");
+      await tapKey(page, "Space");
+      await page.evaluate(() => {
+        const s = (window as unknown as GameWindow).__pix!;
+        if (s.mode !== "power") throw new Error(s.mode);
+        s.power = 58;
+        s.throwDisc(s.time.now);
+      });
+      await page.waitForFunction(() => (window as unknown as GameWindow).__pix!.group.players.every(p => p.complete),
+        null, { timeout: 12000 });
+    }));
+    await shot(guest, "13-both-putts.png");
+    for (const page of [host, guest]) {
+      await page.evaluate(() => {
+        const s = (window as unknown as GameWindow).__pix!;
+        const { x, y } = s.course.holes[1]!.tee;
+        s.playerX = Math.round(x * 100 / s.pxPerMeter);
+        s.playerY = Math.round(y * 100 / s.pxPerMeter);
+      });
+      await tapKey(page, "Space");
+      await expect.poll(async () => (await readOnline(page)).holeIndex).toBe(1);
+      if (page === host) await throwOnce(host);
+    }
+    await expect.poll(async () => (await readOnline(guest)).strokesByUid[hostOnline.youUid!]).toBe(1);
+    await shot(guest, "14-next-tee.png");
 
     expect(errors, `console/page errors: ${errors.join(" | ")}`).toEqual([]);
 
