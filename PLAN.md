@@ -45,8 +45,8 @@ Gång, när kastläget är av:
 
 Kast, tre steg. Spelaren står still under kastet.
 
-1. **Space** eller knappen HÅRDHET öppnar siktet. HUD visar fyra rader: sikte, hyzer, näsa, hårdhet. Klick på en rad (vänster/höger halva) justerar den, samma som tangenterna.
-2. **Vänster och höger** vrider vinkeln. **Upp** ökar hyzer. **Ner** ökar anhyzer. **W** höjer näsan. **S** sänker näsan. D-pad och klick på mätaren gör samma sak. Discen på skärmen lutar och lyfts med vinklarna. Mittläget är platt.
+1. **Space** eller knappen HÅRDHET öppnar siktet. HUD visar sikte, hyzer, näsa, höjd och hårdhet. Klick på en rad (vänster/höger halva) justerar den, samma som tangenterna.
+2. **Vänster och höger** vrider vinkeln. **Upp** ökar hyzer. **Ner** ökar anhyzer. **W** höjer näsan. **S** sänker näsan. **D** sänker kastbanan och **E** höjer den. Höjden återställs inför varje kast. D-pad och klick på mätaren gör samma sak. Discen på skärmen lutar och lyfts med vinklarna. Mittläget är platt.
 3. **Space** startar hårdhetsmätaren. Den åker mellan 0 och 100. **Space** igen låser värdet och kastar. **Esc** före låsning avbryter och återgår till gång.
 
 Mätaren loopar. Den stannar inte själv. För tidigt eller för sent på toppen är en del av kastet.
@@ -92,7 +92,7 @@ Indata:
 
 Simulering i fast steg, 60 steg per sekund, max några sekunder flygtid. Position, höjd och hastighet i heltal med fast skala så att webbläsare inte glider isär.
 
-Höjd börjar över noll, faller mot slutet. Skuggan ligger på marken. Spriten ritas ovanför skuggan i proportion till höjden. Landning är när höjden når noll. Trä som discen träffar i plan stoppar den. Samma flykt gäller mot trädet: stabilitet (turn och fade) och vinkel (hyzer, anhyzer, platt) avgör linjen. Vatten och OB kommer i fas 2 som straff på banan. På övningsytan i fas 0 finns redan ett träd och en OB-linje, så stopp, markering och hämtning går att prova.
+Höjd börjar över noll, faller mot slutet. Skuggan ligger på marken. Spriten ritas ovanför skuggan i proportion till höjden. Vid första markkontakten kan en snabb, flack disc studsa vidare på gräset. Branta kast tappar mer fart. Puttar och vattenlandningar studsar inte. Träd har en smal stam, en bredare krona och en avsmalnande topp. Discen kan flyga under grenarna eller över toppen. Samma flykt gäller mot trädet: stabilitet (turn och fade) och vinkel (hyzer, anhyzer, platt) avgör linjen. Vatten och OB kommer i fas 2 som straff på banan. På övningsytan i fas 0 finns redan ett träd och en OB-linje, så stopp, markering och hämtning går att prova.
 
 Första discarna, flykttal i samma anda som riktiga discar men förenklade:
 
@@ -201,7 +201,7 @@ På banan, i en grupp, syns de andra vid sitt liggläge. Deras disc simuleras lo
 
 Rum: kort kod, värden väljer bana, turordning slumpas, kast är append-only.
 
-Lobby (fas 6–7): samma Firebase-projekt `pixdisc-golife`. Anonym Auth + Firestore-profil är redan inkopplad. Redo-ytan ger `{ playerIds, names, firstTeeOrder, courseId }`. `createGroup(names, tee, basket, par, { playerIds, teeOrder: firstTeeOrder })`. Klienten skickar kastet (sikt, hyzer, hårdhet, disc), inte positioner längs flykten och inte tur-id. Alla replayar flykten, anropar `resolvePlayerThrow` när discen stannat, och läser `turnPlayerId` / `canStartNextHole` ur samma state. Realtime Database för rum, närvaro och append-only kastlogg (`database.rules.json` är deployad). Firestore för profil och senare ekonomi. Återanvänd `NEXT_PUBLIC_FIREBASE_*` och `src/cloud/config.ts`.
+Lobby (fas 6–7): samma Firebase-projekt `pixdisc-golife`. Anonym Auth + Firestore-profil är redan inkopplad. Redo-ytan ger `{ playerIds, names, firstTeeOrder, courseId }`. `createGroup(names, tee, basket, par, { playerIds, teeOrder: firstTeeOrder })`. Klienten skickar kastet (sikt, hyzer, nosvinkel, höjd, hårdhet, disc), inte positioner längs flykten och inte tur-id. Alla replayar flykten, anropar `resolvePlayerThrow` när discen stannat, och läser `turnPlayerId` / `canStartNextHole` ur samma state. Realtime Database för rum, närvaro och append-only kastlogg (`database.rules.json` är deployad). Firestore för profil och senare ekonomi. Återanvänd `NEXT_PUBLIC_FIREBASE_*` och `src/cloud/config.ts`.
 
 Hot-seat, samma tangentbord, två namn, inget nät: fas 3.
 

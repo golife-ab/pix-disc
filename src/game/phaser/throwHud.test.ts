@@ -4,7 +4,7 @@ import { hitThrowHud, throwHudRows } from "@/game/phaser/throwHud";
 const FONT_OK = /^[A-ZÅÄÖ0-9 \->]*$/;
 
 describe("kast-HUD", () => {
-  test("visar sikte, hyzer, näsa och hårdhet med svenska genvägar", () => {
+  test("visar sikte, hyzer, näsa, höjd och hårdhet med svenska genvägar", () => {
     const rows = throwHudRows({
       mode: "aim",
       aimDegrees: 37,
@@ -13,9 +13,9 @@ describe("kast-HUD", () => {
       power: 0,
     });
 
-    expect(rows.map((row) => row.kind)).toEqual(["aim", "hyzer", "nose", "power"]);
-    expect(rows.map((row) => row.title)).toEqual(["SIKTE", "HYZER", "NÄSA", "HÅRDHET"]);
-    expect(rows.map((row) => row.shortcut)).toEqual(["VÄNSTER HÖGER", "UPP NER", "W S", "SPACE"]);
+    expect(rows.map((row) => row.kind)).toEqual(["aim", "hyzer", "nose", "height", "power"]);
+    expect(rows.map((row) => row.title)).toEqual(["SIKTE", "HYZER", "NÄSA", "HÖJD", "HÅRDHET"]);
+    expect(rows.map((row) => row.shortcut)).toEqual(["VÄNSTER HÖGER", "UPP NER", "W S", "D LÄGRE   E HÖGRE", "SPACE"]);
     for (const row of rows) {
       expect(row.title).toMatch(FONT_OK);
       expect(row.shortcut).toMatch(FONT_OK);

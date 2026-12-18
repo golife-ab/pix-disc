@@ -126,6 +126,7 @@ async function throwOnce(page: Page): Promise<void> {
   await focusGame(page);
   await tapKey(page, "Space");
   await expect.poll(async () => (await readOnline(page)).mode).toBe("aim");
+  await page.keyboard.press("d", { delay: 500 });
   await tapKey(page, "Space");
   await expect.poll(async () => (await readOnline(page)).mode).toBe("power");
   await tapKey(page, "Space");
@@ -256,6 +257,17 @@ test.describe("Fas 3 feel play-pass (friends path)", () => {
     await expect
       .poll(async () => (await readOnline(thrower)).turnPlayerId, { timeout: 15_000 })
       .toBe(otherUid);
+    const replay = (page: Page) => page.evaluate(uid => {
+      const scene = (window as unknown as { __pix: {
+        lastThrows: Map<string, { height: number }>;
+        group: { players: { id: string; lie: { x: number; y: number }; inFlight: boolean }[] };
+      } }).__pix;
+      const player = scene.group.players.find(p => p.id === uid)!;
+      return { height: scene.lastThrows.get(uid)?.height, lie: player.lie, flying: player.inFlight };
+    }, throwerUid);
+    const local = await replay(thrower);
+    expect(local.height).toBeLessThan(0);
+    await expect.poll(() => replay(watcher), { timeout: 10000 }).toEqual(local);
     await shot(thrower, "10-after-throw.png");
     await shot(watcher, "11-watcher-after-throw.png");
 
