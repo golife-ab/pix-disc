@@ -75,6 +75,7 @@ export class ResultsScene extends Phaser.Scene {
     const summary = buildResultsSummary(this.launch);
     drawResultsBoard(this.gfx, summary);
     drawButtons(this.gfx, this.buttons());
+    if (this.launch.xpEarned) paintText(this.gfx, `+${this.launch.xpEarned} XP`, 428, 8, UI.gold);
     paintText(this.gfx, "PIXDISC", 8, 8, UI.gold, 1);
   }
 

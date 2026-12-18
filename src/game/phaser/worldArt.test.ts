@@ -1,3 +1,8 @@
+import { courseWalkBounds, inPond } from "./worldArt";
+import { clampToWalkBounds, walkTo } from "@/game/sim/walkbounds";
+import { JARVA_BACK18 } from "@/content/courses/jarva-back18";
+import { SKOGSBANA } from "@/content/courses/skogsbana";
+import sheet from "./modelSprites.json";
 import { describe, expect, test } from "vitest";
 import { PRACTICE } from "@/content/courses/practice";
 import { practiceCourse } from "@/content/courses/practice";
@@ -12,7 +17,6 @@ import {
   TREE_VARIANT_COUNT,
   TREE_W,
   WORLD,
-  basketRows,
   paintBasket,
   paintBuilding,
   paintCourseTerrain,
@@ -26,7 +30,6 @@ import {
   paintTeePad,
   paintTree,
   paintWaterPond,
-  treeRows,
   LOBBY_TOWN_SCENERY,
 } from "@/game/phaser/worldArt";
 
@@ -81,28 +84,30 @@ function countColor(pixels: PixelMap, color: string): number {
   return n;
 }
 
+function visibleMaterials(rows: string[], materials: string[]) {
+  return [...new Set(rows.join(""))].filter(key => key !== ".").map(key => materials[key.charCodeAt(0) - 65]);
+}
+
 describe("världssprites", () => {
   test("träd är 16×24 med outline och tre varianter", () => {
     expect(TREE_VARIANT_COUNT).toBe(3);
-    for (let variant = 0; variant < TREE_VARIANT_COUNT; variant += 1) {
-      const rows = treeRows(variant);
+    const variants = [sheet.oak, sheet.spruce, sheet.birch];
+    for (const { rows, materials } of variants) {
       expect(rows).toHaveLength(TREE_H);
       for (const row of rows) expect(row).toHaveLength(TREE_W);
-      expect(rows.some((row) => row.includes("o"))).toBe(true);
-      expect(rows.some((row) => row.includes("l"))).toBe(true);
-      expect(rows.some((row) => row.includes("d"))).toBe(true);
-      expect(rows.some((row) => row.includes("t"))).toBe(true);
+      expect(visibleMaterials(rows, materials)).toEqual(
+        expect.arrayContaining(["outline", "tips", "deep", "bark"]),
+      );
     }
-    expect(treeRows(0).join("\n")).not.toBe(treeRows(1).join("\n"));
-    expect(treeRows(1).join("\n")).not.toBe(treeRows(2).join("\n"));
+    expect(new Set(variants.map(({ rows }) => rows.join())).size).toBe(TREE_VARIANT_COUNT);
   });
 
   test("korg har rött band, kedjor och stolpe", () => {
-    const rows = basketRows();
+    const { rows, materials } = sheet.target;
     expect(rows).toHaveLength(BASKET_H);
-    expect(rows.some((row) => row.includes("r"))).toBe(true);
-    expect(rows.some((row) => row.includes("c"))).toBe(true);
-    expect(rows.some((row) => row.includes("k"))).toBe(true);
+    expect(visibleMaterials(rows, materials)).toEqual(
+      expect.arrayContaining(["band", "chain", "post"]),
+    );
   });
 
   test("paintTree och paintBasket ritar krispa palettfärger, inte lera", () => {
@@ -307,5 +312,36 @@ describe("fält-tiles", () => {
     const pixels = capture(240, 180, (ctx) => paintCourseTerrain(ctx, [hole], 240, 180));
     expect(pixels.get("120,140")).toBe(WORLD.fairwayA);
     expect(pixels.get("120,40")).not.toBe(WORLD.fairwayA);
+  });
+});
+
+describe("terräng för spelare", () => {
+  test("stannar vid klubbhuset även i ett långt steg och glider längs väggen", () => {
+    const bounds = courseWalkBounds(practiceCourse());
+    const from = { x: 104 * 25, y: 320 * 25 };
+    const stop = walkTo(from, { x: from.x, y: 210 * 25 }, bounds);
+    expect(stop.y).toBe(286 * 25);
+    expect(walkTo(stop, { x: from.x + 50, y: 270 * 25 }, bounds))
+      .toEqual({ x: from.x + 50, y: stop.y });
+    expect(clampToWalkBounds({ x: from.x, y: 280 * 25 }, bounds)).toEqual(stop);
+  });
+
+  test("tees och korgar ligger utanför husen", () => {
+    for (const course of [practiceCourse(), JARVA_FRONT9, JARVA_BACK18, SKOGSBANA]) {
+      const bounds = courseWalkBounds(course);
+      for (const hole of course.holes) {
+        for (const p of [hole.tee, hole.basket]) {
+          const point = { x: Math.round(p.x * 100 / course.pxPerMeter), y: Math.round(p.y * 100 / course.pxPerMeter) };
+          expect(clampToWalkBounds(point, bounds)).toEqual(point);
+        }
+      }
+    }
+  });
+
+  test("simning börjar i vattnet och lämnar de rundade hörnen torra", () => {
+    const water = practiceCourse().holes[0]!.water;
+    expect(inPond(220, 360, water)).toBe(false);
+    expect(inPond(260, 360, water)).toBe(true);
+    expect(inPond(260, 416, water)).toBe(false);
   });
 });

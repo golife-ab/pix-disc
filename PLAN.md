@@ -32,9 +32,11 @@ En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: sikt
 
 Gång, när kastläget är av:
 
+- `P` eller tryck på XP-rutan för färdigheter. Välj med upp och ner. Enter höjer vald färdighet. Varje nivå ger en poäng. XP och val sparas per profil i webbläsaren.
+
 - Pilar: gå upp, ner, vänster, höger. Åtta riktningar om två pilar hålls inne. D-pad till vänster på skärmen gör samma sak (håll inne).
-- `C` eller knappen KLÄDER: kläder. Upp och ner (eller klick på rad) väljer mössa, hår, tröja, byxor eller skor. Vänster och höger, knapparna `<` `>` eller färgrutorna byter färg. Mössa har också **INGEN**. Enter eller SPARA sparar. Esc, `C` eller STÄNG stänger och sparar.
-- `V` eller knappen VÄSKA: öppnar markören i väskpanelen till höger. Klick på en disc eller `1`–`3` byter direkt, även under siktet, men inte medan discen är i luften. Enter byter den markerade. Esc eller `V` stänger markören.
+- `C` eller knappen KLÄDER: kläder. Upp och ner (eller klick på rad) väljer mössa, hår, tröja, byxor eller skor. Vänster och höger, knapparna `<` `>` eller färgrutorna byter färg. Mössa har också **INGEN** och köpta hattar. Enter eller SPARA sparar. Esc, `C` eller STÄNG stänger och sparar.
+- `V` eller knappen VÄSKA: öppnar markören i väskpanelen till höger. Klick på en disc eller `1`–`7` (tre startdiscar och upp till fyra köpta) byter direkt, även under siktet, men inte medan discen är i luften. Enter byter den markerade. Esc eller `V` stänger markören.
 - `L` eller knappen LOBBY: tillbaka till lobbyn.
 - `K` eller knappen BUTIK: öppnar butiken (gå till hylla, Space titta/köp, Esc/K lämna). Online-rum delar närvaro i butiken.
 - `H` eller GÄST, `T` eller TUR, `B`/`O` eller JÄRVA/ÖVNING: samma som knapparna.
@@ -104,7 +106,7 @@ Distance drivers och fler formar finns bara i butiken senare. Startväskan har d
 
 ## Kläder
 
-Åtta färger vardera för mössa, hår, tröja, byxor och skor, ur en låst palett. Mössa har nio val: åtta färger plus **INGEN** (mösspixelna tar hårfärgen). Byt färg genom palettbyte på spriten, inte genom nya bilder per färg. Palettnycklar: `h` mössa, `a` hår, `t` tröja, `n` byxor, `b` skor. Spara i Firestore `profiles/{uid}` och cacha i `localStorage` under nyckeln `pixdisc.profile`. Se `docs/profile.md`.
+Åtta färger vardera för mössa, hår, tröja, byxor och skor, ur en låst palett. Mössa har nio grundval samt köpta hattar. Grundvalen är åtta färger plus **INGEN** (mösspixelna tar hårfärgen). Byt färg genom palettbyte på spriten, inte genom nya bilder per färg. Palettnycklar: `h` mössa, `a` hår, `t` tröja, `n` byxor, `b` skor. Spara i Firestore `profiles/{uid}` och cacha i `localStorage` under nyckeln `pixdisc.profile`. Se `docs/profile.md`.
 
 Klädmenyn har både knappar på skärmen och tangentbindningar. Samma handlingar: öppna, välja rad, byta färg, spara, stänga.
 
@@ -217,11 +219,15 @@ Varje fas slutar med att `npm run dev` och `npm test` går, och att det som list
 
 ### Fas 0 — Gubbe, kläder, kastkänsla
 
+- Förbättra spelarmodellen, visa ryggväskan och ställ ned den vid kast och när väskan öppnas. Nollställ hyzer och anhyzer inför varje nytt kast. Ge puttar i cirklarna en låg, kort bana och låt höjd och träff i kedjorna avgöra korgträffen.
+
 Det här byggs först, och inget annat. Nästa agent tar vid här och gör listan spelbar. Inget från senare faser.
 
 - Next.js, TypeScript, Phaser, Vitest, Serwist, PWA-manifest och ikoner.
 - En gräsyta, pixelgubbe, skugga. Ytan har en tee, en korg, minst ett träd och en OB-linje.
 - Pilar går.
+- Lobbyn ska invänta sparad inloggning och visa aktuell kontostatus efter inloggning och återbesök.
+- Namn-, e-post- och lösenordsfält ska få alla tangenttryck medan dialogen är öppen. Spelets kortkommandon ska fungera igen direkt efteråt.
 - `C` eller knappen C KLÄDER byter mössa, hår, tröja, byxor och skor. Färgen finns kvar efter omladdning.
 - Kastloopen: Space, vinkel, hyzer och anhyzer, nosvinkel, hårdhetsmätare, kast. HUD visar mätare och svenska genvägar. Discen flyger och landar. Skuggan stannar på marken.
 - Space kastar bara när spelaren står vid discen, högst 1,5 meter ifrån. Efter landning går man hela vägen dit. Man skickas inte. Står man längre bort händer inget.
@@ -269,6 +275,8 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 ### Fas 5 — Butik
 
+- Sälj hattar som går att bära och drivers med olika flygegenskaper som kan väljas ur väskan efter köp.
+
 - [x] Hyllrum, titta, köp (klient + Admin-buy).
 - [x] Full väska blockerar disc-köp (starter 3 + ägda discar vs `bagSlots`).
 - [x] Lager minskar för alla (`shopStock/global`, max 12 disc / 3 övrigt).
@@ -290,6 +298,11 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 ### Fas 8 — Mer bana
 
+- Ge XP för avslutade hål och låt spelaren fördela färdighetspoäng mellan distans, precision och vinkelkontroll. Börja med lägre kraft och mindre kontroll.
+
+- Stoppa spelaren vid hus, håll kastlägen nåbara och låt spelare simma långsammare i dammar. Behåll vattenplikt för discen.
+
+- Grafikpass för hela spelet. Bygg originalmodeller i Sculta för torg, banor, utrustning, butik, klubbhus och resultat. Baka till palettbegränsade 2D-sprites i förväg. Behåll 512×288, kollisionsytor, läsbar HUD och befintliga kontroller. Kontrollera flödet från lobbyn och tillbaka.
 - [x] Vind i kastsimuleringen (banvind på skog / 10–27).
 - [x] Skogsbana (9 hål, täta träd, vind).
 - [x] Achievements (ess, birdie, klarad bana, trädstopp, vindkast).

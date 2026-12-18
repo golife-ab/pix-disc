@@ -30,7 +30,7 @@ export type HoleDef = {
   notes: string;
 };
 
-/** Klubbhus / förråd — ritas i terrängtexturen (ingen kollision). */
+/** Klubbhus / förråd — ritas i terrängtexturen med fasta väggar. */
 export type SceneryBuilding = WorldPoint & {
   kind: "clubhouse" | "shed" | "cabin";
 };
@@ -50,7 +50,7 @@ export type SceneryPath = {
   by: number;
 };
 
-/** Parksceneri för FireRed-läsbar banbild. Originalpixel, ingen kollision. */
+/** Parksceneri för FireRed-läsbar banbild. Hus stoppar spelaren. */
 export type CourseScenery = {
   buildings?: ReadonlyArray<SceneryBuilding>;
   fences?: ReadonlyArray<SceneryFence>;

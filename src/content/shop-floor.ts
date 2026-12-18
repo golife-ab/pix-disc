@@ -19,15 +19,15 @@ export function shelfLabelMaxWidth(shelfW: number): number {
   return Math.max(0, shelfW - 8);
 }
 
-/** Six hyllor along the north wall — one catalog row each.
+/** Two rows of four displays with a clear center aisle.
  * w=64 fits longest catalog names (9 glyphs × 6px) without slice(0,7). */
 export function shopShelves(): readonly ShopShelf[] {
   return SHOP_CATALOG.map((item, index) => {
-    const x = 40 + index * 74;
+    const x = [88, 162, 286, 360][index % 4]!;
     return {
       id: item.id,
       x,
-      y: 72,
+      y: 72 + Math.floor(index / 4) * 84,
       w: 64,
       h: 40,
       label: item.name,

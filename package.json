@@ -11,6 +11,7 @@
     "test:e2e": "playwright test",
     "test:e2e:friends": "playwright test e2e/friends-firebase-smoke.spec.ts",
     "test:e2e:feel": "playwright test e2e/fas3-feel-playpass.spec.ts",
+    "models:bake": "node scripts/bake-models.mjs",
     "ui:export": "node scripts/export-ui-pixels.mjs"
   },
   "dependencies": {

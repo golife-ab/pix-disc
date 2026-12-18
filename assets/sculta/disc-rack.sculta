@@ -1,0 +1,10 @@
+# Three upright fairway discs in a walnut cradle. Disc and rim are palette swaps.
+units("mm")
+def plate(r,d,y) = cyl(r,d,segs=20,axis="y",at=[(i,y,9.5) for i in [-17,0,17]])
+rim = plate(8,2.4,0) | mat("rim",color=(0.68,0.14,0.16))
+face = plate(6.8,1.4,-1) | mat("disc",color=(1,0.38,0.25))
+stamp = plate(3,0.5,-1.9) | mat("stamp",color=(1,0.90,0.60))
+glint = box(3.5,0.5,1.6,at=[(i-2,-1.9,14) for i in [-17,0,17]])
+  | mat("glint",color=(1,1,0.92))
+base = box(52,8,2,z0=0) | bevel(vertical,1) | mat("wood",color=(0.44,0.23,0.17))
+rail = box(52,1.5,2,at=(0,-3.3,3)) | mat("rail",color=(0.86,0.57,0.30))

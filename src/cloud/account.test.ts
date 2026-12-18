@@ -71,3 +71,15 @@ test("auth-fel blir korta svenska rader", () => {
   expect(authErrorMessage("auth/popup-blocked")).toBe("POPUP STOPPAD");
   expect(authErrorMessage("auth/nope")).toBe("KONTO FEL");
 });
+
+test("sparad inloggning visas även innan leverantörslistan har laddats", () => {
+  const account = accountFromUser({ ...guest, isAnonymous: false, email: "anton@example.org" });
+  expect(account.durable).toBe(true);
+  expect(account.headline).toBe("ANTON");
+});
+
+test("länkad Google-inloggning har företräde framför en gammal gästflagga", () => {
+  const account = accountFromUser({ ...guest, providerData: [{ providerId: "google.com" }] });
+  expect(account.kind).toBe("google");
+  expect(account.durable).toBe(true);
+});

@@ -1,0 +1,6 @@
+# Two-tone branded driver seen from just above the rim.
+units("mm")
+plate = revolve([(0,2),(15,2),(20,1),(21,2.4),(19,4),(12,5),(0,5)],segs=32) | mat("disc",color=(1,0.31,0.16))
+lip = torus(19.8,1.3,segs=32,rings=6) | move(0,0,1.2) | mat("rim",color=(0.68,0.15,0.18))
+stamp = cyl(9,1,z0=5,segs=20) | mat("stamp",color=(1,0.88,0.45))
+hub = cyl(4,1,z0=6,segs=16) | mat("disc",color=(1,0.31,0.16))

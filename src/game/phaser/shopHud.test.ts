@@ -5,6 +5,7 @@ import { textWidth } from "@/game/phaser/font";
 import { hitHudButton } from "@/game/phaser/hudButtons";
 import { UI, hexColor } from "@/game/phaser/pixelUi";
 import {
+  drawShelfInspect,
   fitShelfLabel,
   paintShopRoom,
   paintShopShelf,
@@ -63,6 +64,35 @@ describe("butiks-HUD", () => {
     };
     paintShopShelf(gfx, { id: "approach", x: 40, y: 72, w: 64, h: 40, label: "APPROACH" });
     expect(rects.some((r) => r.color === UI.shadow && r.h === 3)).toBe(true);
+  });
+
+  test("varje hylla visar en egen modell som återkommer i köpdialogen", () => {
+    const models = new Set<string>();
+    for (const shelf of shopShelves()) {
+      const item = shopItemById(shelf.id)!;
+      // Capture the 21-pixel goods strip independently of signs and pricing.
+      function goods(center: number, top: number) {
+        let color = 0;
+        const runs: number[][] = [];
+        return {
+          runs,
+          fillStyle(c: number) { color = c; },
+          fillRect(x: number, y: number, w: number, h: number) {
+            if (h === 1 && x >= center - 27 && x + w <= center + 27 && y >= top && y < top + 21) {
+              runs.push([x - center, y - top, w, color]);
+            }
+          },
+        };
+      }
+      const display = goods(shelf.x + shelf.w / 2, shelf.y + 3);
+      const dialog = goods(348, 97);
+      paintShopShelf(display, shelf);
+      drawShelfInspect(dialog, item, defaultWallet(), 1);
+      expect(display.runs.length).toBeGreaterThan(0);
+      expect(display.runs).toEqual(dialog.runs);
+      models.add(JSON.stringify(display.runs));
+    }
+    expect(models.size).toBe(SHOP_CATALOG.length);
   });
 
   test("knappar: titta, lämna, esc", () => {

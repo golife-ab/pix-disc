@@ -1,0 +1,8 @@
+units("mm")
+trunk = cone(2.4,1.3,14,segs=7) | align_z0(0) | mat("bark",color=(0.72,0.40,0.21))
+def crown(r,x,y,z) = icosphere(r,subdiv=1) | move(x,y,z)
+skirt = crown(7,0,0,13) | mat("deep",color=(0.12,0.52,0.28))
+west = crown(5,-3,-1,15) | mat("leaf",color=(0.26,0.67,0.30))
+east = crown(5,3,-1,16) | mat("leaf",color=(0.26,0.67,0.30))
+center = crown(4.5,0,-3.6,14) | mat("leaf",color=(0.26,0.67,0.30))
+top = crown(5.4,-1,-1.7,19) | mat("tips",color=(0.431,0.831,0.361))

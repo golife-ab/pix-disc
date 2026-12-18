@@ -1,4 +1,5 @@
 import { mergeWallets, normalizeWallet, type ShopItemId } from "@/content/shop";
+import { bagDiscs, wrapDiscSlot } from "@/content/discs";
 import { lookFromProfile } from "@/profile/clothes";
 import { BEST_PREFIX } from "@/game/sim/scorecard";
 import { normalizeDisplayName } from "@/profile/display-name";
@@ -172,7 +173,7 @@ export function profileRecord(profile: Profile, uid: string): Profile {
     profileId: uid,
     name: normalizeDisplayName(profile.name),
     ...look,
-    discSlot: ((profile.discSlot % 3) + 3) % 3,
+    discSlot: wrapDiscSlot(profile.discSlot, bagDiscs(wallet.owned)),
     klirr: wallet.klirr,
     owned: [...wallet.owned],
     bagSlots: wallet.bagSlots,
@@ -189,7 +190,7 @@ export function profileClothesRecord(profile: Profile, uid: string): ProfileClot
     profileId: uid,
     name: normalizeDisplayName(profile.name),
     ...look,
-    discSlot: ((profile.discSlot % 3) + 3) % 3,
+    discSlot: wrapDiscSlot(profile.discSlot, bagDiscs(profile.owned)),
     updatedAt: profile.updatedAt,
   };
   if (Object.keys(bests).length > 0) record.bests = bests;

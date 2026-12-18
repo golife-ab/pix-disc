@@ -66,6 +66,7 @@ export function throwHudRows(input: {
   hyzer: number;
   nose: number;
   power: number;
+  hint?: string;
 }): ThrowHudRow[] {
   const aiming = input.mode === "aim";
   const power = clamp(Math.round(input.power), 0, 100);
@@ -100,7 +101,7 @@ export function throwHudRows(input: {
     {
       kind: "power",
       title: "HÅRDHET",
-      shortcut: "SPACE",
+      shortcut: input.hint ? "SPACE  " + input.hint : "SPACE",
       valueLabel: aiming ? "--" : String(power),
       fill: aiming ? 0 : power / 100,
       fillKind: "meter",

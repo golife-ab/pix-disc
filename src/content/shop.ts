@@ -1,4 +1,4 @@
-import type { DiscStats } from "@/content/discs";
+import { SHOP_DISCS, type DiscStats, type ShopDiscId } from "@/content/discs";
 
 /** Startsaldo enligt PLAN (fas 4). */
 export const START_KLIRR = 60;
@@ -7,12 +7,11 @@ export const START_BAG_SLOTS = 5;
 export type ShopItemKind = "disc" | "bag" | "cosmetic";
 
 export type ShopItemId =
-  | "approach"
-  | "turn-mid"
-  | "driver"
+  | ShopDiscId
   | "bag-round"
   | "bag-tour"
-  | "hat-gold";
+  | "hat-gold"
+  | "hat-sun";
 
 export type ShopWallet = {
   klirr: number;
@@ -39,30 +38,7 @@ export type ShopItem = {
  * Priser och väskor följer PLAN.md.
  */
 export const SHOP_CATALOG: readonly ShopItem[] = [
-  {
-    id: "approach",
-    kind: "disc",
-    name: "APPROACH",
-    price: 35,
-    blurb: "STABIL APPROACH",
-    stats: { speed: 3, glide: 3, turn: 0, fade: 2 },
-  },
-  {
-    id: "turn-mid",
-    kind: "disc",
-    name: "TURN MID",
-    price: 55,
-    blurb: "TURNIG MID",
-    stats: { speed: 5, glide: 5, turn: -2, fade: 1 },
-  },
-  {
-    id: "driver",
-    kind: "disc",
-    name: "DRIVER",
-    price: 85,
-    blurb: "LÅNG DISTANS",
-    stats: { speed: 10, glide: 5, turn: -1, fade: 2 },
-  },
+  ...SHOP_DISCS.map((disc) => ({ ...disc, kind: "disc" as const })),
   {
     id: "bag-round",
     kind: "bag",
@@ -84,8 +60,16 @@ export const SHOP_CATALOG: readonly ShopItem[] = [
     kind: "cosmetic",
     name: "GULDMÖSSA",
     price: 40,
-    blurb: "MÖSSA GUL",
-    hat: 3,
+    blurb: "STICKAD MED TOFS",
+    hat: 9,
+  },
+  {
+    id: "hat-sun",
+    kind: "cosmetic",
+    name: "SOLHATT",
+    price: 20,
+    blurb: "TURKOS MED BRETT BRÄTTE",
+    hat: 10,
   },
 ] as const;
 
