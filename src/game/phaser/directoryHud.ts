@@ -20,7 +20,7 @@ export function directoryPanel(data: Directory | null, page: number, g?: PixelGf
   }
   if (g) {
     drawWindow(g, 8, 68, 268, 118);
-    paintText(g, "RUMSKOD  KLICKA ELLER SKRIV", 18, 83, UI.ink);
+    paintText(g, "HAR DU EN KOD?", 18, 83, UI.ink);
     drawWindow(g, 8, 190, 268, 66);
     paintText(g, "I LOBBYN  " + players.length, 18, 200, UI.rust);
     players.slice(index * 6, index * 6 + 6).forEach((p, i) => {

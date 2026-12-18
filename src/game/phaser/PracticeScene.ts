@@ -2605,7 +2605,12 @@ export class PracticeScene extends Phaser.Scene {
       drawWaterChoice(this.hud, !!this.sendingPenalty, time < this.penaltyErrorUntil);
       return;
     }
-    if (this.mode !== "clothes") drawMessageBar(this.hud, this.hintLines());
+    if (this.skillsOpen) {
+      drawSkills(this.hud, this.progress, true, this.skillCursor);
+      return;
+    }
+    const hints = this.hintLines();
+    if (this.mode !== "clothes" && hints.length) drawMessageBar(this.hud, hints);
 
     const score = this.scoreHud();
     drawScorePlate(this.hud, score);
@@ -2724,7 +2729,6 @@ export class PracticeScene extends Phaser.Scene {
           : this.bag.holding
             ? this.selectedDisc.name
             : `TOM ${this.selectedDisc.name}`,
-      klirr: this.profile.klirr,
     };
   }
 
@@ -2774,7 +2778,10 @@ export class PracticeScene extends Phaser.Scene {
       return [result, target + "   " + (status || (meters <= 4 ? "GÅ TILL TEE" : "FÖLJ PILEN"))];
     }
     if (this.discInBasket) return ["I KORGEN"];
-    return [lieWalkHint(this.walkAction())];
+    // The enabled action button already shows KAST or HÄMTA and its shortcut.
+    const action = this.walkAction();
+    if (action !== "blocked") return [];
+    return this.obMark && !this.obRetrieved ? ["GÅ TILL DISCEN"] : [lieWalkHint(action)];
   }
 }
 
