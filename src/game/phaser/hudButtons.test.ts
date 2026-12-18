@@ -4,30 +4,38 @@ import {
   lobbyHomeButtons,
   lobbyJoinButtons,
   lobbyJoinSlots,
+  lobbyPlayButtons,
   lobbyRoomButtons,
   playActionButtons,
 } from "@/game/phaser/hudButtons";
 import { dpadHit, hitBagSlot, prefersOnScreenDpad } from "@/game/phaser/pixelUi";
 import { hitThrowHud, throwHudRows } from "@/game/phaser/throwHud";
-import { createHostRoom, createLobbyState, enterRoom } from "@/game/sim/lobby";
+import { createHostRoom, createLobbyState, enterRoom, openPlay } from "@/game/sim/lobby";
 
 describe("klickbara knappar", () => {
   test("hemmenyträffar startar rätt rad", () => {
     const state = createLobbyState("Anton", "u1");
     const buttons = lobbyHomeButtons(state);
-    expect(buttons).toHaveLength(6);
-    expect(buttons.map((btn) => btn.id)).toEqual([
-      "home:practice",
-      "home:jarva",
-      "home:skog",
-      "home:back18",
-      "home:create",
-      "home:join",
-    ]);
-    const hit = hitHudButton(buttons, buttons[4]!.x + 4, buttons[4]!.y + 4);
+    expect(buttons).toHaveLength(3);
+    expect(buttons.map((btn) => btn.id)).toEqual(["home:play", "home:create", "home:join"]);
+    const hit = hitHudButton(buttons, buttons[1]!.x + 4, buttons[1]!.y + 4);
     expect(hit).toBe("home:create");
-    const last = buttons[5]!;
+    const last = buttons[2]!;
     expect(last.y + last.h).toBeLessThanOrEqual(178);
+  });
+
+  test("Spela bana listar banor och tillbaka", () => {
+    const state = openPlay(createLobbyState("Anton", "u1"));
+    const buttons = lobbyPlayButtons(state);
+    expect(buttons.map((btn) => btn.id)).toEqual([
+      "play:practice",
+      "play:jarva-front9",
+      "play:skogsbana",
+      "play:jarva-back18",
+      "play:back",
+    ]);
+    expect(hitHudButton(buttons, buttons[0]!.x + 4, buttons[0]!.y + 4)).toBe("play:practice");
+    expect(buttons[4]!.shortcut).toBe("ESC");
   });
 
   test("gå med har kodrutor plus GÅ MED, RADERA och TILLBAKA", () => {

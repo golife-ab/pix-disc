@@ -1,4 +1,13 @@
-import { COURSE_LABELS, HOME_ITEMS, HOME_LABELS, ROOM_ITEMS, joinCodeSlots, type LobbyState } from "@/game/sim/lobby";
+import {
+  COURSE_LABELS,
+  HOME_ITEMS,
+  HOME_LABELS,
+  PLAY_ITEMS,
+  PLAY_LABELS,
+  ROOM_ITEMS,
+  joinCodeSlots,
+  type LobbyState,
+} from "@/game/sim/lobby";
 import { hudButtonPaint } from "@/game/phaser/hudContrast";
 import { UI, VIEW_H, VIEW_W, type PixelGfx } from "@/game/phaser/pixelUi";
 import { paintText, textWidth } from "@/game/phaser/font";
@@ -47,15 +56,30 @@ export function hitHudButton(buttons: readonly HudButton[], x: number, y: number
 }
 
 export function lobbyHomeButtons(state: LobbyState): HudButton[] {
-  // Six rows + NAMN/KONTO/KLUBB at y=178 — keep menu above the bottom chrome.
+  // Three rows + NAMN/KONTO/KLUBB at y=178 — keep menu above the bottom chrome.
   return HOME_ITEMS.map((item, index) => ({
     id: `home:${item}`,
     x: 128,
-    y: 72 + index * 16,
+    y: 80 + index * 20,
     w: 256,
-    h: 16,
+    h: 18,
     label: HOME_LABELS[item],
     shortcut: String(index + 1),
+    enabled: true,
+    selected: state.cursor === index,
+  }));
+}
+
+/** Spela bana: banlista till vänster; översikt ritas separat i LobbyScene. */
+export function lobbyPlayButtons(state: LobbyState): HudButton[] {
+  return PLAY_ITEMS.map((item, index) => ({
+    id: `play:${item}`,
+    x: 72,
+    y: 80 + index * 18,
+    w: 148,
+    h: 16,
+    label: PLAY_LABELS[item],
+    shortcut: item === "back" ? "ESC" : String(index + 1),
     enabled: true,
     selected: state.cursor === index,
   }));

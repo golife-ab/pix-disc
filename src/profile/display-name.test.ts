@@ -26,7 +26,7 @@ test("friendsConfirmNeedsDisplayName: GÅ MED öppnar join utan namn; SKAPA RUM 
   expect(friendsConfirmNeedsDisplayName("join", null, "Spelare")).toBe(true);
   expect(friendsConfirmNeedsDisplayName("home", "create", "Anton")).toBe(false);
   expect(friendsConfirmNeedsDisplayName("join", null, "Anton")).toBe(false);
-  expect(friendsConfirmNeedsDisplayName("home", "practice", "Spelare")).toBe(false);
+  expect(friendsConfirmNeedsDisplayName("home", "play", "Spelare")).toBe(false);
 });
 
 test("friendsFallbackName ger unik Spelare-XXXX från uid", () => {
