@@ -2,7 +2,6 @@ import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import {
   EmailAuthProvider,
   GoogleAuthProvider,
-  deleteUser,
   getAuth,
   linkWithCredential,
   linkWithPopup,
@@ -302,13 +301,8 @@ async function connectDurable(
     source: named,
     now,
   });
-  if (prev.uid !== next.uid && prev.isAnonymous) {
-    try {
-      await deleteUser(prev);
-    } catch {
-      // Orphan anonymous auth user is harmless; Firestore docs cannot be deleted.
-    }
-  }
+  // Never delete the old guest here. Firebase User.delete() signs out the
+  // shared Auth instance, which now holds the newly signed-in account.
   const account = peekAccount();
   const message = prev.uid === next.uid ? "SPARAD" : account.durable ? "HÄMTAD" : "SPARAD";
   return { profile, account, message };
