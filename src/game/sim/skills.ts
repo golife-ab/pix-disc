@@ -53,13 +53,14 @@ export function angleDivisions(rank: number) {
 
 // Quantize before publishing. Replay and remote players receive the same release.
 // Putts keep full reach and use a finer aim step for the short target.
-export function release(p: Progress, putt: boolean, aim: number, power: number, hyzer: number, nose: number) {
+export function release(p: Progress, putt: boolean, aim: number, power: number, hyzer: number, nose: number, height = 0) {
   const step = aimStep(p.accuracy, putt);
   const divisions = angleDivisions(p.control);
   const angle = (value: number) => Math.round(value * divisions) / divisions;
   return {
     aimDegrees: (Math.round(aim / step) * step + 360) % 360,
     power: putt ? power : Math.round(power * powerLimit(p) / 100),
+    height: angle(height),
     nose: angle(nose),
     hyzer: angle(hyzer),
   };
