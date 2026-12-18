@@ -20,21 +20,20 @@ type PixScene = {
 
 type PixWindow = Window & { __pix?: PixScene };
 
-async function waitForLobby(page: Page): Promise<void> {
-  await page.waitForFunction(() => {
-    const lobby = (window as unknown as { __lobby?: { hydrating?: boolean } }).__lobby;
-    return Boolean(lobby) && lobby?.hydrating !== true;
-  });
+async function waitForLobby(page: Page, screen: "home" | "room" | "play" = "home"): Promise<void> {
+  await page.waitForFunction(expected => {
+    type Lobby = { e2eSnap(): { screen: string; hydrating: boolean; confirming: boolean; inClubhouse: boolean } };
+    const state = (window as unknown as { __lobby?: Lobby }).__lobby?.e2eSnap();
+    return state?.screen === expected && !state.hydrating && !state.confirming &&
+      state.inClubhouse === (expected === "room");
+  }, screen, { timeout: 20_000 });
 }
 
 async function startPractice(page: Page): Promise<void> {
   await waitForLobby(page);
   await focusGame(page);
-  // Esc back to home if a prior lobby tap opened join/room/play; 1 = SPELA BANA, 1 = ÖVNING.
-  await tapKey(page, "Escape");
-  await page.waitForTimeout(80);
   await tapKey(page, "1");
-  await page.waitForTimeout(80);
+  await waitForLobby(page, "play");
   await tapKey(page, "1");
   await waitForPix(page);
 }
@@ -124,10 +123,9 @@ test.describe("practice / Front9 smoke", () => {
     // Room shot via keys (canvas hit-tests drift when FIREBASE RUM is on).
     // 2 = SKAPA RUM (home: play/create/join)
     await tapKey(page, "2");
-    await page.waitForTimeout(400);
+    await waitForLobby(page, "room");
     await page.screenshot({ path: `${LOBBY_SHOT_DIR}/02-lobby-room.png`, fullPage: true });
     await tapKey(page, "Escape");
-    await page.waitForTimeout(200);
     await startPractice(page);
     await focusGame(page);
 

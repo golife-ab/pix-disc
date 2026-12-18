@@ -35,6 +35,20 @@ export function shopShelves(): readonly ShopShelf[] {
   });
 }
 
+export const shopWalkBounds = {
+  minX: 16, maxX: SHOP_WORLD.w - 16, minY: 96, maxY: SHOP_WORLD.h - 16,
+  buildings: [
+    ...shopShelves().map(({ x, y, w, h }) => ({
+      minX: x - 5, maxX: x + w + 5, minY: y - 1, maxY: y + h + 10,
+    })),
+    { minX: 0, maxX: 75, minY: 120, maxY: 178 },
+    { minX: 455, maxX: 512, minY: 144, maxY: 190 },
+    { minX: 0, maxX: 58, minY: 208, maxY: 240 },
+    { minX: 0, maxX: 40, minY: 72, maxY: 108 },
+    { minX: 474, maxX: 512, minY: 72, maxY: 108 },
+  ],
+};
+
 export function shelfCenter(shelf: ShopShelf): { x: number; y: number } {
   return { x: shelf.x + shelf.w / 2, y: shelf.y + shelf.h };
 }

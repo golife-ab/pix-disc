@@ -35,7 +35,7 @@ export function fitShelfLabel(label: string, maxWidthPx: number, scale = 1): str
 
 export type ShopLaunch = {
   roomCode: string | null;
-  returnTo: "lobby" | "practice" | "clubhouse";
+  returnTo: "lobby" | "clubhouse";
 };
 
 export function shopActionButtons(input: {

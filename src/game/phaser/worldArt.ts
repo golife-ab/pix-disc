@@ -1,3 +1,4 @@
+import { trunkRadiusCm } from "@/game/sim/trees";
 import { paintCanvasModel } from "./models";
 import models from "./modelSprites.json";
 import { fairwayPath } from "@/content/courses/geometry";
@@ -353,7 +354,21 @@ export function courseWalkBounds(course: CourseDef): WalkBounds {
       minY: cm(y - rows.length), maxY: cm(y + 2),
     };
   });
-  return { ...walkBoundsFromWorld(course.world, course.pxPerMeter), buildings };
+  // Block the trunk at the sprite's feet, leaving the crown walkable.
+  const trunks = course.holes.flatMap(h => h.trees.map(t => {
+    const x = cm(t.x), y = cm(t.y);
+    const r = trunkRadiusCm(t.rCm) + 60;
+    return { minX: x - r, maxX: x + r, minY: y - r, maxY: y + r };
+  }));
+  const fences = (course.scenery?.fences ?? []).map(({ x, y, axis, length, kind }) => ({
+    minX: cm(x - 2), minY: cm(y),
+    maxX: cm(x + (axis === "x" ? length + 4 : kind === "hedge" ? 11 : 5)),
+    maxY: cm(y + (axis === "y" ? length + 5 : 11)),
+  }));
+  return {
+    ...walkBoundsFromWorld(course.world, course.pxPerMeter),
+    buildings: [...(buildings ?? []), ...trunks, ...fences],
+  };
 }
 
 function pondRadius(w: number, h: number) {

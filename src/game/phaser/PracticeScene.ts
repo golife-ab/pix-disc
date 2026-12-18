@@ -70,7 +70,6 @@ import { resultsLaunchFromRound } from "@/game/sim/round-results";
 import { drawSkills, skillHit, UPGRADE_X } from "./skillHud";
 import { readProgress, saveProgress, holeXp, upgrade, SKILLS, release, INITIAL, powerLimit, type Progress } from "../sim/skills";
 import { isPutt, puttPower, simulateThrow, type Flight } from "@/game/sim/flight";
-import { pushOutOfTrees, trunkRadiusCm } from "@/game/sim/trees";
 import { cos1024, sin1024 } from "@/game/sim/trig";
 import { type HoleState } from "@/game/sim/hole";
 import {
@@ -129,7 +128,6 @@ import {
   playActionButtons,
   rethrowButton,
 } from "@/game/phaser/hudButtons";
-import type { ShopLaunch } from "@/game/phaser/shopHud";
 import {
   courseSwitcherY,
   drawBagPanel,
@@ -305,7 +303,6 @@ export class PracticeScene extends Phaser.Scene {
   private remoteFlights: RemoteFlight[] = [];
   private remoteFlightVisuals = new Map<string, RemoteFlightVisual>();
   private remoteSeats = new Map<string, RemoteSeatVisual>();
-  private shopping = false;
   private lastPresencePublishAt = 0;
   private roundUnsub: (() => void) | null = null;
   private roomHoleIndex = 0;
@@ -364,7 +361,6 @@ export class PracticeScene extends Phaser.Scene {
     l: Phaser.Input.Keyboard.Key;
     w: Phaser.Input.Keyboard.Key;
     s: Phaser.Input.Keyboard.Key;
-    k: Phaser.Input.Keyboard.Key;
     n: Phaser.Input.Keyboard.Key;
     f: Phaser.Input.Keyboard.Key;
     m: Phaser.Input.Keyboard.Key;
@@ -404,7 +400,6 @@ export class PracticeScene extends Phaser.Scene {
   private build() {
     this.paintedDiscKey = "";
     this.paintedKey = "";
-    this.shopping = false;
     this.waterFlashUntil = 0;
     this.korgUntil = 0;
     this.achievementFlashUntil = 0;
@@ -509,7 +504,6 @@ export class PracticeScene extends Phaser.Scene {
       l: Phaser.Input.Keyboard.KeyCodes.L,
       w: Phaser.Input.Keyboard.KeyCodes.W,
       s: Phaser.Input.Keyboard.KeyCodes.S,
-      k: Phaser.Input.Keyboard.KeyCodes.K,
       n: Phaser.Input.Keyboard.KeyCodes.N,
       f: Phaser.Input.Keyboard.KeyCodes.F,
       m: Phaser.Input.Keyboard.KeyCodes.M,
@@ -541,7 +535,6 @@ export class PracticeScene extends Phaser.Scene {
       "L",
       "W",
       "S",
-      "K",
       "N",
       "F",
       "M",
@@ -577,14 +570,7 @@ export class PracticeScene extends Phaser.Scene {
       this.clearRemoteFlights();
       this.clearRemoteSeats();
     });
-    this.events.on(Phaser.Scenes.Events.WAKE, () => {
-      this.shopping = false;
-      // Shop sleeps practice — restore wallet/clothes after buys, republish course presence.
-      this.profile = this.registry.get("profile") as Profile;
-      this.setBag({ ...this.bag, discs: bagDiscs(this.profile.owned) });
-      this.paintCurrentPlayer();
-      this.publishLocalPresence(true);
-    });
+
     (window as unknown as { __pix?: PracticeScene }).__pix = this;
   }
 
@@ -669,7 +655,7 @@ export class PracticeScene extends Phaser.Scene {
 
   private spawnTrees() {
     for (const sprite of this.treeSprites) sprite.destroy();
-    this.treeSprites = this.layout.trees.map((tree, index) => {
+    this.treeSprites = this.course.holes.flatMap(h => h.trees).map((tree, index) => {
       const key = `tree${String(index % TREE_VARIANT_COUNT)}`;
       return this.add.image(tree.x, tree.y, key).setOrigin(0.5, 1).setDepth(tree.y);
     });
@@ -723,7 +709,6 @@ export class PracticeScene extends Phaser.Scene {
     }
     if (canOpenBag(this.mode) && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.openBagMenu();
     else if (this.mode === "bag" && Phaser.Input.Keyboard.JustDown(this.keys.v)) this.closeBagMenu();
-    if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.k)) this.openShop();
     if (this.mode === "clothes" && Phaser.Input.Keyboard.JustDown(this.keys.enter)) {
       this.dispatchClothes({ type: "save" });
     }
@@ -961,20 +946,6 @@ export class PracticeScene extends Phaser.Scene {
       this.playerX = next.x;
       this.playerY = next.y;
     }
-    this.freeFromTreeTrunks();
-  }
-
-  private freeFromTreeTrunks() {
-    if (this.layout.trees.length === 0) return;
-    const trunks = this.layout.trees.map((tree) => ({
-      x: this.pxToCm(tree.x),
-      y: this.pxToCm(tree.y),
-      r: trunkRadiusCm(tree.rCm),
-    }));
-    const from = { x: this.playerX, y: this.playerY };
-    const freed = walkTo(from, pushOutOfTrees(from, trunks), this.walkBounds);
-    this.playerX = freed.x;
-    this.playerY = freed.y;
   }
 
   private steer(dt: number) {
@@ -1287,26 +1258,6 @@ export class PracticeScene extends Phaser.Scene {
   private goLobby() {
     this.registry.set("lobbyResume", lobbyResumeHome());
     this.scene.start("lobby");
-  }
-
-  private openShop() {
-    this.shopping = true;
-    const launch = this.registry.get("launch") as LaunchConfig | undefined;
-    const shopLaunch: ShopLaunch = {
-      roomCode: this.online && launch?.roomCode ? launch.roomCode : null,
-      returnTo: "practice",
-    };
-    this.registry.set("shopLaunch", shopLaunch);
-    // Drop course ghost while shopping; sleep keeps hole/scorecard (not scene.start wipe).
-    const uid = this.youUid ?? this.profile.profileId;
-    if (this.presenceSync && uid) {
-      void this.presenceSync.clearPresence(uid).catch(() => undefined);
-    }
-    if (this.scene.isActive("shop") || this.scene.isSleeping("shop")) {
-      this.scene.stop("shop");
-    }
-    this.scene.sleep();
-    this.scene.launch("shop");
   }
 
   private padVisible() {
@@ -1640,9 +1591,6 @@ export class PracticeScene extends Phaser.Scene {
       case "clothes":
         if (this.mode === "clothes") this.dispatchClothes({ type: "save" });
         else if (this.mode === "walk") this.dispatchClothes({ type: "open" });
-        return;
-      case "shop":
-        if (this.mode === "walk") this.openShop();
         return;
       case "guest":
         if (this.mode === "walk") this.toggleGuest();
@@ -2037,7 +1985,6 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private publishLocalPresence(force: boolean, time = 0) {
-    if (this.shopping) return;
     if (!this.online || !this.presenceSync || !this.youUid) return;
     if (!force && time - this.lastPresencePublishAt < 80) return;
     this.lastPresencePublishAt = time || this.time.now;

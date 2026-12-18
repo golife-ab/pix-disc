@@ -38,7 +38,7 @@ Gång, när kastläget är av:
 - `C` eller knappen KLÄDER: kläder. Upp och ner (eller klick på rad) väljer mössa, hår, tröja, byxor eller skor. Vänster och höger, knapparna `<` `>` eller färgrutorna byter färg. Mössa har också **INGEN** och köpta hattar. Enter eller SPARA sparar. Esc, `C` eller STÄNG stänger och sparar.
 - `V` eller knappen VÄSKA: öppnar markören i väskpanelen till höger. Klick på en disc eller `1`–`7` (tre startdiscar och upp till fyra köpta) byter direkt, även under siktet, men inte medan discen är i luften. Enter byter den markerade. Esc eller `V` stänger markören.
 - `L` eller knappen LOBBY: tillbaka till lobbyn.
-- `K` eller knappen BUTIK: öppnar butiken (gå till hylla, Space titta/köp, Esc/K lämna). Online-rum delar närvaro i butiken.
+- `K` eller BUTIK i huvudmenyn öppnar butiken. I grupprummet fungerar även butiksdörren. Butiken är stängd under rundan. Kontroller i butiken (gå till hylla, Space titta/köp, Esc/K lämna). Online-rum delar närvaro i butiken.
 - `H` eller GÄST, `T` eller TUR, `B`/`O` eller JÄRVA/ÖVNING: samma som knapparna.
 - `Esc`: stäng meny, eller avbryt kast. Knappen AVBRYT gör samma sak.
 - Space eller knappen KAST / HÅRDHET / LÅS: kastloopen.
@@ -186,14 +186,14 @@ Köp sker i en transaktion: autentiserad användare, pris från katalogen, lager
 
 ## Lobby och andra spelare (fas 6–7)
 
-Första skärmen är en **lobby**. Skapa rum och gå med är vänner-bara (fyrbokstavskod, ingen öppen matchning). Varje val är både knapp och tangent (`1`–`4`, Enter, Esc, B, G). Rumskod klickas eller skrivs; RADERA / Backspace tar bort. Nätet är Firebase Auth (anonym) + Realtime Database på Spark i **pixdisc-golife** (`anton@golife.se`). Utan `NEXT_PUBLIC_FIREBASE_*` körs rummen lokalt i fliken. Kläder ligger i Firestore `profiles/{uid}`; rum i RTDB `pixdisc/rooms/{kod}`. Samma Auth-uid.
+Huvudmenyn har solospel, skapa öppen grupp, lobby och butik. Lobbyn visar väntande spelare och öppna grupper med lediga platser via RTDB `pixdisc/lobby/{uid}`. Välj en grupp direkt eller skriv koden med fyra bokstäver. Backspace tar bort en bokstav. Äldre rum visas inte i listan. Nätet är Firebase Auth (anonym) + Realtime Database på Spark i **pixdisc-golife** (`anton@golife.se`). Utan `NEXT_PUBLIC_FIREBASE_*` körs rummen lokalt i fliken. Kläder ligger i Firestore `profiles/{uid}`; rum i RTDB `pixdisc/rooms/{kod}`. Samma Auth-uid.
 
 Klubbhuset är ett golv att gå på.
 
 - Dörr in till butiken.
 - I vänrum väntar spelarna i klubbhuset. Tavlan öppnar banmenyn med Space, klick eller B. Värden väljer bana för alla. Endast medspelare har små namn över figurerna.
-- **Anslagstavla utanför vänrum.** Gå fram till den och tryck Space. Den visar topplistan: namn, rating, bästa runda per bana. Ingen separat sida som ersätter tavlan. En ruta i spelet räcker.
-- Redo-yta för gruppen.
+- Öppna topplistan med T, knappen TOPPLISTA eller ett klick på pokalerna i grupprummet. Den visar topplistan: namn, rating, bästa runda per bana. Ingen separat sida som ersätter tavlan. En ruta i spelet räcker.
+- Markera eller ångra redo med R, knappen REDO eller Space på redo-ytan. Banbyte återställer alla och ett butiksbesök återställer den spelaren. När alla är redo startar rundan automatiskt.
 
 Alla i huset syns, med namn, tröja och väska. Närvaro skrivs till Realtime Database och tas bort när fliken stängs.
 
@@ -286,11 +286,11 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 ### Fas 6 — Klubbhus
 
-- [x] Gå omkring (klubbhusgolv + hotspots; lobby `K` / KLUBB).
+- [x] Gå omkring (klubbhusgolv och interaktionsytor i en grupp).
 - [x] Se andra (`clubPresence/{uid}` — namn, tröja, väska, redo).
 - [x] Anslagstavla med topplista (`GET/POST /api/bulletin` + lokal fallback).
 - [x] Dörr in till butiken (hotspot → ShopScene, returnerar till klubbhuset).
-- [x] Redo-yta för gruppen (toggle + `buildReadyGroup` → host STARTA).
+- [x] Redo-yta för gruppen (automatisk start när alla är redo).
 
 ### Fas 7 — Online-runda
 
@@ -305,7 +305,7 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 
 - Ge XP för avslutade hål och låt spelaren fördela färdighetspoäng mellan distans, precision och vinkelkontroll. Börja med lägre kraft och mindre kontroll.
 
-- Stoppa spelaren vid hus, håll kastlägen nåbara och låt spelare simma långsammare i dammar. Behåll vattenplikt för discen.
+- Stoppa spelaren vid hus, trädstammar, häckar, staket och butiksinredning, håll kastlägen nåbara och låt spelare simma långsammare i dammar. Behåll vattenplikt för discen.
 
 - Grafikpass för hela spelet. Bygg originalmodeller i Sculta för torg, banor, utrustning, butik, klubbhus och resultat. Baka till palettbegränsade 2D-sprites i förväg. Behåll 512×288, kollisionsytor, läsbar HUD och befintliga kontroller. Kontrollera flödet från lobbyn och tillbaka.
 - [x] Vind i kastsimuleringen (banvind på skog / 10–27).
@@ -317,7 +317,7 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 ## Antaganden
 
 - Gemensam butik för alla spelare, inte ett lager per grupp.
-- Öppen topplista med visningsnamnet, plus privata rum.
+- Öppen topplista med visningsnamnet och öppna grupper i lobbyn. Äldre rum kräver kod.
 - Fem platser i startpåsen, så två discar får köpas innan en större väska behövs.
 - 60 Klirr från start, nog till en billig disc, inte till en väska.
 - Första banan är Järvas hål 1–9, efter klubbens karta och OpenStreetMap, inte en egen park.
