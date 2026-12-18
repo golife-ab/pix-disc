@@ -2,7 +2,7 @@ import type { DiscStats } from "@/content/discs";
 import { overlapsBasket } from "@/game/sim/basket";
 import {
   findTreeHit,
-  flightCanopyTrees,
+  flightTreeVolumes,
   lieOutsideTree,
   pushOutOfTrees,
   segmentCircleEntry,
@@ -23,6 +23,8 @@ export type ThrowInput = {
    * (t.ex. online) fortfarande går att simulera.
    */
   nose?: number;
+  /** Launch elevation, from low (-1) to high (+1), independent of nose angle. */
+  height?: number;
   power: number;
   disc: DiscStats;
   wind: { x: number; y: number };
@@ -127,7 +129,7 @@ function simulatePutt(input: ThrowInput, power: number, hyzerMilli: number, nose
   const sin = sin1024(heading);
   const wind = windFpDelta(input.wind);
   const ticks = 25 + Math.round(0.66 * power);
-  const arc = 10 + Math.round(power * 0.6);
+  const arc = 10 + Math.round(power * (0.6 + 0.4 * clamp(input.height ?? 0, -1, 1)));
   const samples: FlightSample[] = [];
   for (let tick = 0; tick <= MAX_TICKS; tick++) {
     const t = tick / ticks;
@@ -153,10 +155,12 @@ export function simulateThrow(input: ThrowInput): Flight {
 
   let x = input.x * FP;
   let y = input.y * FP;
-  let z = Math.max(80, 320 + Math.trunc((noseMilli * 160) / 1000)) * FP;
-  let vz = 900 + Math.trunc((noseMilli * 480) / 1000);
+  // Release from shoulder height. Steeper launches exchange forward speed for lift.
+  const height = clamp(input.height ?? 0, -1, 1);
+  let z = 135 * FP;
+  let vz = 1160 + Math.round(height * 960) + Math.trunc(noseMilli * 0.48);
   let heading = mod(Math.round(input.aimDegrees), 360) * 256;
-  let speed = launch;
+  let speed = Math.round(launch * (1 - 0.16 * height * height * Math.max(0, height)));
   // Spin decays faster than drag so fade arrives mid-flight (readable RHBH S-curve).
   // Faster discs keep spin a touch longer (more high-speed turn before fade).
   let spinMilli = 1000 + clamp(input.disc.speed - 2, 0, 8) * 8;
@@ -184,7 +188,7 @@ export function simulateThrow(input: ThrowInput): Flight {
     const deg = mod(Math.trunc(heading / 256), 360);
     x += Math.trunc((speed * cos1024(deg)) / 1024) + windDelta.x;
     y += Math.trunc((speed * sin1024(deg)) / 1024) + windDelta.y;
-    const drag = 996 - Math.trunc((Math.max(0, noseMilli) * 8) / 1000);
+    const drag = 996 - Math.round(4 * Math.max(0, height)) - Math.trunc((Math.max(0, noseMilli) * 8) / 1000);
     speed = Math.trunc((speed * drag) / 1000);
 
     const glideLift = Math.trunc((input.disc.glide * 40 * speed) / launch);
@@ -196,6 +200,11 @@ export function simulateThrow(input: ThrowInput): Flight {
     if (z <= 0) {
       z = 0;
       push();
+      // A shallow strike retains forward momentum. Wet ground ends the flight
+      // at first contact, before a skip can carry the disc out of the pond.
+      if (!insideWater(samples.at(-1)!, input.field?.water ?? [])) {
+        skipOnGrass(samples, speed / FP, -vz / FP, hyzerMilli / 1000);
+      }
       break;
     }
     push();
@@ -207,6 +216,28 @@ export function simulateThrow(input: ThrowInput): Flight {
   }
 
   return resolveField(input.field, samples);
+}
+
+function skipOnGrass(samples: FlightSample[], speed: number, fallSpeed: number, hyzer: number) {
+  const touch = samples.at(-1)!, prev = samples.at(-2)!;
+  const dx = touch.x - prev.x, dy = touch.y - prev.y;
+  const distance = Math.hypot(dx, dy);
+  if (!distance || speed < 9) return;
+  // Glancing impact skips; a steep descent or an edge digging in loses energy.
+  const retention = clamp(1 - 2.8 * fallSpeed / speed, 0, 1) * (1 - 0.45 * Math.abs(hyzer));
+  const rebound = Math.min(55, speed * 1.8 * retention);
+  if (rebound < 3) return;
+  const ticks = Math.round(2 * Math.sqrt(2 * rebound / 0.273));
+  const carry = speed * retention * 0.52 * ticks;
+  for (let tick = 1; tick <= ticks; tick++) {
+    const t = tick / ticks;
+    const run = carry * t * (1.2 - 0.2 * t);
+    samples.push({
+      x: touch.x + Math.round(run * dx / distance),
+      y: touch.y + Math.round(run * dy / distance),
+      z: Math.round(4 * rebound * t * (1 - t)),
+    });
+  }
 }
 
 /** Klipp segmentet till kedjornas höjd före test i planet, även vid hög fart. */
@@ -240,8 +271,8 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
   let outcome: FlightOutcome = obCrossing ? "ob" : "ground";
   let kept = samples;
 
-  const canopies = flightCanopyTrees(field?.trees ?? []);
-  const hit = findTreeHit(samples, canopies);
+  const volumes = flightTreeVolumes(field?.trees ?? []);
+  const hit = findTreeHit(samples, volumes);
   if (field?.basket) {
     const basket = field.basket;
     for (let i = 1; i <= (hit?.sampleIndex ?? samples.length - 1); i++) {
@@ -277,7 +308,7 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
       z: hitZ,
     };
     // Bounce-stop: short outward settle so the path reads as a hit, not a clip.
-    const lie = treeBounceLie(hit.point, hit.tree, canopies);
+    const lie = treeBounceLie(hit.point, hit.tree, volumes.filter(v => !v.minZ));
     const bounce: FlightSample = { x: lie.x, y: lie.y, z: 0 };
     kept = [...kept.slice(0, hit.sampleIndex), contact, bounce];
     outcome = "tree";
@@ -313,10 +344,10 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
 function treeBounceLie(
   hit: { x: number; y: number },
   tree: TreeCircle,
-  canopies: ReadonlyArray<TreeCircle>,
+  trunks: ReadonlyArray<TreeCircle>,
 ): { x: number; y: number } {
   const bounced = lieOutsideTree(hit, tree, 18);
-  const freed = pushOutOfTrees(bounced, canopies.map((c) => ({ ...c, r: c.r + 1 })));
+  const freed = pushOutOfTrees(bounced, trunks.map((c) => ({ ...c, r: c.r + 1 })));
   return { x: Math.round(freed.x), y: Math.round(freed.y) };
 }
 
@@ -345,7 +376,7 @@ function findObCrossing(
   return undefined;
 }
 
-function insideWater(
+export function insideWater(
   point: { x: number; y: number },
   water: ReadonlyArray<{ x: number; y: number; w: number; h: number }>,
 ): boolean {

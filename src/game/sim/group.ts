@@ -320,6 +320,14 @@ export function canStartNextHole(state: GroupHoleState): boolean {
   return allComplete(state);
 }
 
+export function playFromBank(state: GroupHoleState, playerId: string, lie: Point, options?: LieResolveOptions) {
+  const player = state.players.find(p => p.id === playerId);
+  if (!player?.sameLieRethrow || player.complete) return state;
+  // Water already cost a stroke at landing. Only the lie and away order change.
+  const next = mapPlayer(state, playerId, p => ({ ...p, sameLieRethrow: false }));
+  return updateLie(next, playerId, lie, options);
+}
+
 export function updateLie(
   state: GroupHoleState,
   playerId: string,
