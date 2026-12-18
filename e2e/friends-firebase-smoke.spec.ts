@@ -216,9 +216,12 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     // 3 = GÅ MED → type code → Enter
     await tapKey(guest, "3");
     await expect.poll(async () => (await readLobby(guest)).screen).toBe("join");
-    await guest.keyboard.type(code.toLowerCase(), { delay: 40 });
-    await expect.poll(async () => (await readLobby(guest)).joinCode).toBe(code);
     await tapKey(guest, "Enter");
+    const codeField = guest.locator("input[name=roomCode]");
+    await expect(codeField).toBeFocused();
+    await codeField.pressSequentially(code.toLowerCase(), { delay: 40 });
+    await expect(codeField).toHaveValue(code.toLowerCase());
+    await codeField.press("Enter");
     await expect
       .poll(async () => (await readLobby(guest)).screen, { timeout: 20_000 })
       .toBe("room");

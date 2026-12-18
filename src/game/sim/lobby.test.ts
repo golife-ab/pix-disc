@@ -6,7 +6,7 @@ import {
   confirmLobby,
   createHostRoom,
   createLobbyState,
-  cycleJoinSlot,
+  parseRoomCode,
   generateRoomCode,
   isRoomCode,
   launchFromRoom,
@@ -17,7 +17,6 @@ import {
   onlineSeatsFromRoom,
   renameLobbyPlayer,
   setLobbyCursor,
-  typeJoinCode,
 } from "@/game/sim/lobby";
 
 const rng = () => 0.1;
@@ -60,7 +59,7 @@ describe("lobby", () => {
     let join = createLobbyState("Kim", "u2");
     join = setLobbyCursor(join, 2);
     join = (await confirmLobby(join, rng, backend)).state;
-    for (const ch of code) join = typeJoinCode(join, ch);
+    join = { ...join, joinCode: code };
     const seated = await confirmLobby(join, rng, backend);
     expect(seated.state.room?.seats.some((seat) => seat.uid === "u2")).toBe(true);
     expect(seated.state.room?.code).toBe(code);
@@ -68,7 +67,7 @@ describe("lobby", () => {
     expect(launchFromRoom(seated.state.room!).roomCode).toBe(code);
 
     let miss = (await confirmLobby(setLobbyCursor(createLobbyState("Bo", "u3"), 2), rng, backend)).state;
-    miss = typeJoinCode(miss, "ABCD");
+    miss = { ...miss, joinCode: "ABCD" };
     const denied = await confirmLobby(miss, rng, backend);
     expect(denied.state.joinError).toBe("INGET RUM");
   });
@@ -87,7 +86,7 @@ describe("lobby", () => {
     let join = createLobbyState("Kim", "u2");
     join = setLobbyCursor(join, 2);
     join = (await confirmLobby(join, rng, backend)).state;
-    for (const ch of code) join = typeJoinCode(join, ch);
+    join = { ...join, joinCode: code };
     const seated = await confirmLobby(join, rng, backend);
     expect(seated.state.screen).toBe("room");
     expect(seated.state.room?.code).toBe(code);
@@ -97,13 +96,11 @@ describe("lobby", () => {
     stop();
   });
 
-  test("klick på kodruta cyklar bokstav", () => {
-    let state = createLobbyState("Anton", "u1");
-    state = { ...state, screen: "join" };
-    state = cycleJoinSlot(state, 0, 1);
-    expect(state.joinCode[0]).toBe("A");
-    state = cycleJoinSlot(state, 0, 1);
-    expect(state.joinCode[0]).toBe("B");
+  test("dialogen godtar inklistrad rumskod utan att kapa en felaktig kod", () => {
+    expect(parseRoomCode("  pank ")).toEqual({ ok: true, code: "PANK" });
+    for (const raw of ["", "PINN", "KORT", "ABCDX", "AB3D", "ÅBCD"]) {
+      expect(parseRoomCode(raw).ok).toBe(false);
+    }
   });
 
   test("pilar wrappar hemmenyn", () => {
@@ -134,7 +131,7 @@ describe("lobby", () => {
     let join = createLobbyState("Kim", "u2");
     join = setLobbyCursor(join, 2);
     join = (await confirmLobby(join, rng, backend)).state;
-    for (const ch of code) join = typeJoinCode(join, ch);
+    join = { ...join, joinCode: code };
     const seated = await confirmLobby(join, rng, backend);
     expect(seated.state.room?.seats[1]?.uid).toBe("u2");
     expect(hostRoom.seats[1]?.uid).toBe("u2");
@@ -181,7 +178,7 @@ describe("lobby", () => {
     let join = createLobbyState("Kim", "u2");
     join = setLobbyCursor(join, 2);
     join = (await confirmLobby(join, rng, backend)).state;
-    for (const ch of code) join = typeJoinCode(join, ch);
+    join = { ...join, joinCode: code };
     const seated = await confirmLobby(join, rng, backend);
     const guestStart = await confirmLobby(
       { ...seated.state, cursor: 0 },
