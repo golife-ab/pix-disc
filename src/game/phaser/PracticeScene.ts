@@ -70,7 +70,6 @@ import { resultsLaunchFromRound } from "@/game/sim/round-results";
 import { drawSkills, skillHit, UPGRADE_X } from "./skillHud";
 import { readProgress, saveProgress, holeXp, upgrade, SKILLS, release, INITIAL, powerLimit, type Progress } from "../sim/skills";
 import { isPutt, puttPower, simulateThrow, type Flight } from "@/game/sim/flight";
-import { pushOutOfTrees, trunkRadiusCm } from "@/game/sim/trees";
 import { cos1024, sin1024 } from "@/game/sim/trig";
 import { type HoleState } from "@/game/sim/hole";
 import {
@@ -669,7 +668,7 @@ export class PracticeScene extends Phaser.Scene {
 
   private spawnTrees() {
     for (const sprite of this.treeSprites) sprite.destroy();
-    this.treeSprites = this.layout.trees.map((tree, index) => {
+    this.treeSprites = this.course.holes.flatMap(h => h.trees).map((tree, index) => {
       const key = `tree${String(index % TREE_VARIANT_COUNT)}`;
       return this.add.image(tree.x, tree.y, key).setOrigin(0.5, 1).setDepth(tree.y);
     });
@@ -961,20 +960,6 @@ export class PracticeScene extends Phaser.Scene {
       this.playerX = next.x;
       this.playerY = next.y;
     }
-    this.freeFromTreeTrunks();
-  }
-
-  private freeFromTreeTrunks() {
-    if (this.layout.trees.length === 0) return;
-    const trunks = this.layout.trees.map((tree) => ({
-      x: this.pxToCm(tree.x),
-      y: this.pxToCm(tree.y),
-      r: trunkRadiusCm(tree.rCm),
-    }));
-    const from = { x: this.playerX, y: this.playerY };
-    const freed = walkTo(from, pushOutOfTrees(from, trunks), this.walkBounds);
-    this.playerX = freed.x;
-    this.playerY = freed.y;
   }
 
   private steer(dt: number) {

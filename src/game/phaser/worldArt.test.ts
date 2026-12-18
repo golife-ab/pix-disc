@@ -345,3 +345,23 @@ describe("terräng för spelare", () => {
     expect(inPond(260, 416, water)).toBe(false);
   });
 });
+
+test("även senare håls träd stoppar långa steg från båda håll", () => {
+  const course = JARVA_FRONT9;
+  const bounds = courseWalkBounds(course);
+  for (const hole of course.holes) {
+    for (const tree of hole.trees) {
+      const x = Math.round(tree.x * 100 / course.pxPerMeter);
+      const y = Math.round(tree.y * 100 / course.pxPerMeter);
+      expect(walkTo({ x: x - 300, y }, { x: x + 300, y }, bounds).x).toBeLessThan(x);
+      expect(walkTo({ x, y: y + 300 }, { x, y: y - 300 }, bounds).y).toBeGreaterThan(y);
+    }
+  }
+});
+
+test("övningsbanans staket stoppar spelaren men öppningen leder till anslagstavlan", () => {
+  const bounds = courseWalkBounds(practiceCourse());
+  const cross = (y: number) => walkTo({ x: 440 * 25, y: y * 25 }, { x: 536 * 25, y: y * 25 }, bounds);
+  expect(cross(300).x).toBeLessThan(462 * 25);
+  expect(cross(320).x).toBe(536 * 25);
+});
