@@ -18,16 +18,18 @@ import {
 } from "@/game/phaser/accountHud";
 import type { ClubhouseLaunch } from "@/game/phaser/clubhouseHud";
 import { paintText, paintTextOutlined, textWidth } from "@/game/phaser/font";
+import { COURSE_PREVIEW, paintCourseOverview } from "@/game/phaser/coursePreview";
 import {
   drawButtons,
   hitHudButton,
   lobbyHomeButtons,
   lobbyJoinButtons,
   lobbyJoinSlots,
+  lobbyPlayButtons,
   lobbyRoomButtons,
 } from "@/game/phaser/hudButtons";
 import { lobbyAccountButtonBesideName, lobbyNameButton } from "@/game/phaser/nameHud";
-import { UI, VIEW_H, VIEW_W, drawWindow } from "@/game/phaser/pixelUi";
+import { UI, VIEW_H, VIEW_W, drawWindow, strokeRect } from "@/game/phaser/pixelUi";
 import { pointerInView } from "@/game/phaser/pointer";
 import {
   ROOM_SEAT_CHROME,
@@ -40,6 +42,7 @@ import {
 import { paintLobbyTown } from "@/game/phaser/worldArt";
 import {
   HOME_ITEMS,
+  PLAY_ITEMS,
   ROOM_ITEMS,
   backspaceJoinCode,
   confirmLobby,
@@ -47,12 +50,15 @@ import {
   cycleJoinSlot,
   homeItemAt,
   launchFromRoom,
+  leaveToHome,
   moveLobbyCursor,
   onlineSeatsFromRoom,
+  playItemAt,
   renameLobbyPlayer,
   roomItemAt,
   setLobbyCursor,
   typeJoinCode,
+  type CourseChoice,
   type LobbyBackend,
   type LobbyState,
   type LaunchConfig,
@@ -110,6 +116,8 @@ export class LobbyScene extends Phaser.Scene {
   private hydrating = false;
   private confirming = false;
   private roomUnsub: (() => void) | null = null;
+  private previewImage: Phaser.GameObjects.Image | null = null;
+  private previewCourseId: CourseChoice | null = null;
 
   create() {
     this.hydrating = true;
@@ -281,6 +289,13 @@ export class LobbyScene extends Phaser.Scene {
     if (this.state.screen === "home") {
       const index = this.numberIndex();
       if (index !== null && index < HOME_ITEMS.length) {
+        this.state = setLobbyCursor(this.state, index);
+        this.confirm();
+      }
+    }
+    if (this.state.screen === "play") {
+      const index = this.numberIndex();
+      if (index !== null && index < PLAY_ITEMS.length) {
         this.state = setLobbyCursor(this.state, index);
         this.confirm();
       }
@@ -471,8 +486,14 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
     if (this.state.screen === "home") return;
+    if (this.state.screen === "play") {
+      this.state = leaveToHome(this.state);
+      this.hideCoursePreview();
+      this.draw();
+      return;
+    }
     this.stopRoomWatch();
-    this.state = { ...this.state, screen: "home", cursor: 0, joinError: null, room: null };
+    this.state = leaveToHome(this.state);
     this.draw();
   }
 
@@ -503,7 +524,7 @@ export class LobbyScene extends Phaser.Scene {
 
   /**
    * Distinct seat label before create / join-submit. Never opens the NAMN overlay
-   * (modal blocked lobby keys `3`/`4` and broke e2e). Skip when opening GÅ MED.
+   * (modal blocked lobby keys `2`/`3` and broke e2e). Skip when opening GÅ MED.
    */
   private async ensureFriendsFallbackName(): Promise<void> {
     const homeItem = this.state.screen === "home" ? homeItemAt(this.state.cursor) : null;
@@ -539,6 +560,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private launch(launch: LaunchConfig) {
+    this.hideCoursePreview();
     this.registry.set("launch", launch);
     this.registry.set("courseId", launch.courseId);
     this.scene.start("practice");
@@ -610,6 +632,14 @@ export class LobbyScene extends Phaser.Scene {
       this.confirm();
       return;
     }
+    if (id.startsWith("play:")) {
+      const item = id.slice(5);
+      const index = PLAY_ITEMS.findIndex((entry) => entry === item);
+      if (index < 0) return;
+      this.state = setLobbyCursor(this.state, index);
+      this.confirm();
+      return;
+    }
     if (id.startsWith("join:slot:")) {
       const slot = Number(id.slice("join:slot:".length));
       this.state = cycleJoinSlot(this.state, slot, 1);
@@ -648,6 +678,8 @@ export class LobbyScene extends Phaser.Scene {
           lobbyAccountButtonBesideName(),
           lobbyShopButton(),
         ];
+      case "play":
+        return lobbyPlayButtons(this.state);
       case "join":
         return [...lobbyJoinSlots(this.state), ...lobbyJoinButtons()];
       case "room":
@@ -673,6 +705,46 @@ export class LobbyScene extends Phaser.Scene {
     paintLobbyTown(ctx, VIEW_W, VIEW_H);
     this.textures.addCanvas("lobby-town", canvas);
     this.add.image(0, 0, "lobby-town").setOrigin(0, 0).setScrollFactor(0).setDepth(0);
+  }
+
+  private paintCoursePreviewFrame() {
+    const { x, y, w, h } = COURSE_PREVIEW;
+    this.gfx.fillStyle(UI.ink, 1);
+    this.gfx.fillRect(x - 3, y - 3, w + 6, h + 6);
+    this.gfx.fillStyle(UI.navy, 1);
+    this.gfx.fillRect(x - 2, y - 2, w + 4, h + 4);
+    this.gfx.fillStyle(UI.sky, 1);
+    this.gfx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    strokeRect(this.gfx, x, y, w, h, UI.ink);
+  }
+
+  private showCoursePreview() {
+    const item = playItemAt(this.state.cursor);
+    const courseId: CourseChoice = item === "back" ? "practice" : item;
+    if (this.previewCourseId === courseId && this.previewImage) {
+      this.previewImage.setVisible(true);
+      return;
+    }
+    const key = `course-preview-${courseId}`;
+    if (this.textures.exists(key)) this.textures.remove(key);
+    const canvas = document.createElement("canvas");
+    canvas.width = COURSE_PREVIEW.w;
+    canvas.height = COURSE_PREVIEW.h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Banöversikt fick ingen rityta.");
+    paintCourseOverview(ctx, courseId, COURSE_PREVIEW.w, COURSE_PREVIEW.h);
+    this.textures.addCanvas(key, canvas);
+    if (this.previewImage) this.previewImage.destroy();
+    this.previewImage = this.add
+      .image(COURSE_PREVIEW.x, COURSE_PREVIEW.y, key)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(2);
+    this.previewCourseId = courseId;
+  }
+
+  private hideCoursePreview() {
+    if (this.previewImage) this.previewImage.setVisible(false);
   }
 
   private draw() {
@@ -717,16 +789,25 @@ export class LobbyScene extends Phaser.Scene {
     );
 
     if (this.accountOpen) {
+      this.hideCoursePreview();
       this.paintAccount();
     } else {
       switch (this.state.screen) {
         case "home":
-          drawWindow(this.gfx, 120, 64, 272, 108);
+          this.hideCoursePreview();
+          drawWindow(this.gfx, 120, 64, 272, 100);
           if (this.state.joinError) {
-            paintText(this.gfx, this.state.joinError, 136, 178, UI.rust, 1);
+            paintText(this.gfx, this.state.joinError, 136, 168, UI.rust, 1);
           }
           break;
+        case "play":
+          drawWindow(this.gfx, 56, 62, 400, 176);
+          paintText(this.gfx, "VÄLJ BANA", 72, 70, UI.rust, 1);
+          this.paintCoursePreviewFrame();
+          this.showCoursePreview();
+          break;
         case "join":
+          this.hideCoursePreview();
           drawWindow(this.gfx, 120, 72, 272, 108);
           paintText(this.gfx, "RUMSKOD  KLICKA ELLER SKRIV", 136, 84, UI.ink, 1);
           if (this.state.joinError) {
@@ -734,6 +815,7 @@ export class LobbyScene extends Phaser.Scene {
           }
           break;
         case "room":
+          this.hideCoursePreview();
           drawWindow(this.gfx, 96, 62, 320, 176);
           if (this.state.room) {
             paintText(this.gfx, `RUM  ${this.state.room.code}`, 112, 72, UI.rust, 1);

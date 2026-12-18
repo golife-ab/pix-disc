@@ -20,13 +20,19 @@ async function waitForPix(page: Page): Promise<void> {
   });
 }
 
+async function tapKey(page: Page, key: string, holdMs = 80): Promise<void> {
+  await page.keyboard.down(key);
+  await page.waitForTimeout(holdMs);
+  await page.keyboard.up(key);
+  await page.waitForTimeout(40);
+}
+
 async function startPractice(page: Page): Promise<void> {
   await waitForLobby(page);
-  const canvas = page.locator("canvas");
-  const box = await canvas.boundingBox();
-  if (!box) throw new Error("canvas saknar box");
-  const zoom = box.width / 512;
-  await canvas.click({ position: { x: 256 * zoom, y: 89 * zoom }, force: true });
+  await page.locator("canvas").click({ force: true });
+  // 1 = SPELA BANA → 1 = ÖVNING
+  await tapKey(page, "1");
+  await tapKey(page, "1");
   await waitForPix(page);
 }
 

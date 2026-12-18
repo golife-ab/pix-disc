@@ -27,14 +27,19 @@ describe("lobby", () => {
     expect(normalizeRoomCode("ab io")).toBe("AB");
   });
 
-  test("hem: 1 startar övning, 5 skapar vänrum", async () => {
+  test("hem: 1 öppnar Spela bana, 2 skapar vänrum", async () => {
     const backend = createLocalLobbyBackend();
     const start = createLobbyState("Anton", "u1");
-    const play = await confirmLobby(start, rng, backend);
-    expect(play.type).toBe("launch");
-    if (play.type === "launch") expect(play.launch).toEqual(launchSolo("practice"));
+    const playMenu = await confirmLobby(start, rng, backend);
+    expect(playMenu.type).toBe("stay");
+    if (playMenu.type !== "stay") return;
+    expect(playMenu.state.screen).toBe("play");
 
-    const state = setLobbyCursor(start, 4);
+    const launch = await confirmLobby(playMenu.state, rng, backend);
+    expect(launch.type).toBe("launch");
+    if (launch.type === "launch") expect(launch.launch).toEqual(launchSolo("practice"));
+
+    const state = setLobbyCursor(start, 1);
     const created = await confirmLobby(state, rng, backend);
     expect(created.type).toBe("stay");
     if (created.type !== "stay") return;
@@ -46,11 +51,11 @@ describe("lobby", () => {
 
   test("gå med i eget rum, okänd kod nekas", async () => {
     const backend = createLocalLobbyBackend();
-    const host = await confirmLobby(setLobbyCursor(createLobbyState("Anton", "u1"), 4), rng, backend);
+    const host = await confirmLobby(setLobbyCursor(createLobbyState("Anton", "u1"), 1), rng, backend);
     if (host.type !== "stay" || !host.state.room) throw new Error("rum saknas");
     const code = host.state.room.code;
     let join = createLobbyState("Kim", "u2");
-    join = setLobbyCursor(join, 5);
+    join = setLobbyCursor(join, 2);
     join = (await confirmLobby(join, rng, backend)).state;
     for (const ch of code) join = typeJoinCode(join, ch);
     const seated = await confirmLobby(join, rng, backend);
@@ -59,7 +64,7 @@ describe("lobby", () => {
     expect(launchFromRoom(seated.state.room!).guest).toBe(true);
     expect(launchFromRoom(seated.state.room!).roomCode).toBe(code);
 
-    let miss = (await confirmLobby(setLobbyCursor(createLobbyState("Bo", "u3"), 5), rng, backend)).state;
+    let miss = (await confirmLobby(setLobbyCursor(createLobbyState("Bo", "u3"), 2), rng, backend)).state;
     miss = typeJoinCode(miss, "ABCD");
     const denied = await confirmLobby(miss, rng, backend);
     expect(denied.state.joinError).toBe("INGET RUM");
@@ -67,7 +72,7 @@ describe("lobby", () => {
 
   test("värd behåller rumskod och ser gäst via watch", async () => {
     const backend = createLocalLobbyBackend();
-    const created = await confirmLobby(setLobbyCursor(createLobbyState("Anton", "u1"), 4), rng, backend);
+    const created = await confirmLobby(setLobbyCursor(createLobbyState("Anton", "u1"), 1), rng, backend);
     if (created.type !== "stay" || !created.state.room) throw new Error("rum saknas");
     const code = created.state.room.code;
 
@@ -77,7 +82,7 @@ describe("lobby", () => {
     });
 
     let join = createLobbyState("Kim", "u2");
-    join = setLobbyCursor(join, 5);
+    join = setLobbyCursor(join, 2);
     join = (await confirmLobby(join, rng, backend)).state;
     for (const ch of code) join = typeJoinCode(join, ch);
     const seated = await confirmLobby(join, rng, backend);
@@ -100,14 +105,14 @@ describe("lobby", () => {
 
   test("pilar wrappar hemmenyn", () => {
     const start = createLobbyState("Anton", "u1");
-    expect(moveLobbyCursor(start, -1).cursor).toBe(5);
+    expect(moveLobbyCursor(start, -1).cursor).toBe(2);
   });
 
   test("RTDB-start: online launch + status playing så gäst följer med", async () => {
     const client = createMemoryRtdb();
     const backend = createRtdbLobbyBackend(client, () => "t");
     const created = await confirmLobby(
-      setLobbyCursor(createLobbyState("Anton", "u1"), 4),
+      setLobbyCursor(createLobbyState("Anton", "u1"), 1),
       rng,
       backend,
     );
@@ -124,7 +129,7 @@ describe("lobby", () => {
     });
 
     let join = createLobbyState("Kim", "u2");
-    join = setLobbyCursor(join, 5);
+    join = setLobbyCursor(join, 2);
     join = (await confirmLobby(join, rng, backend)).state;
     for (const ch of code) join = typeJoinCode(join, ch);
     const seated = await confirmLobby(join, rng, backend);
@@ -158,14 +163,14 @@ describe("lobby", () => {
     const client = createMemoryRtdb();
     const backend = createRtdbLobbyBackend(client, () => "t");
     const created = await confirmLobby(
-      setLobbyCursor(createLobbyState("Anton", "u1"), 4),
+      setLobbyCursor(createLobbyState("Anton", "u1"), 1),
       rng,
       backend,
     );
     if (created.type !== "stay" || !created.state.room) throw new Error("rum saknas");
     const code = created.state.room.code;
     let join = createLobbyState("Kim", "u2");
-    join = setLobbyCursor(join, 5);
+    join = setLobbyCursor(join, 2);
     join = (await confirmLobby(join, rng, backend)).state;
     for (const ch of code) join = typeJoinCode(join, ch);
     const seated = await confirmLobby(join, rng, backend);
@@ -180,7 +185,7 @@ describe("lobby", () => {
 
   test("renameLobbyPlayer uppdaterar namn och din sits", async () => {
     const backend = createLocalLobbyBackend();
-    const created = await confirmLobby(setLobbyCursor(createLobbyState("Anton", "u1"), 4), rng, backend);
+    const created = await confirmLobby(setLobbyCursor(createLobbyState("Anton", "u1"), 1), rng, backend);
     if (created.type !== "stay" || !created.state.room) throw new Error("rum saknas");
     const renamed = renameLobbyPlayer(created.state, "Kim");
     expect(renamed.playerName).toBe("Kim");
