@@ -30,6 +30,14 @@ test("Firestore-sökväg är profiles/uid", () => {
   expect(profileDocPath("u1")).toBe("profiles/u1");
 });
 
+test("köpt disc behåller sin plats vid profilsynk utan att klienten skriver lager", () => {
+  const profile: Profile = { ...base, discSlot: 4, owned: ["driver", "hat-sun", "curve-driver"] };
+  const payload = profileClothesRecord(profile, "uid");
+  expect(payload.discSlot).toBe(4);
+  expect(payload).not.toHaveProperty("owned");
+  expect(parseRemoteProfile({ ...profile, ...payload })?.discSlot).toBe(4);
+});
+
 test("uid binds utan att radera kläder", () => {
   expect(bindProfileId(base, "uid-9")).toEqual({ ...base, profileId: "uid-9" });
 });
@@ -179,4 +187,11 @@ test("wallet-only local drift does not push when remote clothes are newer", () =
   const resolved = resolveCloudProfile(local, remote, "uid-9");
   expect(resolved?.push).toBe(false);
   expect(resolved?.profile.klirr).toBe(999);
+});
+
+test("sparar bara upplåsta butikshattar vid synkning", () => {
+  const purchased: Profile = { ...base, hat: 10, owned: ["hat-sun"] };
+  expect(parseRemoteProfile(purchased)?.hat).toBe(10);
+  expect(profileClothesRecord(purchased, base.profileId).hat).toBe(10);
+  expect(parseRemoteProfile({ ...purchased, owned: ["hat-gold"] })?.hat).toBe(1);
 });

@@ -4,6 +4,8 @@ import { UI, drawCursor, drawWindow, strokeRect } from "@/game/phaser/pixelUi";
 import { paintPixelButton } from "@/game/phaser/pixelPanel";
 import {
   CLOSE_LABEL,
+  HAT_GOLD,
+  HAT_SUN,
   CLOTHES_HELP_COLOR,
   CLOTHES_HELP_ROW,
   CLOTHES_HELP_SAVE,
@@ -32,13 +34,16 @@ function fillRect(hud: HudG, rect: UiRect, color: number) {
 
 export function drawPlayerPreview(hud: HudG, look: ClothesLook, x: number, y: number) {
   const colors = resolveClothes(look);
-  paintModel(hud, "player", x, y, {
+  const standardCap = colors.hatOn && look.hat !== HAT_GOLD && look.hat !== HAT_SUN;
+  paintModel(hud, standardCap ? "player" : "bare", x, y, {
     hat: hexColor(colors.hat),
     hair: hexColor(colors.hair),
     shirt: hexColor(colors.shirt),
     pants: hexColor(colors.pants),
     shoes: hexColor(colors.shoes),
   });
+  if (look.hat === HAT_GOLD) paintModel(hud, "gold-hat", x + 5, y - 9);
+  if (look.hat === HAT_SUN) paintModel(hud, "sun-hat", x + 3, y - 9);
 }
 
 export function drawClothesPanel(
@@ -46,8 +51,9 @@ export function drawClothesPanel(
   look: ClothesLook,
   cursor: ClothesSlot,
   playerName = "Spelare",
+  owned: readonly string[] = [],
 ) {
-  const layout = clothesLayout();
+  const layout = clothesLayout(owned);
   drawWindow(hud, layout.panel.x, layout.panel.y, layout.panel.w, layout.panel.h);
   paintText(hud, "KLÄDER", layout.panel.x + 8, layout.panel.y + 6, UI.rust, 1);
   paintText(
@@ -90,7 +96,7 @@ export function drawClothesPanel(
     );
   }
 
-  drawPlayerPreview(hud, look, layout.panel.x + 134, layout.panel.y + 108);
+  drawPlayerPreview(hud, look, layout.panel.x + 142, layout.panel.y + 116);
   const visible = slotCount(cursor);
   for (const swatch of layout.swatches) {
     if (swatch.index >= visible) continue;

@@ -1,4 +1,9 @@
 import { describe, expect, test } from "vitest";
+import { bagDiscs, discById, SHOP_DISCS } from "@/content/discs";
+import { defaultWallet } from "@/content/shop";
+import { buyShopItem } from "@/game/sim/shop";
+import { simulateThrow } from "@/game/sim/flight";
+import { suggestDiscSlot } from "@/game/sim/autoDisc";
 import {
   bagMenuActive,
   bagMenuRows,
@@ -17,6 +22,33 @@ import {
 } from "@/game/sim/bag";
 
 describe("väska", () => {
+  test("köpta discar går att välja i köpordning utan dubbletter eller kosmetik", () => {
+    const purchase = buyShopItem(defaultWallet(), "curve-driver");
+    expect(purchase.ok).toBe(true);
+    if (!purchase.ok) return;
+    const discs = bagDiscs([...purchase.wallet.owned, "hat-gold", "driver", "curve-driver"]);
+    expect(discs.map((disc) => disc.id)).toEqual(["putter", "mid", "fairway", "curve-driver", "driver"]);
+    const bag = selectFromBag(moveBagCursor(openBag(starterBagState(2, discs)), 1));
+    expect(selectedDisc(bag)).toMatchObject({ id: "curve-driver", stats: purchase.item.stats });
+    expect(selectedDisc(pickSlot(bag, 4)).id).toBe("driver");
+    expect(moveBagCursor(openBag(bag), 2).cursor).toBe(0);
+    expect(discs[suggestDiscSlot(15000, discs)]?.id).toBe("driver");
+  });
+
+  test("alla butikens formar är spelbara och de två drivrarna böjer åt olika håll", () => {
+    const discs = bagDiscs(SHOP_DISCS.map((disc) => disc.id));
+    const bag = openBag(starterBagState(0, discs));
+    for (const [i, disc] of SHOP_DISCS.entries()) {
+      expect(selectedDisc(pickSlot(bag, i + 3))).toEqual(discById(disc.id));
+    }
+    const input = { x: 0, y: 0, aimDegrees: 0, hyzer: 0, nose: 0, power: 100, wind: { x: 0, y: 0 } };
+    const normal = simulateThrow({ ...input, disc: discById("driver").stats });
+    const curve = simulateThrow({ ...input, disc: discById("curve-driver").stats });
+    expect(normal.landing.y).toBeLessThan(0);
+    expect(curve.landing.y).toBeGreaterThan(0);
+    expect(curve.landing.x).toBeLessThan(normal.landing.x);
+  });
+
   test("startar med fairway i handen", () => {
     const bag = starterBagState();
     expect(bag.slot).toBe(2);

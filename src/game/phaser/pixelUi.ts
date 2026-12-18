@@ -343,37 +343,38 @@ export function drawThrowPanel(g: PixelGfx, rows: ThrowHudRow[]) {
 }
 
 export function drawBagPanel(g: PixelGfx, bag: BagState, slots = 5) {
-  const x = 348;
-  const y = 4;
-  const w = 160;
-  const h = 168;
+  const { x, y, w, headerH } = BAG_PANEL;
+  const count = bag.discs.length;
+  const h = headerH + count * bagRowHeight(count) + 22;
   drawWindow(g, x, y, w, h);
   paintText(g, "VÄSKA", x + 10, y + 8, UI.rust, 1);
   paintModel(g, slots >= 16 ? "tour-bag" : slots >= 10 ? "bag" : "satchel", x + 61, y + 4);
   const grip = bag.holding ? "HÅLLER" : "TOMHÄNT";
   paintText(g, grip, x + w - 10 - textWidth(grip), y + 8, bag.holding ? UI.navy : UI.muted, 1);
   for (const row of bagMenuRows(bag)) {
-    const rowY = y + 24 + row.slot * 40;
-    const rowH = 36;
+    const { y: rowY, h: rowH } = bagSlotRect(row.slot, count);
+    const top = rowY + Math.floor((rowH - 22) / 2);
     if (row.cursor) {
       g.fillStyle(UI.paper, 1);
       g.fillRect(x + 5, rowY, w - 10, rowH);
       strokeRect(g, x + 5, rowY, w - 10, rowH, UI.gold);
-      drawCursor(g, x + 8, rowY + 8);
+      drawCursor(g, x + 8, top + 5);
     } else if (row.selected) {
       strokeRect(g, x + 5, rowY, w - 10, rowH, UI.navy);
     }
     const color = row.cursor ? UI.rust : UI.ink;
-    paintText(g, `${row.slot + 1}`, x + 16, rowY + 6, color, 1);
+    paintText(g, `${row.slot + 1}`, x + 16, top + 2, color, 1);
     const colors = discColorsFor(row.disc.id);
-    paintModel(g, "driver", x + 115, rowY + 6, {
+    paintModel(g, "driver", x + 115, top, {
       disc: hexColor(colors.r), rim: hexColor(colors.d), stamp: hexColor(colors.s),
     });
-    paintText(g, row.disc.name, x + 30, rowY + 6, color, 1);
+    paintText(g, row.disc.name, x + 30, top + 2, color, 1);
     const stats = `${row.disc.stats.speed} ${row.disc.stats.glide} ${row.disc.stats.turn} ${row.disc.stats.fade}`;
-    paintText(g, stats, x + 16, rowY + 18, UI.muted, 1);
+    paintText(g, stats, x + 30, top + 13, UI.muted, 1);
   }
   paintText(g, "ENTER BYTER", x + 10, y + h - 14, UI.muted, 1);
+  const used = `${count}/${slots}`;
+  paintText(g, used, x + w - 10 - textWidth(used), y + h - 14, UI.navy, 1);
 }
 
 /** 16×16 9-slice matching drawWindow (3 px border). */
@@ -396,9 +397,7 @@ export const BAG_PANEL = {
   x: 348,
   y: 4,
   w: 160,
-  h: 168,
   headerH: 24,
-  slotH: 40,
 } as const;
 
 /** Compact corner pad — less muddy over the fairway than the old 22px cells. */
@@ -410,20 +409,23 @@ export const DPAD = {
 
 export type DpadDir = "up" | "down" | "left" | "right";
 
-export function bagSlotRect(slot: number): { x: number; y: number; w: number; h: number } {
+function bagRowHeight(count: number) {
+  return Math.min(40, Math.floor(190 / count));
+}
+
+export function bagSlotRect(slot: number, count = STARTER_BAG.length) {
+  const rowH = bagRowHeight(count);
   return {
     x: BAG_PANEL.x + 5,
-    y: BAG_PANEL.y + BAG_PANEL.headerH + slot * BAG_PANEL.slotH,
+    y: BAG_PANEL.y + BAG_PANEL.headerH + slot * rowH,
     w: BAG_PANEL.w - 10,
-    h: 36,
+    h: rowH - 2,
   };
 }
 
-export function hitBagSlot(px: number, py: number): number | null {
-  if (px < BAG_PANEL.x || px >= BAG_PANEL.x + BAG_PANEL.w) return null;
-  if (py < BAG_PANEL.y || py >= BAG_PANEL.y + BAG_PANEL.h) return null;
-  for (let slot = 0; slot < STARTER_BAG.length; slot += 1) {
-    const rect = bagSlotRect(slot);
+export function hitBagSlot(px: number, py: number, count = STARTER_BAG.length): number | null {
+  for (let slot = 0; slot < count; slot += 1) {
+    const rect = bagSlotRect(slot, count);
     if (px >= rect.x && px < rect.x + rect.w && py >= rect.y && py < rect.y + rect.h) return slot;
   }
   return null;

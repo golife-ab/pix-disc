@@ -134,3 +134,19 @@ describe("kläder", () => {
     });
   });
 });
+
+test("köpta hattar kan väljas med pil och klick, oägda hoppas över", () => {
+  const look = { ...defaultLook(), hat: HAT_NONE };
+  const cycle = { type: "cycle", slot: "hat", delta: 1 } as const;
+  expect(applyClothesHit(look, "hat", cycle).look.hat).toBe(0);
+  const hats = ["hat-sun"];
+  const sun = applyClothesHit(look, "hat", cycle, hats).look;
+  expect(slotValueLabel("hat", sun.hat)).toBe("SOLHATT");
+  expect(resolveClothes(sun).hatOn).toBe(true);
+  expect(lookFromProfile({ ...sun, owned: [] }).hat).toBe(defaultLook().hat);
+  expect(lookFromProfile({ ...sun, owned: hats }).hat).toBe(sun.hat);
+  const swatch = clothesLayout(hats).swatches.at(-1)!;
+  const hit = hitClothes(swatch.rect.x, swatch.rect.y, true, "hat", hats)!;
+  expect(applyClothesHit(look, "hat", hit, hats).look.hat).toBe(sun.hat);
+  expect(applyClothesHit(look, "hat", hit).look.hat).toBe(HAT_NONE);
+});

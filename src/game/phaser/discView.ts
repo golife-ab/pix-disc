@@ -1,4 +1,5 @@
 import { cos1024, sin1024 } from "@/game/sim/trig";
+import type { BagDisc } from "@/content/discs";
 
 export const DISC_SIZE = 8;
 
@@ -216,7 +217,7 @@ function rotateRowsCw(rows: string[], deg: number): string[] {
   return out.map((row) => row.join(""));
 }
 
-export type DiscMoldId = "putter" | "mid" | "fairway";
+export type DiscMoldId = BagDisc["id"];
 
 export type DiscPalette = {
   o: string;
@@ -245,6 +246,10 @@ export const DISC_PALETTES: Record<DiscMoldId, DiscPalette> = {
     d: "#8b2a2a",
     s: "#ffe08a",
   },
+  approach: { o: "#ccf6df", r: "#41be98", d: "#14595e", s: "#fff8ec" },
+  "turn-mid": { o: "#ffccd7", r: "#f16aaa", d: "#8d2b63", s: "#fff8ec" },
+  driver: { o: "#c5eaff", r: "#3d9ff4", d: "#243878", s: "#fff8ec" },
+  "curve-driver": { o: "#ebdcff", r: "#ab74ed", d: "#50338a", s: "#ffe08a" },
 };
 
 /** Default = fairway (starter slot 2). Prefer discColorsFor(mold). */
