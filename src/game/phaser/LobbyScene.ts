@@ -10,6 +10,7 @@ import {
   connectGoogle,
   hydrateCloudProfile,
   peekAccount,
+  watchAccount,
   persistProfile,
 } from "@/cloud/firebase-client";
 import { getLobbyBackend, lobbyNetworkLabel } from "@/cloud/lobby";
@@ -180,11 +181,17 @@ export class LobbyScene extends Phaser.Scene {
     ]);
     keyboard.on("keydown", this.onKey, this);
     this.input.on("pointerdown", this.onPointer, this);
+    const stopAccountWatch = watchAccount(account => {
+      this.account = account;
+      if (this.sys.isActive()) this.draw();
+    });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      stopAccountWatch();
       this.stopRoomWatch();
       keyboard.off("keydown", this.onKey, this);
     });
     this.events.on(Phaser.Scenes.Events.WAKE, () => {
+      this.account = peekAccount();
       // Shop sleeps lobby — keep room watch + UI; refresh wallet after buys.
       this.profile = this.registry.get("profile") as Profile;
       this.draw();

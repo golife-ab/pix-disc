@@ -38,11 +38,11 @@ export function accountFromUser(user: AccountUser | null): AccountSnapshot {
   const google = hasProvider(user, GOOGLE_PROVIDER);
   const email = hasProvider(user, PASSWORD_PROVIDER);
   let kind: AccountKind;
-  if (user.isAnonymous) kind = "guest";
-  else if (google && email) kind = "linked";
+  if (google && email) kind = "linked";
   else if (google) kind = "google";
   else if (email) kind = "email";
-  else kind = "guest";
+  else if (user.isAnonymous) kind = "guest";
+  else kind = "linked";
   const durable = kind !== "guest";
   return {
     uid: user.uid,

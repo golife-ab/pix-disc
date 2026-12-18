@@ -222,6 +222,8 @@ Det här byggs först, och inget annat. Nästa agent tar vid här och gör lista
 - Next.js, TypeScript, Phaser, Vitest, Serwist, PWA-manifest och ikoner.
 - En gräsyta, pixelgubbe, skugga. Ytan har en tee, en korg, minst ett träd och en OB-linje.
 - Pilar går.
+- Lobbyn ska invänta sparad inloggning och visa aktuell kontostatus efter inloggning och återbesök.
+- Namn-, e-post- och lösenordsfält ska få alla tangenttryck medan dialogen är öppen. Spelets kortkommandon ska fungera igen direkt efteråt.
 - `C` eller knappen C KLÄDER byter mössa, hår, tröja, byxor och skor. Färgen finns kvar efter omladdning.
 - Kastloopen: Space, vinkel, hyzer och anhyzer, nosvinkel, hårdhetsmätare, kast. HUD visar mätare och svenska genvägar. Discen flyger och landar. Skuggan stannar på marken.
 - Space kastar bara när spelaren står vid discen, högst 1,5 meter ifrån. Efter landning går man hela vägen dit. Man skickas inte. Står man längre bort händer inget.
