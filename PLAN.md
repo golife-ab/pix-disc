@@ -32,9 +32,11 @@ En gubbe på en pixelyta. Piltangenter går. Space sätter igång ett kast: sikt
 
 Gång, när kastläget är av:
 
+- `P` eller tryck på XP-rutan för färdigheter. Välj med upp och ner. Enter höjer vald färdighet. Varje nivå ger en poäng. XP och val sparas per profil i webbläsaren.
+
 - Pilar: gå upp, ner, vänster, höger. Åtta riktningar om två pilar hålls inne. D-pad till vänster på skärmen gör samma sak (håll inne).
-- `C` eller knappen KLÄDER: kläder. Upp och ner (eller klick på rad) väljer mössa, hår, tröja, byxor eller skor. Vänster och höger, knapparna `<` `>` eller färgrutorna byter färg. Mössa har också **INGEN**. Enter eller SPARA sparar. Esc, `C` eller STÄNG stänger och sparar.
-- `V` eller knappen VÄSKA: öppnar markören i väskpanelen till höger. Klick på en disc eller `1`–`3` byter direkt, även under siktet, men inte medan discen är i luften. Enter byter den markerade. Esc eller `V` stänger markören.
+- `C` eller knappen KLÄDER: kläder. Upp och ner (eller klick på rad) väljer mössa, hår, tröja, byxor eller skor. Vänster och höger, knapparna `<` `>` eller färgrutorna byter färg. Mössa har också **INGEN** och köpta hattar. Enter eller SPARA sparar. Esc, `C` eller STÄNG stänger och sparar.
+- `V` eller knappen VÄSKA: öppnar markören i väskpanelen till höger. Klick på en disc eller `1`–`7` (tre startdiscar och upp till fyra köpta) byter direkt, även under siktet, men inte medan discen är i luften. Enter byter den markerade. Esc eller `V` stänger markören.
 - `L` eller knappen LOBBY: tillbaka till lobbyn.
 - `K` eller knappen BUTIK: öppnar butiken (gå till hylla, Space titta/köp, Esc/K lämna). Online-rum delar närvaro i butiken.
 - `H` eller GÄST, `T` eller TUR, `B`/`O` eller JÄRVA/ÖVNING: samma som knapparna.
@@ -104,7 +106,7 @@ Distance drivers och fler formar finns bara i butiken senare. Startväskan har d
 
 ## Kläder
 
-Åtta färger vardera för mössa, hår, tröja, byxor och skor, ur en låst palett. Mössa har nio val: åtta färger plus **INGEN** (mösspixelna tar hårfärgen). Byt färg genom palettbyte på spriten, inte genom nya bilder per färg. Palettnycklar: `h` mössa, `a` hår, `t` tröja, `n` byxor, `b` skor. Spara i Firestore `profiles/{uid}` och cacha i `localStorage` under nyckeln `pixdisc.profile`. Se `docs/profile.md`.
+Åtta färger vardera för mössa, hår, tröja, byxor och skor, ur en låst palett. Mössa har nio grundval samt köpta hattar. Grundvalen är åtta färger plus **INGEN** (mösspixelna tar hårfärgen). Byt färg genom palettbyte på spriten, inte genom nya bilder per färg. Palettnycklar: `h` mössa, `a` hår, `t` tröja, `n` byxor, `b` skor. Spara i Firestore `profiles/{uid}` och cacha i `localStorage` under nyckeln `pixdisc.profile`. Se `docs/profile.md`.
 
 Klädmenyn har både knappar på skärmen och tangentbindningar. Samma handlingar: öppna, välja rad, byta färg, spara, stänga.
 
@@ -217,7 +219,7 @@ Varje fas slutar med att `npm run dev` och `npm test` går, och att det som list
 
 ### Fas 0 — Gubbe, kläder, kastkänsla
 
-- Förbättra spelarmodellen, visa ryggväskan och ställ ned den vid kast och när väskan öppnas. Ge puttar i cirklarna en låg, kort bana och låt höjd och träff i kedjorna avgöra korgträffen.
+- Förbättra spelarmodellen, visa ryggväskan och ställ ned den vid kast och när väskan öppnas. Nollställ hyzer och anhyzer inför varje nytt kast. Ge puttar i cirklarna en låg, kort bana och låt höjd och träff i kedjorna avgöra korgträffen.
 
 Det här byggs först, och inget annat. Nästa agent tar vid här och gör listan spelbar. Inget från senare faser.
 
