@@ -41,7 +41,7 @@ export async function applyLobbyResume(
 
   let room: LobbyRoom = { ...joined.room, status: "lobby" };
   try {
-    room = await backend.patch(room);
+    if (room.host) room = await backend.patch(room);
   } catch {
     // Soft-fail: still show the room even if status patch fails.
   }

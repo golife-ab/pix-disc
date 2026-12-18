@@ -231,6 +231,8 @@ export class LobbyScene extends Phaser.Scene {
       roomNetwork: room?.network ?? null,
       roomHost: room?.host ?? null,
       roomStatus: room?.status ?? null,
+      courseId: room?.courseId ?? null,
+      confirming: this.confirming,
       seats: (room?.seats ?? []).map((seat) => ({
         uid: seat.uid,
         name: seat.name,
@@ -564,6 +566,14 @@ export class LobbyScene extends Phaser.Scene {
     this.roomUnsub = this.backend.watch(code, youUid, (next) => {
       if (this.state.screen !== "room") return;
       if (this.state.room?.code !== code) return;
+      // Returning before the host must not replay the completed round.
+      const previous = this.registry.get("launch") as LaunchConfig | undefined;
+      if (!next.host && next.status === "playing" && previous?.roomCode === code &&
+          previous.roundId === next.roundId) {
+        this.state = { ...this.state, room: { ...next, status: "lobby" } };
+        this.draw();
+        return;
+      }
       this.state = { ...this.state, room: next, joinError: null };
       // Host start flips status → playing; joiners enter the same hole.
       if (next.status === "playing" && !next.host && next.network === "rtdb") {
