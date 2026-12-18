@@ -70,7 +70,7 @@ import {
 import type { LaunchConfig } from "@/game/sim/lobby";
 import { lobbyResumeHome } from "@/game/sim/lobby-resume";
 import { resultsLaunchFromRound } from "@/game/sim/round-results";
-import { drawSkills, skillHit } from "./skillHud";
+import { drawSkills, skillHit, UPGRADE_X } from "./skillHud";
 import { readProgress, saveProgress, holeXp, upgrade, SKILLS, release, INITIAL, powerLimit, type Progress } from "../sim/skills";
 import { isPutt, puttPower, simulateThrow, type Flight } from "@/game/sim/flight";
 import { pushOutOfTrees, trunkRadiusCm } from "@/game/sim/trees";
@@ -1496,7 +1496,7 @@ export class PracticeScene extends Phaser.Scene {
       if (this.skillsOpen) {
         if (hit) {
           this.skillCursor = SKILLS.indexOf(hit);
-          this.updateProgress(upgrade(this.progress, hit));
+          if (at.x >= UPGRADE_X) this.updateProgress(upgrade(this.progress, hit));
         }
         return;
       }

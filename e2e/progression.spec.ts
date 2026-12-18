@@ -15,12 +15,15 @@ type Scene = {
 
 test("putt ger XP som kan fördelas en gång och behålls", async ({ page }) => {
   const tap = (key: string) => page.keyboard.press(key, { delay: 110 });
-  async function practice() {
+  async function lobby() {
     await page.goto("/");
     await page.waitForFunction(() => {
       const lobby = (window as Window & { __lobby?: { hydrating: boolean } }).__lobby;
       return lobby && !lobby.hydrating;
     });
+  }
+  async function practice() {
+    await lobby();
     await tap("1");
     await tap("1");
     await page.waitForFunction(() => (window as unknown as { __pix: Scene }).__pix?.mode === "walk");
@@ -43,9 +46,14 @@ test("putt ger XP som kan fördelas en gång och behålls", async ({ page }) => 
     s.throwDisc(s.time.now);
   });
   await page.waitForFunction(() => (window as unknown as { __pix: Scene }).__pix.roundDone, null, { timeout: 8000 });
+  await lobby();
+  await tap("p");
+  await tap("Enter");
+  await tap("Escape");
   await practice();
   const stats = () => page.evaluate(() => (window as unknown as { __pix: Scene }).__pix.progress);
   expect((await stats()).xp).toBe(45);
+  expect((await stats()).distance).toBe(1);
   await tap("p");
   await tap("Enter");
   await tap("Enter");
