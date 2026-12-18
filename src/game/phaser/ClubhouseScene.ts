@@ -18,7 +18,8 @@ import {
   nearestHotspot,
   type ClubHotspot,
 } from "@/content/clubhouse-floor";
-import { paintText } from "@/game/phaser/font";
+import { addInterior } from "@/game/phaser/interiorArt";
+import { paintWornBag } from "@/game/phaser/models";
 import { drawButtons, hitHudButton } from "@/game/phaser/hudButtons";
 import { pointerInView } from "@/game/phaser/pointer";
 import {
@@ -31,7 +32,6 @@ import {
   paintClubhouseRoom,
   type ClubhouseLaunch,
 } from "@/game/phaser/clubhouseHud";
-import { UI } from "@/game/phaser/pixelUi";
 import type { ShopLaunch } from "@/game/phaser/shopHud";
 import {
   paintPlayer,
@@ -80,7 +80,6 @@ export class ClubhouseScene extends Phaser.Scene {
   private profile!: Profile;
   private launch!: ClubhouseLaunch;
   private spots = clubHotspots();
-  private gfx!: Phaser.GameObjects.Graphics;
   private hud!: Phaser.GameObjects.Graphics;
   private player!: Phaser.GameObjects.Image;
   private playerShadow!: Phaser.GameObjects.Image;
@@ -130,7 +129,11 @@ export class ClubhouseScene extends Phaser.Scene {
     this.playerX = CLUB_SPAWN.x;
     this.playerY = CLUB_SPAWN.y;
     this.ensureTextures();
-    this.gfx = this.add.graphics().setDepth(0);
+    this.paintedKey = "";
+    addInterior(this, "clubhouse-floor", CLUB_WORLD, (g) => {
+      paintClubhouseRoom(g, CLUB_WORLD.w, CLUB_WORLD.h);
+      for (const spot of this.spots) paintClubHotspot(g, spot);
+    });
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(10000);
     this.playerCanvas = document.createElement("canvas");
     this.playerCanvas.width = 16;
@@ -167,18 +170,19 @@ export class ClubhouseScene extends Phaser.Scene {
       this.publishLocalPresence(true);
     }
 
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.teardown());
-    this.events.on(Phaser.Scenes.Events.WAKE, () => {
-      this.profile = this.registry.get("profile") as Profile;
-      this.launch = this.readLaunch();
-      this.leaving = false;
-      this.paintLocalPlayer();
-      void this.refreshBoard();
-    });
-    this.drawWorld();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.teardown, this);
+    this.events.on(Phaser.Scenes.Events.WAKE, this.returnFromShop, this);
     this.drawHud();
     void this.refreshBoard();
     void this.publishBoard();
+  }
+
+  private returnFromShop() {
+    this.profile = this.registry.get("profile") as Profile;
+    this.launch = this.readLaunch();
+    this.leaving = false;
+    this.paintLocalPlayer();
+    void this.refreshBoard();
   }
 
   private readLaunch(): ClubhouseLaunch {
@@ -193,6 +197,7 @@ export class ClubhouseScene extends Phaser.Scene {
   }
 
   private teardown() {
+    this.events.off(Phaser.Scenes.Events.WAKE, this.returnFromShop, this);
     this.input.off("pointerdown", this.onPointer, this);
     this.presenceUnsub?.();
     this.presenceUnsub = null;
@@ -211,7 +216,6 @@ export class ClubhouseScene extends Phaser.Scene {
     if (this.leaving || !this.sys.isActive() || !this.player) return;
     this.syncPlayerSprite();
     this.publishLocalPresence(false, this.time.now);
-    this.drawWorld();
     this.drawHud();
   }
 
@@ -490,12 +494,6 @@ export class ClubhouseScene extends Phaser.Scene {
     });
   }
 
-  private drawWorld() {
-    this.gfx.clear();
-    paintClubhouseRoom(this.gfx, CLUB_WORLD.w, CLUB_WORLD.h);
-    for (const spot of this.spots) paintClubHotspot(this.gfx, spot);
-  }
-
   private drawHud() {
     this.hud.clear();
     drawClubhouseChrome(this.hud, this.message, Boolean(this.presenceSync));
@@ -509,25 +507,23 @@ export class ClubhouseScene extends Phaser.Scene {
             ? "STARTA"
             : readyPadLabel(group, this.padReady)
           : spot.label;
-      drawHotspotHint(this.hud, label, c.x, spot.y - 4);
+      drawHotspotHint(this.hud, label, c.x, spot.y - 5);
+    } else if (!this.boardOpen) {
+      drawPresenceTag(
+        this.hud,
+        this.profile.name,
+        this.profile.bagSlots,
+        this.playerX,
+        this.playerY - 16,
+        this.padReady,
+      );
     }
-    if (this.boardOpen) drawBoardPanel(this.hud, this.boardRows);
-    drawPresenceTag(
-      this.hud,
-      this.profile.name,
-      this.profile.bagSlots,
-      this.playerX,
-      this.playerY - 16,
-      this.padReady,
-    );
     for (const visual of this.remoteSeats.values()) {
       const p = visual.presence;
       drawPresenceTag(this.hud, p.name, p.bagSlots, p.x, p.y - 16, p.ready);
     }
+    if (this.boardOpen) drawBoardPanel(this.hud, this.boardRows);
     drawButtons(this.hud, this.buttons());
-    if (!this.boardOpen) {
-      paintText(this.hud, this.profile.name || "SPELARE", 16, 40, UI.cream, 1);
-    }
   }
 
   private syncPlayerSprite() {
@@ -540,12 +536,13 @@ export class ClubhouseScene extends Phaser.Scene {
   private paintLocalPlayer() {
     const flip = this.facingLeft && this.pose === "side";
     const look = lookFromProfile(this.profile);
-    const key = `${this.pose}:${flip ? "L" : "R"}:${this.playerFrame}:${look.hat}:${look.hair}:${look.shirt}:${look.pants}:${look.shoes}`;
+    const key = `${this.pose}:${flip ? "L" : "R"}:${this.playerFrame}:${look.hat}:${look.hair}:${look.shirt}:${look.pants}:${look.shoes}:${this.profile.bagSlots}`;
     if (key === this.paintedKey) return;
     this.paintedKey = key;
     const ctx = this.playerCanvas.getContext("2d");
     if (!ctx) return;
     paintPlayer(ctx, this.pose, resolveClothes(look), this.playerFrame);
+    paintWornBag(ctx, this.pose, this.profile.bagSlots);
     this.playerTexture.refresh();
     this.player?.setFlipX(flip);
   }
@@ -628,12 +625,13 @@ export class ClubhouseScene extends Phaser.Scene {
     const { presence } = visual;
     const flip = presence.facingLeft && presence.pose === "side";
     const c = presence.clothes;
-    const key = `${presence.pose}:${flip ? "L" : "R"}:${presence.frame}:${c.hat}:${c.hair}:${c.shirt}:${c.pants}:${c.shoes}`;
+    const key = `${presence.pose}:${flip ? "L" : "R"}:${presence.frame}:${c.hat}:${c.hair}:${c.shirt}:${c.pants}:${c.shoes}:${presence.bagSlots}`;
     if (key === visual.paintedKey) return;
     visual.paintedKey = key;
     const ctx = visual.canvas.getContext("2d");
     if (!ctx) return;
     paintPlayer(ctx, presence.pose, resolveClothes(c), presence.frame as PlayerFrame);
+    paintWornBag(ctx, presence.pose, presence.bagSlots);
     visual.texture.refresh();
     visual.player.setFlipX(flip);
   }
