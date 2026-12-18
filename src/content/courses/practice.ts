@@ -86,7 +86,9 @@ export function practiceCourse(): CourseDef {
         { x: tee.x - 100, y: tee.y - 60, length: 48, axis: "x", kind: "hedge" },
         { x: water.x - 8, y: water.y + water.h + 10, length: water.w + 24, axis: "x", kind: "hedge" },
         { x: water.x + water.w + 14, y: water.y - 4, length: 64, axis: "y", kind: "rail" },
-        { x: PRACTICE.obX - 18, y: tee.y - 100, length: 180, axis: "y", kind: "rail" },
+        // Open gate between the green and the results board.
+        { x: PRACTICE.obX - 18, y: tee.y - 100, length: 80, axis: "y", kind: "rail" },
+        { x: PRACTICE.obX - 18, y: tee.y + 16, length: 64, axis: "y", kind: "rail" },
         { x: basket.x - 40, y: basket.y + 70, length: 96, axis: "x", kind: "hedge" },
         { x: basket.x + 40, y: basket.y - 90, length: 56, axis: "x", kind: "rail" },
       ],
