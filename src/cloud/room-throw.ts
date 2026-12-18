@@ -1,4 +1,4 @@
-import { STARTER_BAG, type BagDisc } from "@/content/discs";
+import { isDiscId, type BagDisc } from "@/content/discs";
 
 /** Append-only throw written under `pixdisc/rooms/{code}/throws/{id}`. */
 export type RoomThrow = {
@@ -17,10 +17,7 @@ export type RoomThrow = {
 
 export type RoomThrowDraft = Omit<RoomThrow, "id" | "at">;
 
-export function discFromId(id: BagDisc["id"]): BagDisc {
-  const disc = STARTER_BAG.find((entry) => entry.id === id);
-  return disc ?? STARTER_BAG[0]!;
-}
+export { discById as discFromId } from "@/content/discs";
 
 export function parseRoomThrow(id: string, raw: unknown): RoomThrow | null {
   if (!raw || typeof raw !== "object") return null;
@@ -30,9 +27,7 @@ export function parseRoomThrow(id: string, raw: unknown): RoomThrow | null {
   if (typeof value.x !== "number" || typeof value.y !== "number") return null;
   if (typeof value.aimDegrees !== "number" || typeof value.power !== "number") return null;
   if (typeof value.hyzer !== "number") return null;
-  if (value.discId !== "putter" && value.discId !== "mid" && value.discId !== "fairway") {
-    return null;
-  }
+  if (!isDiscId(value.discId)) return null;
   const nose = typeof value.nose === "number" ? value.nose : 0;
   const at = typeof value.at === "string" ? value.at : "";
   return {

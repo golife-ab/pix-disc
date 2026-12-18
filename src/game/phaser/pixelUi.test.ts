@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { bagDiscs, SHOP_DISCS } from "@/content/discs";
 import { starterBagState } from "@/game/sim/bag";
 import { throwHudRows } from "@/game/phaser/throwHud";
 import {
@@ -7,6 +8,8 @@ import {
   courseSwitcherY,
   cursorPixels,
   drawBagPanel,
+  bagSlotRect,
+  hitBagSlot,
   drawLieMarker,
   drawNameplate,
   nameplateLabel,
@@ -209,6 +212,18 @@ describe("pixel-UI", () => {
     drawBagPanel(gfx, starterBagState(2));
     expect(rects.some((rect) => rect.color === UI.cream && rect.w === 154)).toBe(true);
     expect(rects.some((rect) => rect.color === UI.ink && rect.w === 160)).toBe(true);
+  });
+
+  test("alla sju discar ryms över meddelanderaden och har egna klickytor", () => {
+    const { gfx, rects } = mockGfx();
+    const discs = bagDiscs(SHOP_DISCS.map((disc) => disc.id));
+    drawBagPanel(gfx, starterBagState(6, discs), 10);
+    expect(Math.max(...rects.map((r) => r.y + r.h))).toBeLessThanOrEqual(242);
+    for (let i = 0; i < discs.length; i++) {
+      const { x, y, w, h } = bagSlotRect(i, discs.length);
+      expect(hitBagSlot(x + w / 2, y + h / 2, discs.length)).toBe(i);
+      expect(hitBagSlot(x, y + h, discs.length)).toBeNull();
+    }
   });
 
   test("9-slice har ink-kant och cream-mitt", () => {

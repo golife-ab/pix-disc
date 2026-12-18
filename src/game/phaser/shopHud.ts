@@ -1,5 +1,6 @@
 import { flightLabelForShop, type ShopItem, type ShopItemId } from "@/content/shop";
 import { shelfLabelMaxWidth, type ShopShelf } from "@/content/shop-floor";
+import { discColorsFor } from "@/game/phaser/discView";
 import { paintText, textWidth } from "@/game/phaser/font";
 import { type HudButton } from "@/game/phaser/hudButtons";
 import {
@@ -112,7 +113,9 @@ export function drawShelfInspect(
   const kvar =
     remaining === undefined || remaining === null ? null : `KVAR  ${remaining}`;
   if (kvar) paintText(g, kvar, 240, 140, UI.navy, 1);
-  if (status !== "KÖP") paintText(g, status, 136, 154, UI.rust);
+  if (item.kind === "cosmetic") {
+    paintText(g, status === "ÄGD" ? "ÄGD - BYT I KLÄDER" : status === "KÖP" ? "SÄTTS PÅ VID KÖP" : status, 136, 154, UI.rust);
+  } else if (status !== "KÖP") paintText(g, status, 136, 154, UI.rust);
   const hint = status === "KÖP" ? "SPACE KÖP   ESC STÄNG" : "ESC STÄNG";
   paintText(g, hint, 136, 176, UI.navy);
 }
@@ -128,7 +131,7 @@ export function drawShelfHint(g: PixelGfx, label: string, x: number, y: number) 
 }
 
 export function paintShopRoom(g: PixelGfx, w: number, h: number) {
-  paintInterior(g, w, h, [56, 130, 204, 278, 352, 426]);
+  paintInterior(g, w, h, [28, 104, 176, 300, 374, 448]);
   paintRunner(g, 118, h, 0x346878);
 
   g.fillStyle(UI.shadow, 0.28);
@@ -173,14 +176,21 @@ function paintGoods(g: PixelGfx, id: ShopItemId, center: number, y: number) {
       return paintModel(g, "bag", center - 11, y + 1);
     case "bag-tour":
       return paintModel(g, "tour-bag", center - 13, y + 1);
+    case "hat-sun":
+      return paintModel(g, "sun-hat", center - 14, y + 2);
     case "hat-gold":
       return paintModel(g, "gold-hat", center - 12, y + 2);
     case "approach":
-      return paintModel(g, "disc-rack", center - 27, y);
     case "turn-mid":
-      return paintModel(g, "disc-rack", center - 27, y, { disc: 0x51bfde, rim: 0x1e659a });
-    case "driver":
-      return paintModel(g, "disc-rack", center - 27, y, { disc: 0xf8c339, rim: 0xc0771d });
+    case "curve-driver":
+    case "driver": {
+      const colors = discColorsFor(id);
+      return paintModel(g, "disc-rack", center - 27, y, {
+        disc: hexColor(colors.r),
+        rim: hexColor(colors.d),
+        stamp: hexColor(colors.s),
+      });
+    }
   }
 }
 

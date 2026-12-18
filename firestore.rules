@@ -44,7 +44,7 @@ service cloud.firestore {
       return owned is list
         && owned.size() <= 32
         && owned.toSet().size() == owned.size()
-        && owned.hasOnly(['approach', 'turn-mid', 'driver', 'bag-round', 'bag-tour', 'hat-gold']);
+        && owned.hasOnly(['approach', 'turn-mid', 'driver', 'curve-driver', 'bag-round', 'bag-tour', 'hat-gold', 'hat-sun']);
     }
 
     function clothesOk() {
@@ -54,12 +54,14 @@ service cloud.firestore {
         && data.name is string
         && data.name.size() > 0
         && data.name.size() <= 24
-        && isIntIn(data.hat, 0, 8)
+        && (isIntIn(data.hat, 0, 8)
+          || (data.hat == 9 && "hat-gold" in data.owned)
+          || (data.hat == 10 && "hat-sun" in data.owned))
         && isIntIn(data.hair, 0, 7)
         && isIntIn(data.shirt, 0, 7)
         && isIntIn(data.pants, 0, 7)
         && isIntIn(data.shoes, 0, 7)
-        && isIntIn(data.discSlot, 0, 2)
+        && isIntIn(data.discSlot, 0, 6)
         && data.updatedAt is string
         && data.updatedAt.size() >= 20
         && data.updatedAt.size() <= 40

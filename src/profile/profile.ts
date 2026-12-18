@@ -6,6 +6,7 @@ import {
   type ShopWallet,
 } from "@/content/shop";
 import { lookFromProfile, type ClothesLook } from "@/profile/clothes";
+import { bagDiscs, wrapDiscSlot } from "@/content/discs";
 
 export const PROFILE_KEY = "pixdisc.profile";
 export const DEFAULT_PROFILE_NAME = "Spelare";
@@ -28,7 +29,7 @@ export type Profile = {
   hair: number;
   pants: number;
   shoes: number;
-  /** Senast valda disc i startväskan (0 putter, 1 mid, 2 fairway). */
+  /** Senast valda disc. Startdiscar 0–2, därefter köpta discar i köpordning. */
   discSlot: number;
   /** Klirr-saldo. Saknas på gamla dokument → START_KLIRR. */
   klirr: number;
@@ -45,10 +46,6 @@ export type ProfileStore = {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
 };
-
-function wrapDiscSlot(slot: number): number {
-  return ((slot % 3) + 3) % 3;
-}
 
 function isProfile(
   value: unknown,
@@ -99,7 +96,7 @@ function withDefaults(
   return {
     ...profile,
     ...look,
-    discSlot: wrapDiscSlot(profile.discSlot ?? 2),
+    discSlot: wrapDiscSlot(profile.discSlot ?? 2, bagDiscs(wallet.owned)),
     klirr: wallet.klirr,
     owned: [...wallet.owned],
     bagSlots: wallet.bagSlots,
