@@ -413,7 +413,19 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
       await tapKey(page, "ArrowRight", 700);
     }
 
+    await tapKey(host, "r");
+    await tapKey(host, "Escape");
+    await tapKey(host, "r");
+    expect((await readOnline(host)).strokesByUid[hostOnline.youUid!]).toBe(1);
+    await tapKey(host, "r");
+    await expect.poll(async () => (await readOnline(guest)).strokesByUid[hostOnline.youUid!]).toBe(2);
+    await expect.poll(async () => (await readOnline(host)).strokesByUid[hostOnline.youUid!]).toBe(2);
+    expect(await host.evaluate(() => {
+      const s = (window as unknown as GameWindow).__pix!;
+      return Math.hypot(s.discCm.x - s.playerX, s.discCm.y - s.playerY);
+    })).toBeLessThanOrEqual(150);
     await putt(host);
+    expect((await readOnline(host)).strokesByUid[hostOnline.youUid!]).toBe(3);
     await walkOntoTee(host);
     await tapKey(host, "Space");
     expect(await readOnline(host)).toMatchObject({ holeIndex: 0, mode: "walk" });

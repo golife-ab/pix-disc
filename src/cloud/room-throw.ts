@@ -3,6 +3,8 @@ import { isDiscId, type BagDisc } from "@/content/discs";
 /** Append-only throw written under `pixdisc/rooms/{code}/throws/{id}`. */
 export type RoomThrow = {
   id: string;
+  /** Penalty event referencing the previous throw, no flight. */
+  rethrow?: true;
   uid: string;
   holeIndex: number;
   x: number;
@@ -32,6 +34,7 @@ export function parseRoomThrow(id: string, raw: unknown): RoomThrow | null {
   const at = typeof value.at === "string" ? value.at : "";
   return {
     id,
+    ...(value.rethrow === true ? { rethrow: true as const } : {}),
     uid: value.uid,
     holeIndex: Math.trunc(value.holeIndex),
     x: value.x,
@@ -57,6 +60,7 @@ export function parseRoomThrows(raw: unknown): RoomThrow[] {
 
 export function roomThrowRecord(draft: RoomThrowDraft, at: string): Omit<RoomThrow, "id"> {
   return {
+    ...(draft.rethrow ? { rethrow: true as const } : {}),
     uid: draft.uid,
     holeIndex: draft.holeIndex,
     x: draft.x,

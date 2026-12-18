@@ -72,3 +72,37 @@ test("nytt kast börjar plant efter både hyzer och anhyzer, även vid putt", as
   await mode(page, "aim");
   expect(await angles(page)).toEqual({ hyzer: 0, nose: 0 });
 });
+
+test("omkast från samma tee behåller kastet och lägger till exakt en plikt", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => (window as Window & { __lobby?: { hydrating: boolean } }).__lobby?.hydrating === false);
+  await tap(page, "1");
+  await tap(page, "1");
+  await mode(page, "walk");
+  const score = () => page.evaluate(() => {
+    const s = (window as unknown as GameWindow).__pix as Scene & { hole: { strokes: number } };
+    return { strokes: s.hole.strokes, lie: s.discCm };
+  });
+  const tee = (await score()).lie;
+  async function drive() {
+    await tap(page, "1");
+    await tap(page, "Space");
+    await mode(page, "aim");
+    await tap(page, "Space");
+    await mode(page, "power");
+    await tap(page, "Space");
+    await mode(page, "fly");
+    await mode(page, "walk");
+  }
+  await drive();
+  expect((await score()).lie).not.toEqual(tee);
+  await tap(page, "r");
+  expect((await score()).strokes).toBe(1);
+  await tap(page, "r");
+  expect(await score()).toEqual({ strokes: 2, lie: tee });
+  await tap(page, "r");
+  await tap(page, "r");
+  expect((await score()).strokes).toBe(2);
+  await drive();
+  expect((await score()).strokes).toBe(3);
+});
