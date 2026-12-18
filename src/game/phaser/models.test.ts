@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { paintModel, type Model } from "./models";
+import { paintModel, bagOnGround, paintGroundBag, type Model } from "./models";
 import sprites from "./modelSprites.json";
 
 describe("Sculta sprites", () => {
@@ -36,4 +36,18 @@ describe("Sculta sprites", () => {
     paintModel({ fillStyle: (c) => used.add(c), fillRect() {} }, "player", 0, 0, palette);
     for (const color of Object.values(palette)) expect(used.has(color)).toBe(true);
   });
+});
+
+test("ryggväskan ställs ned inför kast och när den öppnas", () => {
+  expect(["walk", "clothes"].some(bagOnGround)).toBe(false);
+  expect(["aim", "power", "fly", "bag"].every(bagOnGround)).toBe(true);
+  const styles = new Set<string>();
+  for (const slots of [5, 10, 16]) {
+    for (const open of [false, true]) {
+      const colors: number[] = [];
+      paintGroundBag({ fillStyle: c => colors.push(c), fillRect() {} }, 12, 12, slots, open);
+      styles.add(colors.join());
+    }
+  }
+  expect(styles.size).toBe(6);
 });

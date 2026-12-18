@@ -54,3 +54,22 @@ export function paintWornBag(ctx: CanvasRenderingContext2D, pose: string, slots:
   const x = pose === "back" ? 8 - Math.floor(size / 2) : 0;
   paintCanvasModel(ctx, size === 8 ? "pack" : size === 7 ? "sling" : "tote", x, 13 - size);
 }
+
+export function bagOnGround(mode: string) {
+  return mode === "aim" || mode === "power" || mode === "fly" || mode === "bag";
+}
+
+export function paintGroundBag(g: PixelGfx, x: number, y: number, slots: number, open: boolean) {
+  const model = slots >= 16 ? "groundTour" : slots >= 10 ? "groundRound" : "groundStarter";
+  g.fillStyle(0x182338, 0.4);
+  g.fillRect(x - 6, y, 13, 2);
+  paintModel(g, model, x - Math.floor(sheet[model].rows[0]!.length / 2), y - 11);
+  if (open) {
+    g.fillStyle(0x182338, 1);
+    g.fillRect(x - 4, y - 8, 8, 3);
+    for (const [i, color] of [0xf8f2d9, 0xf6be33, 0xec4343].entries()) {
+      g.fillStyle(color, 1);
+      g.fillRect(x - 3 + i * 2, y - 9, 1, 3);
+    }
+  }
+}

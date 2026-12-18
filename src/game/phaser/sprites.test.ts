@@ -1,3 +1,4 @@
+import { defaultLook, HAT_GOLD, HAT_SUN, resolveClothes } from "@/profile/clothes";
 import { describe, expect, test } from "vitest";
 import {
   paintPlayer,
@@ -246,4 +247,26 @@ describe("kastvändning", () => {
     expect(poseFromAim(180)).toEqual({ pose: "side", facingLeft: true });
     expect(poseFromAim(270)).toEqual({ pose: "back", facingLeft: false });
   });
+});
+
+test("spelaren böjer sig över väskan och bär olika butikshattar", () => {
+  function draw(hat: number, checkingBag: boolean) {
+    const cells = new Map<number, string>();
+    const ctx = {
+      canvas: { width: 16, height: 16 },
+      clearRect() {},
+      fillStyle: "",
+      fillRect(x: number, y: number, w: number, h: number) {
+        for (let i = x; i < x + w; i++) {
+          for (let j = y; j < y + h; j++) cells.set(j * 16 + i, this.fillStyle);
+        }
+      },
+    };
+    const colors = resolveClothes({ ...defaultLook(), hat });
+    paintPlayer(ctx as unknown as CanvasRenderingContext2D, "side", { ...colors, checkingBag });
+    return cells;
+  }
+  expect(draw(HAT_GOLD, false)).not.toEqual(draw(HAT_SUN, false));
+  expect(draw(HAT_GOLD, true)).not.toEqual(draw(HAT_GOLD, false));
+  expect(draw(HAT_SUN, true).get(9 * 16 + 14)).toBe("#f0c29a");
 });
