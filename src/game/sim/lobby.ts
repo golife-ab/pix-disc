@@ -9,6 +9,9 @@ export const ROOM_CODE_LEN = 4;
 /** No I/O — they look like 1/0 on a pixel font. */
 export const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
+/** Online + local lobby capacity (host + friends). Hot-seat GÄST still uses seat 1. */
+export const MAX_ROOM_SEATS = 4;
+
 export type CourseChoice = CatalogCourseId;
 export { COURSE_CHOICES };
 
@@ -274,6 +277,13 @@ export function emptySeat(): RoomSeat {
   return { uid: null, name: "LEDIG", ready: false, you: false, empty: true };
 }
 
+/** Keep lobby UI / join slots at exactly MAX_ROOM_SEATS (trim overflow, pad LEDIG). */
+export function padRoomSeats(seats: readonly RoomSeat[]): RoomSeat[] {
+  const next = seats.slice(0, MAX_ROOM_SEATS).map((seat) => ({ ...seat }));
+  while (next.length < MAX_ROOM_SEATS) next.push(emptySeat());
+  return next;
+}
+
 export function createHostRoom(
   playerName: string,
   playerUid: string,
@@ -290,10 +300,9 @@ export function createHostRoom(
     visibility: "friends",
     status: "lobby",
     network,
-    seats: [
+    seats: padRoomSeats([
       { uid: playerUid, name: playerName, ready: true, you: true, empty: false },
-      emptySeat(),
-    ],
+    ]),
   };
 }
 
@@ -307,10 +316,10 @@ export function stubGuestRoom(playerName: string, playerUid: string, code: strin
     visibility: "friends",
     status: "lobby",
     network: "local",
-    seats: [
+    seats: padRoomSeats([
       { uid: "host", name: "VÄRD", ready: true, you: false, empty: false },
       { uid: playerUid, name: playerName, ready: true, you: true, empty: false },
-    ],
+    ]),
   };
 }
 

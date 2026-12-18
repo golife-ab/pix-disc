@@ -1,5 +1,7 @@
 import {
   asCourseChoice,
+  MAX_ROOM_SEATS,
+  padRoomSeats,
   type CourseChoice,
   type LobbyRoom,
   type RoomSeat,
@@ -58,7 +60,12 @@ export function recordToLobbyRoom(
   network: LobbyRoom["network"],
 ): LobbyRoom {
   const hostSeat = record.seats[record.meta.hostUid];
-  const other = Object.entries(record.seats).find(([uid]) => uid !== record.meta.hostUid);
+  const others = Object.entries(record.seats)
+    .filter(([uid]) => uid !== record.meta.hostUid)
+    .sort((a, b) => {
+      const byJoined = a[1].joinedAt.localeCompare(b[1].joinedAt);
+      return byJoined !== 0 ? byJoined : a[0].localeCompare(b[0]);
+    });
   const seats: RoomSeat[] = [
     {
       uid: record.meta.hostUid,
@@ -67,8 +74,21 @@ export function recordToLobbyRoom(
       you: youUid === record.meta.hostUid,
       empty: false,
     },
-    friendOrGuest(other, record.meta.guest, youUid),
   ];
+  for (const [uid, seat] of others) {
+    if (seats.length >= MAX_ROOM_SEATS) break;
+    seats.push({
+      uid,
+      name: seat.name,
+      ready: seat.ready,
+      you: youUid === uid,
+      empty: false,
+    });
+  }
+  // Local hot-seat GÄST only when no online friends occupy the guest slot.
+  if (record.meta.guest && others.length === 0 && seats.length < MAX_ROOM_SEATS) {
+    seats.push({ uid: "hotseat-guest", name: "GÄST", ready: true, you: false, empty: false });
+  }
   return {
     code,
     host: youUid === record.meta.hostUid,
@@ -78,7 +98,7 @@ export function recordToLobbyRoom(
     visibility: "friends",
     status: record.meta.status === "playing" ? "playing" : "lobby",
     network,
-    seats,
+    seats: padRoomSeats(seats),
   };
 }
 
@@ -103,17 +123,3 @@ export function lobbyRoomToRecord(room: LobbyRoom, now: string): RtdbRoomRecord 
   };
 }
 
-function friendOrGuest(
-  other: [string, RtdbSeat] | undefined,
-  guest: boolean,
-  youUid: string,
-): RoomSeat {
-  if (other) {
-    const [uid, seat] = other;
-    return { uid, name: seat.name, ready: seat.ready, you: youUid === uid, empty: false };
-  }
-  if (guest) {
-    return { uid: "hotseat-guest", name: "GÄST", ready: true, you: false, empty: false };
-  }
-  return { uid: null, name: "LEDIG", ready: false, you: false, empty: true };
-}
