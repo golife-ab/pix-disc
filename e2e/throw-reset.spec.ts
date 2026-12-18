@@ -4,6 +4,7 @@ type Scene = {
   mode: string;
   hyzer: number;
   nose: number;
+  height: number;
   layout: { basket: { x: number; y: number } };
   pxPerMeter: number;
   playerX: number;
@@ -24,8 +25,8 @@ async function mode(page: Page, target: string) {
 
 function angles(page: Page) {
   return page.evaluate(() => {
-    const { hyzer, nose } = (window as unknown as GameWindow).__pix;
-    return { hyzer, nose };
+    const { hyzer, nose, height } = (window as unknown as GameWindow).__pix;
+    return { hyzer, nose, height };
   });
 }
 
@@ -45,7 +46,12 @@ test("nytt kast börjar plant efter både hyzer och anhyzer, även vid putt", as
     await tap(page, "Space");
     await mode(page, "aim");
     expect(await page.evaluate(() => (window as unknown as GameWindow).__pix.selectedDisc.id)).toBe("putter");
-    expect(await angles(page)).toEqual({ hyzer: 0, nose: 0 });
+    expect(await angles(page)).toEqual({ hyzer: 0, nose: 0, height: 0 });
+    const box = (await page.locator("canvas").boundingBox())!;
+    await page.mouse.click(box.x + (sign > 0 ? 400 : 175) * box.width / 512, box.y + 57 * box.height / 288);
+    expect((await angles(page)).height).toBe(sign * 0.25);
+    await tap(page, sign > 0 ? "e" : "d", 300);
+    expect((await angles(page)).height * sign).toBeGreaterThan(0.35);
     if (sign < 0) await tap(page, "ArrowLeft", 350);
     await tap(page, sign > 0 ? "ArrowUp" : "ArrowDown", 200);
     await tap(page, sign > 0 ? "w" : "s", 200);
@@ -70,7 +76,7 @@ test("nytt kast börjar plant efter både hyzer och anhyzer, även vid putt", as
 
   await tap(page, "Space");
   await mode(page, "aim");
-  expect(await angles(page)).toEqual({ hyzer: 0, nose: 0 });
+  expect(await angles(page)).toEqual({ hyzer: 0, nose: 0, height: 0 });
 });
 
 test("omkast från samma tee behåller kastet och lägger till exakt en plikt", async ({ page }) => {

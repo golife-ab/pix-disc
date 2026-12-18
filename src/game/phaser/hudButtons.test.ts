@@ -151,6 +151,8 @@ describe("klickbara knappar", () => {
     expect(hitThrowHud(400, 14, rows)).toBe("aimRight");
     expect(hitThrowHud(150, 28, rows)).toBe("hyzerDown");
     expect(hitThrowHud(400, 42, rows)).toBe("noseUp");
-    expect(hitThrowHud(250, 56, rows)).toBe("space");
+    expect(hitThrowHud(250, 56, rows)).toBe("heightDown");
+    expect(hitThrowHud(400, 56, rows)).toBe("heightUp");
+    expect(hitThrowHud(250, 70, rows)).toBe("space");
   });
 });

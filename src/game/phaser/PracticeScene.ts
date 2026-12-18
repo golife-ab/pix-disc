@@ -260,6 +260,7 @@ export class PracticeScene extends Phaser.Scene {
   private aim = 0;
   private hyzer = 0;
   private nose = 0;
+  private height = 0;
   private progress: Progress = INITIAL;
   private map!: ReturnType<typeof createCourseMap>;
   private skillsOpen = false;
@@ -363,6 +364,8 @@ export class PracticeScene extends Phaser.Scene {
     t: Phaser.Input.Keyboard.Key;
     v: Phaser.Input.Keyboard.Key;
     l: Phaser.Input.Keyboard.Key;
+    e: Phaser.Input.Keyboard.Key;
+    d: Phaser.Input.Keyboard.Key;
     w: Phaser.Input.Keyboard.Key;
     s: Phaser.Input.Keyboard.Key;
     n: Phaser.Input.Keyboard.Key;
@@ -506,6 +509,8 @@ export class PracticeScene extends Phaser.Scene {
       t: Phaser.Input.Keyboard.KeyCodes.T,
       v: Phaser.Input.Keyboard.KeyCodes.V,
       l: Phaser.Input.Keyboard.KeyCodes.L,
+      e: Phaser.Input.Keyboard.KeyCodes.E,
+      d: Phaser.Input.Keyboard.KeyCodes.D,
       w: Phaser.Input.Keyboard.KeyCodes.W,
       s: Phaser.Input.Keyboard.KeyCodes.S,
       n: Phaser.Input.Keyboard.KeyCodes.N,
@@ -537,6 +542,8 @@ export class PracticeScene extends Phaser.Scene {
       "T",
       "V",
       "L",
+      "E",
+      "D",
       "W",
       "S",
       "N",
@@ -966,6 +973,8 @@ export class PracticeScene extends Phaser.Scene {
     if (this.keys.right.isDown || (this.padArmed && this.padDir === "right")) this.aim += 110 * dt;
     if (this.keys.up.isDown || (this.padArmed && this.padDir === "up")) this.hyzer = Math.min(1, this.hyzer + dt * 0.85);
     if (this.keys.down.isDown || (this.padArmed && this.padDir === "down")) this.hyzer = Math.max(-1, this.hyzer - dt * 0.85);
+    if (this.keys.e.isDown) this.height = Math.min(1, this.height + dt);
+    if (this.keys.d.isDown) this.height = Math.max(-1, this.height - dt);
     if (this.keys.w.isDown) this.nose = Math.min(1, this.nose + dt * 0.85);
     if (this.keys.s.isDown) this.nose = Math.max(-1, this.nose - dt * 0.85);
     this.aim = mod(this.aim, 360);
@@ -1074,7 +1083,7 @@ export class PracticeScene extends Phaser.Scene {
       if (!this.bag.holding) this.setBag(pickUpDisc(this.bag));
       this.mode = "aim";
       this.hyzer = 0;
-      this.nose = 0;
+      this.nose = this.height = 0;
       this.aimTowardBasket();
       this.disc.setVisible(true);
       this.discShadow.setVisible(true);
@@ -1157,7 +1166,7 @@ export class PracticeScene extends Phaser.Scene {
       this.roundXp = 0;
     }
     this.hyzer = 0;
-    this.nose = 0;
+    this.nose = this.height = 0;
     this.mode = "walk";
     this.baskets.forEach((basket, i) => basket.setAlpha(i === index ? 1 : 0.8));
     this.spawnTrees();
@@ -1385,7 +1394,7 @@ export class PracticeScene extends Phaser.Scene {
     if (this.mode === "aim" || this.mode === "power") {
       this.mode = "walk";
       this.hyzer = 0;
-      this.nose = 0;
+      this.nose = this.height = 0;
       this.syncDiscRest();
       return;
     }
@@ -1644,6 +1653,12 @@ export class PracticeScene extends Phaser.Scene {
       case "hyzerDown":
         this.hyzer = Math.max(-1, this.hyzer - 0.15);
         return;
+      case "heightUp":
+        this.height = Math.min(1, this.height + 0.25);
+        return;
+      case "heightDown":
+        this.height = Math.max(-1, this.height - 0.25);
+        return;
       case "noseUp":
         this.nose = Math.min(1, this.nose + 0.15);
         return;
@@ -1712,13 +1727,13 @@ export class PracticeScene extends Phaser.Scene {
     const putt = isPutt({ ...origin, field, disc: this.selectedDisc.stats });
     const skills = this.online || this.activePlayer().id === "p0" ? this.progress : INITIAL;
     return {
-      ...release(skills, putt, this.aim, this.power, this.hyzer, this.nose),
+      ...release(skills, putt, this.aim, this.power, this.hyzer, this.nose, this.height),
       hint: putt && field.basket ? `PUTT CA ${puttPower(distanceCm(origin, field.basket))}%` : `MAX ${powerLimit(skills)}%`,
     };
   }
 
   private throwDisc(time: number) {
-    const { aimDegrees, power, hyzer, nose } = this.shotSettings();
+    const { aimDegrees, power, hyzer, nose, height } = this.shotSettings();
     const playerId = this.group.activePlayerId;
     this.setBag(releaseAfterThrow(this.bag));
     const started = beginThrowFromOb(this.discCm, this.obMark);
@@ -1736,6 +1751,7 @@ export class PracticeScene extends Phaser.Scene {
       aimDegrees,
       hyzer,
       nose,
+      height,
       power,
       disc: this.selectedDisc.stats,
       wind,
@@ -1745,7 +1761,7 @@ export class PracticeScene extends Phaser.Scene {
     this.confirmRethrowUntil = this.penaltyUntil = 0;
     const draft = {
       uid: playerId, holeIndex: this.holeIndex, x: input.x, y: input.y,
-      aimDegrees, hyzer, nose, power, discId: this.selectedDisc.id,
+      aimDegrees, hyzer, nose, height, power, discId: this.selectedDisc.id,
     };
     this.lastThrows.set(playerId, draft);
     this.flightStartedAt = time;
@@ -1833,6 +1849,7 @@ export class PracticeScene extends Phaser.Scene {
       aimDegrees: Math.round(entry.aimDegrees),
       hyzer: entry.hyzer,
       nose: entry.nose,
+      height: entry.height,
       power: entry.power,
       disc: disc.stats,
       wind: courseWind(this.course),
@@ -2556,7 +2573,7 @@ export class PracticeScene extends Phaser.Scene {
     this.worldGfx.fillStyle(0xf4f1e4, 1);
     plotLine(this.worldGfx, x, y, x2, y2);
     this.discShadow.setPosition(x2, y2 + 8).setVisible(true).setDepth(y2);
-    const lift = Math.max(2, 6 + Math.round(settings.nose * 5) + Math.round(Math.abs(settings.hyzer) * 4));
+    const lift = Math.max(2, 7 + Math.round(settings.height * 6) + Math.round(settings.nose * 3) + Math.round(Math.abs(settings.hyzer) * 4));
     this.disc.setPosition(x2, y2 + 8 - lift).setVisible(true).setDepth(y2 + 1);
     this.discHeading = this.aim;
     this.applyDiscView(discFlightPose({ headingDeg: deg, hyzer: settings.hyzer, tick: 0 }));
@@ -2709,7 +2726,7 @@ export class PracticeScene extends Phaser.Scene {
   private hintLines(): string[] {
     switch (this.mode) {
       case "aim":
-        return ["VÄNSTER HÖGER SIKTE  UPP NER HYZER", "W S NÄSA  V VÄSKA  SPACE  ESC"];
+        return ["VÄNSTER HÖGER SIKTE  UPP NER HYZER", "W S NÄSA  D E HÖJD  V VÄSKA"];
       case "power":
         return ["V VÄSKA  SPACE LÅSER HÅRDHET  ESC AVBRYTER"];
       case "fly":
