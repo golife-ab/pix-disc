@@ -421,7 +421,11 @@ export class LobbyScene extends Phaser.Scene {
     this.accountMsg = "E-POST";
     this.draw();
     const keyboard = this.input.keyboard;
-    if (keyboard) keyboard.enabled = false;
+    if (keyboard) {
+      // The form receives keyup for the shortcut that opened it.
+      keyboard.resetKeys();
+      keyboard.enabled = false;
+    }
     try {
       const creds = await promptEmailPassword();
       if (!creds) {
@@ -454,7 +458,11 @@ export class LobbyScene extends Phaser.Scene {
     if (this.renaming || this.accountBusy) return;
     this.renaming = true;
     const keyboard = this.input.keyboard;
-    if (keyboard) keyboard.enabled = false;
+    if (keyboard) {
+      // The form receives keyup for the shortcut that opened it.
+      keyboard.resetKeys();
+      keyboard.enabled = false;
+    }
     try {
       const next = await promptDisplayName(this.state.playerName);
       if (!next) return;
