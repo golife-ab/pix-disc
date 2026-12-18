@@ -328,10 +328,9 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
     if (
-      (this.state.screen === "home" || this.state.screen === "room") &&
-      Phaser.Input.Keyboard.JustDown(this.keys.k)
+      this.state.screen === "home" && Phaser.Input.Keyboard.JustDown(this.keys.k)
     ) {
-      this.openClubhouse();
+      this.openShop();
       return;
     }
     if (Phaser.Input.Keyboard.JustDown(this.keys.up)) this.move(-1);
@@ -692,6 +691,13 @@ export class LobbyScene extends Phaser.Scene {
     this.click(id);
   }
 
+  private openShop() {
+    if (this.state.screen !== "home") return;
+    this.registry.set("shopLaunch", { roomCode: null, returnTo: "lobby" });
+    this.scene.sleep();
+    this.scene.launch("shop");
+  }
+
   private openClubhouse() {
     const room = this.state.room;
     const online = room?.network === "rtdb";
@@ -719,8 +725,8 @@ export class LobbyScene extends Phaser.Scene {
       void this.runRename();
       return;
     }
-    if (id === "clubhouse" || id === "shop") {
-      this.openClubhouse();
+    if (id === "shop") {
+      this.openShop();
       return;
     }
     if (id === "account") {

@@ -296,7 +296,7 @@ test.describe("Fas 3 smoke expansion", () => {
     expect(errors, `console/page errors: ${errors.join(" | ")}`).toEqual([]);
   });
 
-  test("shop K round-trip wakes practice (no soft-lock)", async ({ page }) => {
+  test("home shop stops at shelf and returns to menu", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => {
       const text = String(err);
@@ -308,42 +308,26 @@ test.describe("Fas 3 smoke expansion", () => {
 
     await page.goto("/");
     await page.waitForSelector("canvas", { state: "visible" });
-    await startPractice(page);
-
+    await waitForLobby(page);
+    await focusGame(page);
+    const shop = () => page.evaluate(() => {
+      const lobby = (window as unknown as { __lobby: {
+        scene: { get(key: string): { playerY: number; inspectId: string | null }; isActive(key: string): boolean };
+      } }).__lobby;
+      const scene = lobby.scene.get("shop");
+      return { active: lobby.scene.isActive("shop"), y: scene.playerY, inspect: scene.inspectId };
+    });
     await tapKey(page, "k");
-    await page.waitForTimeout(400);
-    await expect
-      .poll(async () =>
-        page.evaluate(() => {
-          const pix = (window as unknown as GameWindow).__pix as
-            | (PixScene & { sys?: { isActive?: () => boolean; isSleeping?: () => boolean } })
-            | undefined;
-          return {
-            sleeping: pix?.sys?.isSleeping?.() === true,
-            active: pix?.sys?.isActive?.() === true,
-          };
-        }),
-      )
-      .toEqual({ sleeping: true, active: false });
-
-    await tapKey(page, "Escape");
-    await expect
-      .poll(async () =>
-        page.evaluate(() => {
-          const pix = (window as unknown as GameWindow).__pix as
-            | (PixScene & { sys?: { isActive?: () => boolean; isSleeping?: () => boolean }; mode?: string })
-            | undefined;
-          return {
-            mode: pix?.mode ?? null,
-            sleeping: pix?.sys?.isSleeping?.() === true,
-            active: pix?.sys?.isActive?.() === true,
-          };
-        }),
-      )
-      .toEqual({ mode: "walk", sleeping: false, active: true });
-
+    await expect.poll(async () => (await shop()).active).toBe(true);
+    await tapKey(page, "ArrowLeft", 860);
+    await tapKey(page, "ArrowUp", 1100);
+    expect((await shop()).y).toBe(206);
     await tapKey(page, "Space");
-    await expect.poll(async () => (await readPix(page)).mode).toBe("aim");
+    expect((await shop()).inspect).toBeTruthy();
+    await tapKey(page, "Escape");
+    await tapKey(page, "Escape");
+    await expect.poll(async () => (await shop()).active).toBe(false);
+    await startPractice(page);
     expect(errors, `console/page errors: ${errors.join(" | ")}`).toEqual([]);
   });
 });
