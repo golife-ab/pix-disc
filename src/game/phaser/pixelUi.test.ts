@@ -68,7 +68,6 @@ describe("pixel-UI", () => {
       turn: "TUR GÄST",
       round: "12 (+3)",
       disc: "FAIRWAY",
-      klirr: 60,
     };
     const rows = scorePlateRows(multi);
     expect(rows.map((row) => row.text)).toEqual([
@@ -76,10 +75,9 @@ describe("pixel-UI", () => {
       "SLAG 0  FAIRWAY",
       "TUR GÄST",
       "12 (+3)",
-      "60 KLIRR",
     ]);
-    expect(rows.at(-1)?.color).toBe(UI.gold);
-    expect(scorePlateSize(multi).h).toBe(10 + 5 * 11);
+    expect(rows.at(-1)?.color).toBe(UI.ink);
+    expect(scorePlateSize(multi).h).toBe(10 + 4 * 11);
   });
 
   test("scorePlate döljer TUR/SPELARE i solo", () => {
@@ -90,9 +88,8 @@ describe("pixel-UI", () => {
       turn: null,
       round: null,
       disc: null,
-      klirr: 50,
     });
-    expect(rows.map((row) => row.text)).toEqual(["H1  PAR3  70M", "SLAG 0", "50 KLIRR"]);
+    expect(rows.map((row) => row.text)).toEqual(["H1  PAR3  70M", "SLAG 0"]);
     expect(rows.some((row) => row.text.includes("SPELARE") || row.text.startsWith("TUR "))).toBe(
       false,
     );
@@ -106,13 +103,11 @@ describe("pixel-UI", () => {
       turn: "TUR SPELARE",
       round: null,
       disc: "FAIRWAY",
-      klirr: 60,
     });
     expect(rows.map((row) => row.text)).toEqual([
       "H1  PAR3  70M",
       "SLAG 0  FAIRWAY",
       "SPELARE",
-      "60 KLIRR",
     ]);
     expect(rows.some((row) => row.text.startsWith("TUR "))).toBe(false);
   });
@@ -125,9 +120,8 @@ describe("pixel-UI", () => {
       turn: "TUR Spelare-JXI2",
       round: null,
       disc: null,
-      klirr: 50,
     });
-    expect(echo.map((row) => row.text)).toEqual(["H1  PAR3  70M", "SLAG 1", "S-JXI2", "50 KLIRR"]);
+    expect(echo.map((row) => row.text)).toEqual(["H1  PAR3  70M", "SLAG 1", "S-JXI2"]);
 
     const away = scorePlateRows({
       hole: "H1  PAR3  70M",
@@ -136,13 +130,12 @@ describe("pixel-UI", () => {
       turn: "TUR Spelare-ABCD",
       round: null,
       disc: null,
-      klirr: 50,
     });
     expect(away.map((row) => row.text)).toContain("TUR S-ABCD");
     expect(away.some((row) => row.text.includes("SPELARE-"))).toBe(false);
   });
 
-  test("Klirr i scoreplåt — kursknappar under utan klipp", () => {
+  test("Klirr utanför scoreplåt — kursknappar under utan klipp", () => {
     const score = {
       hole: "H1  PAR3  70M",
       strokes: "SLAG 0",
@@ -150,12 +143,11 @@ describe("pixel-UI", () => {
       turn: null,
       round: null,
       disc: "FAIRWAY",
-      klirr: 60,
     };
     expect(klirrChipLabel(60)).toBe("60 KLIRR");
     expect(klirrChipLabel(-3.7)).toBe("0 KLIRR");
     const rows = scorePlateRows(score);
-    expect(rows.at(-1)).toEqual({ text: "60 KLIRR", color: UI.gold });
+    expect(rows.at(-1)?.text).toBe("SLAG 0  FAIRWAY");
     const switchY = courseSwitcherY(score);
     expect(switchY).toBe(4 + scorePlateSize(score).h + 2);
     const buttons = courseButtons("practice", switchY);
@@ -165,8 +157,7 @@ describe("pixel-UI", () => {
     const { gfx, rects } = mockGfx();
     drawScorePlate(gfx, score);
     const goldText = rects.filter((rect) => rect.color === UI.gold);
-    expect(goldText.length).toBeGreaterThan(0);
-    expect(goldText.every((rect) => rect.y < switchY)).toBe(true);
+    expect(goldText).toHaveLength(0);
   });
 
   test("små namn utan bakgrundsplatta, även med åäö", () => {
