@@ -1,5 +1,44 @@
 # PixDisc – kontroll mot PLAN.md
 
+## Läget efter PR #67 och lokal genomgång av lobbyn
+
+Faserna 0–8 har spelbar kod. Markeringarna i [planen](../PLAN.md) behöver läsas tillsammans med följande avvikelser. Den äldre granskningen längre ned beskriver ett tidigare kodläge.
+
+### Viktigast inför nästa steg
+
+**Bilresan är fortfarande en [idé](../ideas/inbox.md).** När alla är redo går [grupprummet](../src/game/phaser/ClubhouseScene.ts) via [lobbyn](../src/game/phaser/LobbyScene.ts) direkt till banan. Det finns ingen spelbar lastning, fordonsstyrning eller väg. Gruppen har högst fyra platser.
+
+Föreslagen första spelbara resa med två klienter
+
+1. Alla markerar sig redo. Samma grupp, bana och rund-id följer med till bilen.
+2. Varje spelare lastar sin väska och kliver in. Alla ser vem som saknas. Föraren kan köra först när alla är med.
+3. En förare styr. Passagerarna ser samma väg och bil. Slumpa vägen en gång per resa och dela värdet som skapar den mellan klienterna.
+4. Vid ankomst ser alla samma första tee och turordning. Testa också att en förare som tappar anslutningen inte låser resten av gruppen.
+
+### Avvikelser från planen
+
+| Del | Vad som finns och vad som återstår |
+| --- | --- |
+| 0–3, kast och hål | Val vid vatten, en plikt, höjd, studs och trädträffar finns. [Front9](../src/content/courses/jarva-front9.ts) har egen pixelgeometri. [10–27](../src/content/courses/jarva-back18.ts) har provisorisk geometri. |
+| 4, Klirr | [Klienten](../src/cloud/wallet-api.ts) skickar slag per hål. Servern använder banans par. Avräkning från enskilda kast återstår. |
+| 5, butik | [Lagret](../src/content/shop-stock.ts) räknar per artikel. Separata färgantal och påfyllning efter rundan återstår. [Köp](../src/server/shop/buy-service.ts) skriver plånbok och lager i två steg. Ett avbrott kan ge olika saldo och lager. |
+| 6, topplista | [Klubbhuset](../src/game/phaser/ClubhouseScene.ts) skickar tom ratinghistorik. [Topplistan](../src/game/sim/leaderboard.ts) väljer ett personbästa per spelare. Planen kräver historik och bästa per bana. |
+| 7, flerspelarläge | Gemensam [resultattavla](../src/game/phaser/resultsHud.ts) efter rundan med resultat per hål och placeringspriser finns. Topplistan i väntrummet är separat. |
+| 8, utveckling och vind | [XP och färdigheter](../src/game/sim/skills.ts) sparas per profil i webbläsaren. Inloggning ger ingen synk mellan enheter. Vind finns på Skog och 10–27. Vind på Front9 samt disc som träffar spelare och ger plikt återstår. |
+
+### Skärm för skärm
+
+| Vy | Ändrat lokalt | Nästa förenkling att prova |
+| --- | --- | --- |
+| Huvudmeny | Visar nätvarning vid behov. Min spelare får egen vy. | Samla namn och konto i spelarvyn. Behåll butik direkt i huvudmenyn. |
+| Grupplista | Öppna grupper går att välja direkt. En knapp öppnar kodfält med vanlig textredigering. P öppnar Min spelare utanför dialogen. | Lyft öppna grupper först. Visa kodinmatning som alternativ. |
+| Grupprum | Den inaktiva GÅ-knappen ersätts av Min spelare. Lediga poäng markeras. | Visa vald bana, antal redo och vem som saknas. Visa bara en uppmaning vid redo-ytan. |
+| Banan | Klirr tas bort ur slagpanelen. KAST och HÄMTA markeras när de är tillgängliga. Dubbla instruktioner vid läget försvinner. | Samla kläder och lokala banbyten i en meny. Behåll karta, väska, pliktval och vägen till nästa tee direkt åtkomliga. |
+| Butik | Saldo och väskplatser syns där de behövs. | Slå ihop Lämna och Tillbaka på butiksgolvet. Behåll Stäng hylla när en vara är vald. |
+| Rundslut | Den gemensamma tavlan från PR #67 behålls. | Lyft nästa mål tills tavlan öppnats. Visa placering och totalslag först på tavlan. |
+
+## Historisk granskning
+
 Granskning av lokalt utgångsläge `e109373` med grafikpasset nedan. Alla nio faser har körbar kod. Flera avprickade krav saknar däremot en fungerande kedja från spelarens handling till sparat resultat.
 
 ## Uppföljning i samma PR
