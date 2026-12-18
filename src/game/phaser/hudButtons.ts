@@ -36,7 +36,13 @@ export function drawHudButton(g: PixelGfx, btn: HudButton) {
   g.fillRect(btn.x + 1, btn.y + 1, btn.w - 2, 1);
   g.fillStyle(btn.enabled ? UI.navy : UI.muted, 1);
   g.fillRect(btn.x + 1, btn.y + btn.h - 2, btn.w - 2, 1);
-  paintText(g, btn.label, btn.x + 4, btn.y + 4, paint.ink, 1);
+  const menu = btn.id.startsWith("home:") || btn.id.startsWith("play:");
+  if (menu && btn.selected) {
+    g.fillStyle(0xffdf8b, 1);
+    g.fillRect(btn.x + 1, btn.y + 2, btn.w - 2, btn.h - 4);
+    paintText(g, ">", btn.x + 6, btn.y + 4, UI.rust);
+  }
+  paintText(g, btn.label, btn.x + (menu ? 18 : 4), btn.y + 4, paint.ink, 1);
   paintText(
     g,
     btn.shortcut,
