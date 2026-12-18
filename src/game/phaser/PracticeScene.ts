@@ -1293,7 +1293,11 @@ export class PracticeScene extends Phaser.Scene {
     if (this.renaming) return;
     this.renaming = true;
     const keyboard = this.input.keyboard;
-    if (keyboard) keyboard.enabled = false;
+    if (keyboard) {
+      // The form receives keyup for the shortcut that opened it.
+      keyboard.resetKeys();
+      keyboard.enabled = false;
+    }
     try {
       const next = await promptDisplayName(this.profile.name || "Spelare");
       if (!next) return;

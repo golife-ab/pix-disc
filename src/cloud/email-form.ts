@@ -44,11 +44,14 @@ export function mountEmailForm(parent: HTMLElement): { destroy: () => void } {
   });
   overlay.querySelector("[data-cancel]")?.addEventListener("click", () => finish(null));
   overlay.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
+    // Phaser captures shortcuts on window even when the scene keyboard is disabled.
+    event.stopPropagation();
+    if (event.key === "Escape" && !event.isComposing) {
       event.preventDefault();
       finish(null);
     }
   });
+  overlay.addEventListener("keyup", (event) => event.stopPropagation());
   parent.appendChild(overlay);
   return { destroy: destroyEmailForm };
 }
@@ -70,7 +73,10 @@ export function promptEmailPassword(): Promise<EmailResult> {
 }
 
 function finish(value: EmailResult) {
-  if (overlay) overlay.hidden = true;
+  if (overlay) {
+    overlay.querySelector<HTMLElement>(":focus")?.blur();
+    overlay.hidden = true;
+  }
   const resolve = pending;
   pending = null;
   resolve?.(value);
