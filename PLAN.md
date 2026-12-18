@@ -244,7 +244,7 @@ Gång till discen, kast bara därifrån och korgträff är redan fas 0.
 
 - [x] Hålet är klart när discen ligger i korgen.
 - [x] Slagräknare på skärmen.
-- [x] Space efter klart startar om övningshålet (tee + noll slag).
+- [x] Gå till anslagstavlan vid sista korgen efter rundan och öppna resultatet med Space. Därifrån går det att starta en ny runda.
 
 ### Fas 2 — Hinder
 
@@ -311,7 +311,7 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 - [x] Vind i kastsimuleringen (banvind på skog / 10–27).
 - [x] Skogsbana (9 hål, täta träd, vind).
 - [x] Achievements (ess, birdie, klarad bana, trädstopp, vindkast).
-- [x] Omspelning av ett kast (`R` / OM — lokal replay utan scoring).
+- [x] Omkast med plikt. R eller OMKAST +1 och sedan bekräftelse. Första kastet står kvar, plikten ger ett slag och nästa kast från det förra läget räknas normalt.
 - [x] Järva hål 10–27 som egen slinga, samma gång och samma turregler.
 
 ## Antaganden
