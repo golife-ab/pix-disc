@@ -240,6 +240,7 @@ export class LobbyScene extends Phaser.Scene {
       roomStatus: room?.status ?? null,
       courseId: room?.courseId ?? null,
       confirming: this.confirming,
+      inClubhouse: this.scene.isActive("clubhouse"),
       seats: (room?.seats ?? []).map((seat) => ({
         uid: seat.uid,
         name: seat.name,
@@ -597,6 +598,7 @@ export class LobbyScene extends Phaser.Scene {
     if (!room) return;
     const code = room.code;
     const youUid = this.state.playerUid;
+    if (this.sys.isActive() && !this.scene.isActive("clubhouse")) this.openClubhouse();
     this.roomUnsub = this.backend.watch(code, youUid, (next) => {
       if (this.state.screen !== "room") return;
       if (this.state.room?.code !== code) return;
@@ -624,7 +626,42 @@ export class LobbyScene extends Phaser.Scene {
     this.roomUnsub = null;
   }
 
+  get waitingRoom() {
+    return this.state.screen === "room" ? this.state.room : null;
+  }
+
+  get roomBusy() {
+    return this.confirming || this.hydrating || this.renaming;
+  }
+
+  async chooseRoomCourse(courseId: CourseChoice) {
+    const room = this.waitingRoom;
+    if (!room?.host || this.roomBusy) return false;
+    this.confirming = true;
+    try {
+      await this.backend.patch({ ...room, courseId });
+      if (this.waitingRoom?.code !== room.code) return false;
+      this.state = { ...this.state, room: { ...this.waitingRoom, courseId } };
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.confirming = false;
+    }
+  }
+
+  async roomAction(action: "start" | "guest" | "back" | "name") {
+    if (!this.waitingRoom || this.roomBusy) return;
+    if (action === "back") return this.back();
+    if (action === "name") return this.runRename();
+    if (!this.waitingRoom.host) return;
+    this.state = setLobbyCursor(this.state, ROOM_ITEMS.indexOf(action));
+    await this.confirm();
+  }
+
   private launch(launch: LaunchConfig) {
+    if (this.scene.isActive("shop")) this.scene.stop("shop");
+    if (this.scene.isActive("clubhouse") || this.scene.isSleeping("clubhouse")) this.scene.stop("clubhouse");
     this.hideCoursePreview();
     this.registry.set("launch", launch);
     this.registry.set("courseId", launch.courseId);
