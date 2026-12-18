@@ -5,6 +5,7 @@ export type RoomThrow = {
   id: string;
   /** Penalty event referencing the previous throw, no flight. */
   rethrow?: true;
+  waterChoice?: "bank" | "previous";
   uid: string;
   holeIndex: number;
   x: number;
@@ -35,6 +36,7 @@ export function parseRoomThrow(id: string, raw: unknown): RoomThrow | null {
   return {
     id,
     ...(value.rethrow === true ? { rethrow: true as const } : {}),
+    ...(value.waterChoice === "bank" || value.waterChoice === "previous" ? { waterChoice: value.waterChoice } : {}),
     uid: value.uid,
     holeIndex: Math.trunc(value.holeIndex),
     x: value.x,
@@ -61,6 +63,7 @@ export function parseRoomThrows(raw: unknown): RoomThrow[] {
 export function roomThrowRecord(draft: RoomThrowDraft, at: string): Omit<RoomThrow, "id"> {
   return {
     ...(draft.rethrow ? { rethrow: true as const } : {}),
+    ...(draft.waterChoice ? { waterChoice: draft.waterChoice } : {}),
     uid: draft.uid,
     holeIndex: draft.holeIndex,
     x: draft.x,

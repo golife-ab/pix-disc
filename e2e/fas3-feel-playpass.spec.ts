@@ -259,6 +259,38 @@ test.describe("Fas 3 feel play-pass (friends path)", () => {
     await shot(thrower, "10-after-throw.png");
     await shot(watcher, "11-watcher-after-throw.png");
 
+    // The second player throws into the practice pond. The bank choice must
+    // update both clients even when it arrives during the remote flight.
+    await focusGame(watcher);
+    await tapKey(watcher, "3");
+    await tapKey(watcher, "Space");
+    await tapKey(watcher, "Space");
+    await watcher.evaluate(() => {
+      const scene = (window as unknown as GameWindow).__pix! as {
+        mode: string; aim: number; power: number; time: { now: number }; throwDisc(time: number): void;
+        e2eOnlineSnap: () => OnlineE2e;
+      };
+      if (scene.mode !== "power") throw new Error(scene.mode);
+      scene.aim = 30;
+      scene.power = 55;
+      scene.throwDisc(scene.time.now);
+    });
+    const waterState = (page: Page) => page.evaluate(uid => {
+      const scene = (window as unknown as { __pix: {
+        waterBanks: Map<string, unknown>;
+        group: { players: { id: string; lie: { x: number; y: number }; strokes: number }[] };
+      } }).__pix;
+      const player = scene.group.players.find(p => p.id === uid)!;
+      return { pending: scene.waterBanks.has(uid), strokes: player.strokes, lie: player.lie };
+    }, otherUid);
+    await expect.poll(async () => (await waterState(watcher)).pending, { timeout: 10000 }).toBe(true);
+    await tapKey(watcher, "1");
+    await expect.poll(async () => (await waterState(watcher)).pending).toBe(false);
+    const chosen = await waterState(watcher);
+    expect(chosen.strokes).toBe(2);
+    expect(chosen.lie.y).toBe(8999);
+    await expect.poll(() => waterState(thrower), { timeout: 15000 }).toEqual(chosen);
+
     expect(errors, `console/page errors: ${errors.join(" | ")}`).toEqual([]);
     await host.context().close();
     await guest.context().close();

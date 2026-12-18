@@ -345,7 +345,7 @@ function findObCrossing(
   return undefined;
 }
 
-function insideWater(
+export function insideWater(
   point: { x: number; y: number },
   water: ReadonlyArray<{ x: number; y: number; w: number; h: number }>,
 ): boolean {
