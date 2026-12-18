@@ -68,7 +68,7 @@ import {
 } from "@/game/sim/bag";
 import type { LaunchConfig } from "@/game/sim/lobby";
 import { lobbyResumeHome } from "@/game/sim/lobby-resume";
-import { resultsLaunchFromRound } from "@/game/sim/round-results";
+import { rankPlayers, recordGroupHole, resultsLaunchFromRound, type PlayerCard } from "@/game/sim/round-results";
 import { drawSkills, skillHit, UPGRADE_X } from "./skillHud";
 import { readProgress, saveProgress, holeXp, upgrade, SKILLS, release, INITIAL, powerLimit, type Progress } from "../sim/skills";
 import { isPutt, puttPower, simulateThrow, type Flight } from "@/game/sim/flight";
@@ -314,6 +314,7 @@ export class PracticeScene extends Phaser.Scene {
   private localThrowAt: string | null = null;
   private group!: GroupHoleState;
   private runtimes = new Map<string, PlayerRuntime>();
+  private playerCards: PlayerCard[] = [];
   private scorecard: RoundScorecard = emptyScorecard("practice");
   private personalBest: PersonalBest | null = null;
   private roundDone = false;
@@ -1162,6 +1163,7 @@ export class PracticeScene extends Phaser.Scene {
     }
     this.roundDone = false;
     if (index === 0) {
+      this.playerCards = [];
       this.scorecard = emptyScorecard(this.course.id);
       this.roundXp = 0;
     }
@@ -1202,7 +1204,13 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private finishRoundIfReady() {
-    if (!this.roundDone && canStartNextHole(this.group) && !this.course.holes[this.holeIndex + 1]
+    if (this.roundDone || !canStartNextHole(this.group)) return;
+    if (this.group.players.length > 1) {
+      this.playerCards = recordGroupHole(
+        this.playerCards, this.course.id, this.layout.number, this.layout.par, this.group.players,
+      );
+    }
+    if (!this.course.holes[this.holeIndex + 1]
       && this.scorecard.holes.length === this.course.holes.length) {
       const finishedAt = new Date().toISOString();
       this.scorecard = finishRound(this.scorecard, finishedAt);
@@ -1240,6 +1248,7 @@ export class PracticeScene extends Phaser.Scene {
     this.registry.set(
       "resultsLaunch",
       resultsLaunchFromRound({
+        standings: rankPlayers(this.playerCards, this.online ? this.youUid! : "p0"),
         scorecard: this.scorecard,
         klirrEarned,
         xpEarned: this.roundXp,
