@@ -7,7 +7,8 @@ Granskning av lokalt utgångsläge `e109373` med grafikpasset nedan. Alla nio fa
 - Slagtak, gäst sist och fjärrspelare sist går nu genom gemensam kontroll för rundslut. XP ges en gång per registrerat eget hål.
 - Alla fyra butiksdiscar kan väljas, kastas och spelas om. KURVA provades från köp till omspelning i en lokal webbläsare. Nya discplatser och köpta hattar kräver uppdaterade Firestore-regler för molnsparning.
 - Ett tidigare träd stoppar nu kastet före korgen. Puttar inom 20 meter med speed högst tre får en egen bana och en rekommenderad kraft.
-- Serveravräkning, rumsuppdateringar och övriga avvikelser i tabellen kvarstår om inget annat anges.
+- Rumsändringar bevarar nu närvaro, andras platser och pågående kast. Värden nollställer kast och hål vid ny start. Spelordningen publiceras tillsammans med rundans id. Två klienter provades på Front9 och i två hela övningsmatcher.
+- Serveravräkning och övriga avvikelser i tabellen kvarstår om inget annat anges.
 
 ## Ursprungliga fynd före uppföljningen
 
