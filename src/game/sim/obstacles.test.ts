@@ -54,7 +54,7 @@ describe("hinder i bestämd flykt", () => {
     expect(flight.samples.length).toBe(plain.samples.length);
   });
 
-  test("träff i träd stoppar discen i planet", () => {
+  test("träff i träd stoppar discen i planet med bounce-läge", () => {
     const plain = simulateThrow(throwFrom({}));
     const midSample = plain.samples[Math.floor(plain.samples.length / 2)];
     expect(midSample).toBeDefined();
@@ -64,14 +64,15 @@ describe("hinder i bestämd flykt", () => {
 
     expect(flight.outcome).toBe("tree");
     expect(flight.samples.length).toBeLessThan(plain.samples.length);
-    const hit = flight.samples.at(-1)!;
-    const hitDx = hit.x - midSample!.x;
-    const hitDy = hit.y - midSample!.y;
-    expect(Math.sqrt(hitDx * hitDx + hitDy * hitDy)).toBeLessThanOrEqual(150);
-    // Lie is pushed just outside so the next throw is not born inside the trunk.
-    const lieDx = flight.landing.x - tree.x;
-    const lieDy = flight.landing.y - tree.y;
-    expect(Math.sqrt(lieDx * lieDx + lieDy * lieDy)).toBeGreaterThan(tree.r);
+    // Contact sample is on/near the canopy; final sample is the bounce lie outside.
+    const contact = flight.samples.at(-2)!;
+    const rest = flight.samples.at(-1)!;
+    expect(rest.z).toBe(0);
+    expect(flight.landing).toEqual({ x: rest.x, y: rest.y });
+    const contactDist = Math.hypot(contact.x - tree.x, contact.y - tree.y);
+    expect(contactDist).toBeLessThan(500);
+    const lieDist = Math.hypot(flight.landing.x - tree.x, flight.landing.y - tree.y);
+    expect(lieDist).toBeGreaterThan(tree.r);
   });
 
   test("omkast från trädläge soft-lockar inte i samma träd", () => {
@@ -120,6 +121,15 @@ describe("hinder i bestämd flykt", () => {
 
     expect(flight.outcome).toBe("ground");
     expect(flight.landing).toEqual(plain.landing);
+  });
+
+  test("träd mellan glesa steg träffas (ingen tunnel)", () => {
+    // Authored tree sits on the +x line; canopy lift still overlaps a flat drive.
+    const tree = { x: 2500, y: 120, r: 140 };
+    const flight = simulateThrow(throwFrom({ power: 100, field: { trees: [tree] } }));
+    expect(flight.outcome).toBe("tree");
+    expect(flight.landing.x).toBeGreaterThan(0);
+    expect(flight.samples.at(-1)?.z).toBe(0);
   });
 
   test("OB ger kastpunkt där discen gick ut och flykten fortsätter till marken", () => {

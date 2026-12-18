@@ -1,6 +1,12 @@
 import type { DiscStats } from "@/content/discs";
 import { overlapsBasket } from "@/game/sim/basket";
-import { findTreeHit, lieOutsideTree } from "@/game/sim/trees";
+import {
+  findTreeHit,
+  flightCanopyTrees,
+  lieOutsideTree,
+  pushOutOfTrees,
+  type TreeCircle,
+} from "@/game/sim/trees";
 import { cos1024, sin1024 } from "@/game/sim/trig";
 import { windFpDelta } from "@/game/sim/wind";
 
@@ -59,6 +65,41 @@ function mod(value: number, span: number): number {
   return remainder < 0 ? remainder + span : remainder;
 }
 
+/**
+ * RHBH bend (aim 0 = +x, +y = höger).
+ * `spinMilli` decays faster than planar speed so turn→fade reads as an S-curve:
+ * - Negative turn → high-spin right
+ * - Positive fade → low-spin left
+ * - Hyzer (+): less turn, more fade / left lean
+ * - Anhyzer (−): more turn, less fade / right lean (fade floor keeps S possible)
+ */
+function rhbhBendMilli(
+  disc: DiscStats,
+  hyzerMilli: number,
+  spinMilli: number,
+): number {
+  const turnScale = clamp(1000 - Math.trunc((hyzerMilli * 700) / 1000), 200, 1800);
+  const fadeScale = clamp(1000 + Math.trunc((hyzerMilli * 700) / 1000), 450, 1800);
+  const spin = clamp(spinMilli, 0, 1000);
+  const spent = 1000 - spin;
+
+  const turnRight = Math.max(0, -disc.turn);
+  const turnLeft = Math.max(0, disc.turn);
+
+  let bend = 0;
+  bend += Math.trunc((turnRight * 36 * spin * turnScale) / (1000 * 1000));
+  bend -= Math.trunc((turnLeft * 36 * spin * turnScale) / (1000 * 1000));
+  bend -= Math.trunc((disc.fade * 32 * spent * fadeScale) / (1000 * 1000));
+
+  // Release angle lean — spin-weighted so anhyzer still allows late fade (S-curve).
+  if (hyzerMilli > 0) {
+    bend -= Math.trunc((hyzerMilli * 32 * spent) / 100_000);
+  } else if (hyzerMilli < 0) {
+    bend += Math.trunc((-hyzerMilli * 32 * spin) / 100_000);
+  }
+  return bend;
+}
+
 export function simulateThrow(input: ThrowInput): Flight {
   const power = clamp(Math.round(input.power), 0, 100);
   const hyzerMilli = clamp(Math.round(input.hyzer * 1000), -1000, 1000);
@@ -71,6 +112,10 @@ export function simulateThrow(input: ThrowInput): Flight {
   let vz = 900 + Math.trunc((noseMilli * 480) / 1000);
   let heading = mod(Math.round(input.aimDegrees), 360) * 256;
   let speed = launch;
+  // Spin decays faster than drag so fade arrives mid-flight (readable RHBH S-curve).
+  // Faster discs keep spin a touch longer (more high-speed turn before fade).
+  let spinMilli = 1000 + clamp(input.disc.speed - 2, 0, 8) * 8;
+  spinMilli = clamp(spinMilli, 1000, 1100);
   const windDelta = windFpDelta(input.wind);
   const samples: FlightSample[] = [];
 
@@ -85,17 +130,11 @@ export function simulateThrow(input: ThrowInput): Flight {
   push();
 
   for (let tick = 0; tick < MAX_TICKS; tick += 1) {
-    const early = speed;
     const late = launch - speed;
-    let bend = 0;
-    bend += Math.trunc((-input.disc.turn * 18 * early) / launch);
-    bend -= Math.trunc((input.disc.fade * 14 * late) / launch);
-    if (hyzerMilli > 0) {
-      bend -= Math.trunc((hyzerMilli * 220 * late) / (launch * 1000));
-    } else if (hyzerMilli < 0) {
-      bend += Math.trunc((-hyzerMilli * 300 * early) / (launch * 1000));
-    }
-    heading += bend;
+    heading += rhbhBendMilli(input.disc, hyzerMilli, spinMilli);
+    // Hyzer holds spin longer (more fade authority); anhyzer dumps spin into turn.
+    const spinDrag = hyzerMilli >= 0 ? 980 - Math.trunc((hyzerMilli * 4) / 1000) : 974;
+    spinMilli = Math.max(0, Math.trunc((spinMilli * spinDrag) / 1000));
 
     const deg = mod(Math.trunc(heading / 256), 360);
     x += Math.trunc((speed * cos1024(deg)) / 1024) + windDelta.x;
@@ -156,15 +195,26 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
 
   let treeLanding: { x: number; y: number } | undefined;
   if (outcome !== "basket" && field?.trees) {
-    const hit = findTreeHit(samples, field.trees);
+    const canopies = flightCanopyTrees(field.trees);
+    const hit = findTreeHit(kept, canopies);
     if (hit) {
-      kept = samples.slice(0, hit.sampleIndex + 1);
-      outcome = "tree";
-      // Drop just outside the canopy so the next throw is not born inside the same tree.
-      treeLanding = lieOutsideTree(
-        { x: kept.at(-1)?.x ?? hit.tree.x, y: kept.at(-1)?.y ?? hit.tree.y },
-        hit.tree,
+      const prev = kept[Math.max(0, hit.sampleIndex - 1)] ?? kept[0]!;
+      const curr = kept[hit.sampleIndex] ?? prev;
+      const hitZ = Math.max(
+        0,
+        Math.round(prev.z + (curr.z - prev.z) * hit.t),
       );
+      const contact: FlightSample = {
+        x: hit.point.x,
+        y: hit.point.y,
+        z: hitZ,
+      };
+      // Bounce-stop: short outward settle so the path reads as a hit, not a clip.
+      const lie = treeBounceLie(hit.point, hit.tree, canopies);
+      const bounce: FlightSample = { x: lie.x, y: lie.y, z: 0 };
+      kept = [...kept.slice(0, hit.sampleIndex), contact, bounce];
+      outcome = "tree";
+      treeLanding = lie;
     }
   }
 
@@ -192,6 +242,16 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
   };
   if (obCrossing && outcome === "ob") flight.obCrossing = obCrossing;
   return flight;
+}
+
+function treeBounceLie(
+  hit: { x: number; y: number },
+  tree: TreeCircle,
+  canopies: ReadonlyArray<TreeCircle>,
+): { x: number; y: number } {
+  const bounced = lieOutsideTree(hit, tree, 18);
+  const freed = pushOutOfTrees(bounced, canopies.map((c) => ({ ...c, r: c.r + 1 })));
+  return { x: Math.round(freed.x), y: Math.round(freed.y) };
 }
 
 /**
