@@ -30,8 +30,10 @@ async function waitForLobby(page: Page): Promise<void> {
 async function startPractice(page: Page): Promise<void> {
   await waitForLobby(page);
   await focusGame(page);
-  // Esc back to home if a prior lobby tap opened join/room; 1 = SPELA ÖVNING.
+  // Esc back to home if a prior lobby tap opened join/room/play; 1 = SPELA BANA, 1 = ÖVNING.
   await tapKey(page, "Escape");
+  await page.waitForTimeout(80);
+  await tapKey(page, "1");
   await page.waitForTimeout(80);
   await tapKey(page, "1");
   await waitForPix(page);
@@ -120,8 +122,8 @@ test.describe("practice / Front9 smoke", () => {
     await focusGame(page);
     await page.screenshot({ path: `${LOBBY_SHOT_DIR}/01-lobby-home.png`, fullPage: true });
     // Room shot via keys (canvas hit-tests drift when FIREBASE RUM is on).
-    // 5 = SKAPA RUM (home: practice/jarva/skog/back18/create/join)
-    await tapKey(page, "5");
+    // 2 = SKAPA RUM (home: play/create/join)
+    await tapKey(page, "2");
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${LOBBY_SHOT_DIR}/02-lobby-room.png`, fullPage: true });
     await tapKey(page, "Escape");

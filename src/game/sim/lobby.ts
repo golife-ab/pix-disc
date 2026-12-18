@@ -12,9 +12,12 @@ export const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export type CourseChoice = CatalogCourseId;
 export { COURSE_CHOICES };
 
-export type LobbyScreen = "home" | "join" | "room";
+export type LobbyScreen = "home" | "play" | "join" | "room";
 
-export type HomeItem = "practice" | "jarva" | "skog" | "back18" | "create" | "join";
+export type HomeItem = "play" | "create" | "join";
+
+/** Banor i Spela bana-undermenyn, plus TILLBAKA. */
+export type PlayItem = CourseChoice | "back";
 
 export type LobbyNetwork = "local" | "rtdb";
 
@@ -28,22 +31,22 @@ export type LaunchSeat = {
   name: string;
 };
 
-export const HOME_ITEMS: readonly HomeItem[] = [
-  "practice",
-  "jarva",
-  "skog",
-  "back18",
-  "create",
-  "join",
-];
+export const HOME_ITEMS: readonly HomeItem[] = ["play", "create", "join"];
 
 export const HOME_LABELS: Record<HomeItem, string> = {
-  practice: "SPELA ÖVNING",
-  jarva: "SPELA FRONT9",
-  skog: "SPELA SKOG",
-  back18: "SPELA 10–27",
+  play: "SPELA BANA",
   create: "SKAPA RUM",
   join: "GÅ MED",
+};
+
+export const PLAY_ITEMS: readonly PlayItem[] = [...COURSE_CHOICES, "back"];
+
+export const PLAY_LABELS: Record<PlayItem, string> = {
+  practice: "ÖVNING",
+  "jarva-front9": "FRONT9",
+  skogsbana: "SKOG",
+  "jarva-back18": "10–27",
+  back: "TILLBAKA",
 };
 
 export const COURSE_LABELS: Record<CourseChoice, string> = {
@@ -153,8 +156,29 @@ export function homeItemAt(cursor: number): HomeItem {
   return HOME_ITEMS[wrapIndex(cursor, HOME_ITEMS.length)]!;
 }
 
+export function playItemAt(cursor: number): PlayItem {
+  return PLAY_ITEMS[wrapIndex(cursor, PLAY_ITEMS.length)]!;
+}
+
 export function roomItemAt(cursor: number): RoomItem {
   return ROOM_ITEMS[wrapIndex(cursor, ROOM_ITEMS.length)]!;
+}
+
+function screenItemCount(screen: LobbyScreen): number {
+  switch (screen) {
+    case "home":
+      return HOME_ITEMS.length;
+    case "play":
+      return PLAY_ITEMS.length;
+    case "room":
+      return ROOM_ITEMS.length;
+    case "join":
+      return 0;
+    default: {
+      const _exhaustive: never = screen;
+      throw new Error(`Okänd lobby: ${_exhaustive}`);
+    }
+  }
 }
 
 export function generateRoomCode(random: () => number): string {
@@ -181,7 +205,8 @@ export function isRoomCode(raw: string): boolean {
 
 export function moveLobbyCursor(state: LobbyState, delta: number): LobbyState {
   if (state.screen === "join") return state;
-  const span = state.screen === "home" ? HOME_ITEMS.length : ROOM_ITEMS.length;
+  const span = screenItemCount(state.screen);
+  if (span <= 0) return state;
   return { ...state, cursor: wrapIndex(state.cursor + delta, span) };
 }
 
@@ -224,8 +249,13 @@ export function joinCodeSlots(joinCode: string): string[] {
 
 export function setLobbyCursor(state: LobbyState, cursor: number): LobbyState {
   if (state.screen === "join") return state;
-  const span = state.screen === "home" ? HOME_ITEMS.length : ROOM_ITEMS.length;
+  const span = screenItemCount(state.screen);
+  if (span <= 0) return state;
   return { ...state, cursor: wrapIndex(cursor, span) };
+}
+
+export function openPlay(state: LobbyState): LobbyState {
+  return { ...state, screen: "play", cursor: 0, joinError: null, room: null };
 }
 
 export function openJoin(state: LobbyState): LobbyState {
@@ -351,6 +381,8 @@ export async function confirmLobby(
   switch (state.screen) {
     case "home":
       return confirmHome(state, random, backend);
+    case "play":
+      return confirmPlay(state);
     case "join":
       return confirmJoin(state, backend);
     case "room":
@@ -369,14 +401,8 @@ async function confirmHome(
 ): Promise<LobbyConfirm> {
   const item = homeItemAt(state.cursor);
   switch (item) {
-    case "practice":
-      return { type: "launch", state, launch: launchSolo("practice") };
-    case "jarva":
-      return { type: "launch", state, launch: launchSolo("jarva-front9") };
-    case "skog":
-      return { type: "launch", state, launch: launchSolo("skogsbana") };
-    case "back18":
-      return { type: "launch", state, launch: launchSolo("jarva-back18") };
+    case "play":
+      return { type: "stay", state: openPlay(state) };
     case "create": {
       try {
         const code = generateRoomCode(random);
@@ -400,6 +426,23 @@ async function confirmHome(
     default: {
       const _exhaustive: never = item;
       throw new Error(`Okänd meny: ${_exhaustive}`);
+    }
+  }
+}
+
+function confirmPlay(state: LobbyState): LobbyConfirm {
+  const item = playItemAt(state.cursor);
+  switch (item) {
+    case "back":
+      return { type: "stay", state: leaveToHome(state) };
+    case "practice":
+    case "jarva-front9":
+    case "skogsbana":
+    case "jarva-back18":
+      return { type: "launch", state, launch: launchSolo(item) };
+    default: {
+      const _exhaustive: never = item;
+      throw new Error(`Okänd bana: ${_exhaustive}`);
     }
   }
 }
