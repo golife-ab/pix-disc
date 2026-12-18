@@ -130,11 +130,11 @@ describe("firebase-lobby", () => {
       seats.push(room.seats.map((seat) => (seat.empty ? "LEDIG" : seat.name)).join("+"));
     });
 
-    expect(seats.at(-1)).toBe("Anton+LEDIG");
+    expect(seats.at(-1)).toBe("Anton+LEDIG+LEDIG+LEDIG");
 
     const joined = await backend.join({ code: "XXBV", uid: "u2", playerName: "Kim" });
     expect("room" in joined).toBe(true);
-    expect(seats.at(-1)).toBe("Anton+Kim");
+    expect(seats.at(-1)).toBe("Anton+Kim+LEDIG+LEDIG");
 
     const raw = await client.get(roomPath("XXBV"));
     const snap = roomFromSnapshot("XXBV", raw, "u1");
@@ -152,6 +152,7 @@ describe("firebase-lobby", () => {
       courseId: "practice",
       code: "ABCD",
     });
+    expect(hostRoom.seats).toHaveLength(4);
     expect(hostRoom.seats[1]?.empty).toBe(true);
 
     const seen: string[] = [];
@@ -165,5 +166,36 @@ describe("firebase-lobby", () => {
     expect(seen.at(-1)).toBe("Kim");
 
     stop();
+  });
+
+  test("RTDB-rum tar emot fyra spelare och femte nekas", async () => {
+    const client = createMemoryRtdb();
+    const backend = createRtdbLobbyBackend(client, () => "t");
+    await backend.create({
+      hostUid: "u1",
+      hostName: "Anton",
+      courseId: "practice",
+      code: "FULL",
+    });
+    for (const [uid, name] of [
+      ["u2", "Kim"],
+      ["u3", "Bo"],
+      ["u4", "Liv"],
+    ] as const) {
+      const joined = await backend.join({ code: "FULL", uid, playerName: name });
+      expect("room" in joined).toBe(true);
+    }
+    const raw = await client.get(roomPath("FULL"));
+    const snap = roomFromSnapshot("FULL", raw, "u1");
+    expect(snap?.seats.map((seat) => (seat.empty ? "LEDIG" : seat.name))).toEqual([
+      "Anton",
+      "Kim",
+      "Bo",
+      "Liv",
+    ]);
+    expect(snap?.seats.every((seat) => !seat.empty)).toBe(true);
+
+    const denied = await backend.join({ code: "FULL", uid: "u5", playerName: "Eve" });
+    expect(denied).toEqual({ error: "RUMMET ÄR FULLT" });
   });
 });
