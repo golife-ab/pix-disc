@@ -1,3 +1,4 @@
+import { buildResultsSummary, rankPlayers } from "@/game/sim/round-results";
 import { describe, expect, test } from "vitest";
 import { hitHudButton } from "@/game/phaser/hudButtons";
 import { drawResultsBoard, resultsBoardButtons } from "@/game/phaser/resultsHud";
@@ -51,4 +52,25 @@ test("Järva 10–27 visar båda niohålskolumner utan överlapp", () => {
     },
   );
   expect(cells.size).toBe(18);
+});
+
+test("shows all 72 hole scores for four players on Järva 10–27", () => {
+  const holes = Array.from({ length: 18 }, (_, i) => ({ hole: i + 10, strokes: 3, par: 3 }));
+  const card = { courseId: "jarva-back18", holes, finishedAt: null };
+  const standings = rankPlayers([0, 1, 2, 3].map(i => ({
+    id: String(i), name: "A".repeat(24),
+    card: { ...card, holes: holes.map(h => ({ ...h, strokes: h.strokes + i })) },
+  })), "3");
+  const cells = new Set<string>();
+  drawResultsBoard({
+    fillStyle() {},
+    fillRect(x, y, w, h) {
+      if (w !== 1 || h !== 1 || y < 76 || y >= 220 || x < 206 || x >= 426) return;
+      cells.add(Math.floor((y - 76) / 36) + "/" + Math.floor((x - 206) * 18 / 220));
+    },
+  }, buildResultsSummary({
+    standings, scorecard: card, courseId: "jarva-back18", roomCode: "TEST",
+    online: true, playerName: "Alex", klirrEarned: 10, personalBest: null,
+  }));
+  expect(cells.size).toBe(72);
 });
