@@ -1,5 +1,4 @@
-import { drawSkills, skillHit, UPGRADE_X } from "./skillHud";
-import { readProgress, saveProgress, SKILLS, upgrade } from "../sim/skills";
+import { LobbySkills } from "./lobbySkills";
 import { drawPlayerPreview } from "@/game/phaser/clothesHud";
 import { lookFromProfile } from "@/profile/clothes";
 import { paintModel } from "@/game/phaser/models";
@@ -19,7 +18,7 @@ import {
 import { LobbyDirectory, type Directory } from "@/cloud/lobby-directory";
 import { directoryPanel } from "./directoryHud";
 import { getLobbyBackend, lobbyNetworkLabel } from "@/cloud/lobby";
-import { promptDisplayName } from "@/cloud/name-form";
+import { promptDisplayName, promptRoomCode } from "@/cloud/name-form";
 import {
   accountPanelButtons,
   accountStatusLine,
@@ -34,12 +33,11 @@ import {
   hitHudButton,
   lobbyHomeButtons,
   lobbyJoinButtons,
-  lobbyJoinSlots,
   lobbyPlayButtons,
   lobbyRoomButtons,
 } from "@/game/phaser/hudButtons";
 import { lobbyAccountButtonBesideName, lobbyNameButton } from "@/game/phaser/nameHud";
-import { UI, VIEW_H, VIEW_W, drawWindow, strokeRect } from "@/game/phaser/pixelUi";
+import { UI, VIEW_H, VIEW_W, drawWindow, klirrChipLabel, strokeRect } from "@/game/phaser/pixelUi";
 import { pointerInView } from "@/game/phaser/pointer";
 import {
   ROOM_SEAT_CHROME,
@@ -54,10 +52,8 @@ import {
   HOME_ITEMS,
   PLAY_ITEMS,
   ROOM_ITEMS,
-  backspaceJoinCode,
   confirmLobby,
   createLobbyState,
-  cycleJoinSlot,
   homeItemAt,
   launchFromRoom,
   leaveToHome,
@@ -67,7 +63,6 @@ import {
   renameLobbyPlayer,
   roomItemAt,
   setLobbyCursor,
-  typeJoinCode,
   type CourseChoice,
   type LobbyBackend,
   type LobbyState,
@@ -75,6 +70,7 @@ import {
 } from "@/game/sim/lobby";
 import { applyLobbyResume, type LobbyResume } from "@/game/sim/lobby-resume";
 import {
+  LOBBY_LABEL_ONLINE,
   roomNetworkStatusLabel,
   roomStatusLabel,
 } from "@/game/sim/lobby-status";
@@ -95,12 +91,11 @@ export class LobbyScene extends Phaser.Scene {
   private gfx!: Phaser.GameObjects.Graphics;
   private account: AccountSnapshot = peekAccount();
   accountOpen = false;
-  private skillsOpen = false;
-  private skillCursor = 0;
+  private skills!: LobbySkills;
   private accountCursor = 0;
   private accountBusy = false;
   private accountMsg = "";
-  private renaming = false;
+  private textFormOpen = false;
   private keys!: {
     up: Phaser.Input.Keyboard.Key;
     down: Phaser.Input.Keyboard.Key;
@@ -109,7 +104,6 @@ export class LobbyScene extends Phaser.Scene {
     enter: Phaser.Input.Keyboard.Key;
     space: Phaser.Input.Keyboard.Key;
     esc: Phaser.Input.Keyboard.Key;
-    backspace: Phaser.Input.Keyboard.Key;
     one: Phaser.Input.Keyboard.Key;
     two: Phaser.Input.Keyboard.Key;
     three: Phaser.Input.Keyboard.Key;
@@ -136,11 +130,11 @@ export class LobbyScene extends Phaser.Scene {
   private previewCourseId: CourseChoice | null = null;
 
   create() {
-    this.skillsOpen = false;
     this.previewImage = null;
     this.previewCourseId = null;
     this.hydrating = true;
     this.profile = this.registry.get("profile") as Profile;
+    this.skills = new LobbySkills(this.profile.profileId);
     this.backend = getLobbyBackend();
     this.state = createLobbyState(this.profile.name || "Spelare", this.profile.profileId);
     this.cameras.main.setRoundPixels(true);
@@ -156,7 +150,6 @@ export class LobbyScene extends Phaser.Scene {
       enter: Phaser.Input.Keyboard.KeyCodes.ENTER,
       space: Phaser.Input.Keyboard.KeyCodes.SPACE,
       esc: Phaser.Input.Keyboard.KeyCodes.ESC,
-      backspace: Phaser.Input.Keyboard.KeyCodes.BACKSPACE,
       one: Phaser.Input.Keyboard.KeyCodes.ONE,
       two: Phaser.Input.Keyboard.KeyCodes.TWO,
       three: Phaser.Input.Keyboard.KeyCodes.THREE,
@@ -179,7 +172,6 @@ export class LobbyScene extends Phaser.Scene {
       "ENTER",
       "SPACE",
       "ESC",
-      "BACKSPACE",
       "ONE",
       "TWO",
       "THREE",
@@ -192,7 +184,6 @@ export class LobbyScene extends Phaser.Scene {
       "K",
       "N",
     ]);
-    keyboard.on("keydown", this.onKey, this);
     this.input.on("pointerdown", this.onPointer, this);
     const client = rtdbClient();
     this.directory = client ? new LobbyDirectory(client, data => {
@@ -207,6 +198,7 @@ export class LobbyScene extends Phaser.Scene {
     const onWake = () => {
       this.account = peekAccount();
       this.profile = this.registry.get("profile") as Profile;
+      this.skills = new LobbySkills(this.profile.profileId);
       this.draw();
     };
     this.events.on(Phaser.Scenes.Events.WAKE, onWake);
@@ -216,7 +208,6 @@ export class LobbyScene extends Phaser.Scene {
       this.directory?.close();
       stopAccountWatch();
       this.stopRoomWatch();
-      keyboard.off("keydown", this.onKey, this);
     });
     (window as unknown as { __lobby?: LobbyScene }).__lobby = this;
     this.draw();
@@ -226,6 +217,7 @@ export class LobbyScene extends Phaser.Scene {
   applyCloudProfile(profile: Profile) {
     this.profile = profile;
     this.registry.set("profile", profile);
+    this.skills = new LobbySkills(this.profile.profileId);
     this.backend = getLobbyBackend();
     this.state = {
       ...this.state,
@@ -291,35 +283,19 @@ export class LobbyScene extends Phaser.Scene {
     if (this.state.screen === "room" && this.state.room) this.startRoomWatch();
   }
 
-  private toggleSkills() {
-    this.skillsOpen = !this.skillsOpen;
-    this.input.keyboard?.resetKeys();
-    this.draw();
-  }
-
-  private raiseSkill() {
-    const id = this.profile.profileId;
-    const current = readProgress(window.localStorage, id);
-    const next = upgrade(current, SKILLS[this.skillCursor]!);
-    if (next !== current) saveProgress(window.localStorage, id, next);
+  private get playerMenuAvailable() {
+    return !this.accountOpen && (this.state.screen === "home" || this.state.screen === "join");
   }
 
   update() {
-    if (this.hydrating || this.confirming || this.accountBusy || this.renaming) return;
+    if (this.hydrating || this.confirming || this.accountBusy || this.textFormOpen) return;
     const down = Phaser.Input.Keyboard.JustDown;
-    if (down(this.keys.p) && this.state.screen === "home" && !this.accountOpen) {
-      this.toggleSkills();
-      return;
-    }
-    if (this.skillsOpen) {
-      if (down(this.keys.esc)) this.toggleSkills();
-      else if (down(this.keys.up)) this.skillCursor = (this.skillCursor + 2) % 3;
-      else if (down(this.keys.down)) this.skillCursor = (this.skillCursor + 1) % 3;
-      else if (down(this.keys.enter)) this.raiseSkill();
-      else return;
+    if (this.playerMenuAvailable && this.skills.handleKeys(this.keys)) {
+      this.input.keyboard?.resetKeys();
       this.draw();
       return;
     }
+    if (this.skills.open) return;
     if (this.accountOpen) {
       if (Phaser.Input.Keyboard.JustDown(this.keys.up)) this.moveAccount(-1);
       if (Phaser.Input.Keyboard.JustDown(this.keys.down)) this.moveAccount(1);
@@ -387,21 +363,12 @@ export class LobbyScene extends Phaser.Scene {
         this.confirm();
       }
     }
-    if (this.state.screen === "join") {
-      const index = this.numberIndex();
-      if (index !== null) {
-        this.state = cycleJoinSlot(this.state, index, 1);
-        this.draw();
-      }
+    if (down(this.keys.enter) || down(this.keys.space)) {
+      if (this.state.screen === "join") void this.enterCode();
+      else void this.confirm();
+      return;
     }
-    if (Phaser.Input.Keyboard.JustDown(this.keys.enter) || Phaser.Input.Keyboard.JustDown(this.keys.space)) {
-      this.confirm();
-    }
-    if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.back();
-    if (this.state.screen === "join" && Phaser.Input.Keyboard.JustDown(this.keys.backspace)) {
-      this.state = backspaceJoinCode(this.state);
-      this.draw();
-    }
+    if (down(this.keys.esc)) this.back();
   }
 
   private numberIndex(): number | null {
@@ -414,21 +381,7 @@ export class LobbyScene extends Phaser.Scene {
     return null;
   }
 
-  private onKey(event: KeyboardEvent) {
-    if (this.accountOpen || this.accountBusy || this.renaming) return;
-    if (this.state.screen !== "join") return;
-    if (event.key === "Backspace" || event.key === "Enter" || event.key === " ") return;
-    if (event.key.length !== 1) return;
-    this.state = typeJoinCode(this.state, event.key);
-    this.draw();
-  }
-
   private move(delta: number) {
-    if (this.state.screen === "join") {
-      this.state = cycleJoinSlot(this.state, Math.max(0, this.state.joinCode.length - 1), delta);
-      this.draw();
-      return;
-    }
     this.state = moveLobbyCursor(this.state, delta);
     this.draw();
   }
@@ -513,9 +466,23 @@ export class LobbyScene extends Phaser.Scene {
     this.applyCloudProfile(profile);
   }
 
+  private async enterCode() {
+    const code = await this.runTextForm(() => promptRoomCode(this.state.joinCode));
+    if (!code || this.state.screen !== "join") return;
+    this.state = { ...this.state, joinCode: code, joinError: null };
+    await this.confirm();
+  }
+
   private async runRename() {
-    if (this.renaming || this.accountBusy) return;
-    this.renaming = true;
+    await this.runTextForm(async () => {
+      const next = await promptDisplayName(this.state.playerName);
+      if (next) await this.applyDisplayName(next);
+    });
+  }
+
+  private async runTextForm<T>(prompt: () => Promise<T>) {
+    if (this.textFormOpen || this.accountBusy) return;
+    this.textFormOpen = true;
     const keyboard = this.input.keyboard;
     if (keyboard) {
       // The form receives keyup for the shortcut that opened it.
@@ -523,12 +490,10 @@ export class LobbyScene extends Phaser.Scene {
       keyboard.enabled = false;
     }
     try {
-      const next = await promptDisplayName(this.state.playerName);
-      if (!next) return;
-      await this.applyDisplayName(next);
+      return await prompt();
     } finally {
       if (keyboard) keyboard.enabled = true;
-      this.renaming = false;
+      this.textFormOpen = false;
       this.draw();
     }
   }
@@ -572,7 +537,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private async confirm() {
-    if (this.hydrating || this.confirming || this.accountOpen || this.renaming) return;
+    if (this.hydrating || this.confirming || this.accountOpen || this.textFormOpen) return;
     this.confirming = true;
     try {
       // SKAPA RUM / join-submit: auto Spelare-XXXX so keys never wait on NAMN modal.
@@ -654,7 +619,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   get roomBusy() {
-    return this.confirming || this.hydrating || this.renaming;
+    return this.confirming || this.hydrating || this.textFormOpen;
   }
 
   async chooseRoomCourse(courseId: CourseChoice) {
@@ -700,21 +665,11 @@ export class LobbyScene extends Phaser.Scene {
   private onPointer(pointer: Phaser.Input.Pointer) {
     const at = pointerInView(this.game.canvas, pointer.event);
     if (!at) return;
-    if (this.hydrating || this.accountBusy || this.renaming || this.confirming) return;
-    if (this.state.screen === "home" && !this.accountOpen) {
-      const hit = skillHit(at.x, at.y, this.skillsOpen, true);
-      if (hit === "toggle") {
-        this.toggleSkills();
-        return;
-      }
-      if (this.skillsOpen) {
-        if (hit) {
-          this.skillCursor = SKILLS.indexOf(hit);
-          if (at.x >= UPGRADE_X) this.raiseSkill();
-          this.draw();
-        }
-        return;
-      }
+    if (this.hydrating || this.accountBusy || this.textFormOpen || this.confirming) return;
+    if (this.playerMenuAvailable && this.skills.pointer(at.x, at.y)) {
+      this.input.keyboard?.resetKeys();
+      this.draw();
+      return;
     }
     const id = hitHudButton(this.buttons(), at.x, at.y);
     if (!id) return;
@@ -804,19 +759,8 @@ export class LobbyScene extends Phaser.Scene {
       this.confirm();
       return;
     }
-    if (id.startsWith("join:slot:")) {
-      const slot = Number(id.slice("join:slot:".length));
-      this.state = cycleJoinSlot(this.state, slot, 1);
-      this.draw();
-      return;
-    }
     if (id === "join:go") {
-      this.confirm();
-      return;
-    }
-    if (id === "join:erase") {
-      this.state = backspaceJoinCode(this.state);
-      this.draw();
+      void this.enterCode();
       return;
     }
     if (id === "join:back") {
@@ -846,7 +790,7 @@ export class LobbyScene extends Phaser.Scene {
         return lobbyPlayButtons(this.state);
       case "join":
         return [
-          ...[...lobbyJoinSlots(this.state), ...lobbyJoinButtons()].map(b => ({ ...b, x: b.x - 114 })),
+          ...lobbyJoinButtons(),
           ...directoryPanel(this.listings, this.directoryPage),
         ];
       case "room":
@@ -932,6 +876,10 @@ export class LobbyScene extends Phaser.Scene {
   private draw() {
     this.directory?.sync(this.state);
     this.gfx.clear();
+    if (this.skills.open) {
+      this.skills.draw(this.gfx);
+      return;
+    }
     // Solid 2 px outline around the whole word, including its diagonal corners.
     const logo = (pad: number, offset: number, color: number) => paintText({
       fillStyle: () => this.gfx.fillStyle(color, 1),
@@ -948,7 +896,7 @@ export class LobbyScene extends Phaser.Scene {
     const name = this.state.playerName.toUpperCase();
     const status = this.hydrating ? "HÄMTAR KONTO" : accountStatusLine(this.account);
     const identity = name + "  /  " + status;
-    if (!this.skillsOpen) paintTextOutlined(this.gfx, "DISCGOLF", 232, 36, UI.cream, UI.navy);
+    paintTextOutlined(this.gfx, "DISCGOLF", 232, 36, UI.cream, UI.navy);
     paintTextOutlined(this.gfx, identity, Math.round((VIEW_W - textWidth(identity)) / 2),
       49, UI.paper, UI.ink);
 
@@ -1012,16 +960,18 @@ export class LobbyScene extends Phaser.Scene {
     }
 
     drawButtons(this.gfx, this.buttons());
-    const klirr = `${this.profile.klirr} KLIRR`;
+    const klirr = klirrChipLabel(this.profile.klirr);
     const net = lobbyNetworkLabel();
     const klirrW = textWidth(klirr) + 10;
     const netW = textWidth(net) + 10;
     drawWindow(this.gfx, 4, VIEW_H - 24, klirrW, 18);
     paintText(this.gfx, klirr, 9, VIEW_H - 19, UI.rust, 1);
-    drawWindow(this.gfx, Math.round((VIEW_W - netW) / 2), VIEW_H - 24, netW, 18);
-    paintText(this.gfx, net, Math.round((VIEW_W - textWidth(net)) / 2), VIEW_H - 19, UI.navy, 1);
-    if (this.state.screen === "home" && !this.accountOpen) {
-      drawSkills(this.gfx, readProgress(window.localStorage, this.profile.profileId), this.skillsOpen, this.skillCursor, true);
+    if (net !== LOBBY_LABEL_ONLINE) {
+      drawWindow(this.gfx, Math.round((VIEW_W - netW) / 2), VIEW_H - 24, netW, 18);
+      paintText(this.gfx, net, Math.round((VIEW_W - textWidth(net)) / 2), VIEW_H - 19, UI.rust);
+    }
+    if (this.playerMenuAvailable) {
+      this.skills.draw(this.gfx);
     }
   }
 

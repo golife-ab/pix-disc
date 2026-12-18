@@ -217,41 +217,14 @@ export function moveLobbyCursor(state: LobbyState, delta: number): LobbyState {
   return { ...state, cursor: wrapIndex(state.cursor + delta, span) };
 }
 
-export function typeJoinCode(state: LobbyState, ch: string): LobbyState {
-  if (state.screen !== "join") return state;
-  const letter = normalizeRoomCode(ch);
-  if (!letter) return state;
-  return {
-    ...state,
-    joinCode: normalizeRoomCode(state.joinCode + letter),
-    joinError: null,
-  };
-}
-
-export function backspaceJoinCode(state: LobbyState): LobbyState {
-  if (state.screen !== "join") return state;
-  return { ...state, joinCode: state.joinCode.slice(0, -1), joinError: null };
-}
-
-/** Click a code slot to cycle letters when you are not typing. */
-export function cycleJoinSlot(state: LobbyState, slot: number, delta: number): LobbyState {
-  if (state.screen !== "join") return state;
-  const index = wrapIndex(slot, ROOM_CODE_LEN);
-  const chars = [...state.joinCode];
-  const padded = chars.length <= index;
-  while (chars.length <= index) chars.push(ROOM_ALPHABET[0]!);
-  if (!padded) {
-    const current = chars[index]!;
-    const alpha = Math.max(0, ROOM_ALPHABET.indexOf(current));
-    chars[index] = ROOM_ALPHABET[wrapIndex(alpha + delta, ROOM_ALPHABET.length)]!;
+// Do not silently drop invalid characters or join a different room by truncating a paste.
+export function parseRoomCode(raw: string) {
+  const trimmed = raw.trim();
+  const code = trimmed.toUpperCase();
+  if (trimmed.length !== ROOM_CODE_LEN || !/^[a-zA-Z]+$/.test(trimmed) || !isRoomCode(code)) {
+    return { ok: false, message: "Ange fyra bokstäver A–Z, utan I eller O." } as const;
   }
-  return { ...state, joinCode: chars.join(""), joinError: null };
-}
-
-export function joinCodeSlots(joinCode: string): string[] {
-  const chars = [...joinCode];
-  while (chars.length < ROOM_CODE_LEN) chars.push("-");
-  return chars.slice(0, ROOM_CODE_LEN);
+  return { ok: true, code } as const;
 }
 
 export function setLobbyCursor(state: LobbyState, cursor: number): LobbyState {
