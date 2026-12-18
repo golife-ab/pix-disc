@@ -27,7 +27,7 @@ type LobbyE2e = {
   roomStatus: string | null;
   courseId: string | null;
   confirming: boolean;
-  seats: Array<{ uid: string | null; name: string; empty: boolean; you: boolean }>;
+  seats: Array<{ uid: string | null; name: string; empty: boolean; ready: boolean; you: boolean }>;
   joinError: string | null;
 };
 
@@ -254,6 +254,12 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     await expect.poll(async () => (await readLobby(host)).confirming).toBe(false);
     await tapKey(host, "1");
 
+    expect((await readLobby(host)).screen).toBe("room");
+    await tapKey(host, "r");
+    await expect.poll(async () => (await readLobby(guest)).seats.filter(s => s.ready).length).toBe(1);
+    expect((await readLobby(guest)).screen).toBe("room");
+    await focusGame(guest);
+    await tapKey(guest, "r");
     await waitForPix(host);
     await waitForPix(guest);
     await focusGame(host);
@@ -314,25 +320,12 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     await tapKey(guest, "Escape");
     await expect.poll(async () => (await readOnline(host)).remoteBags).toEqual(["worn"]);
 
-    // Shop K round-trip from online hole (sleep practice → Escape wakes).
+    // No shop shortcut during the round.
     await focusGame(host);
     await tapKey(host, "k");
-    await expect
-      .poll(async () => (await readOnline(host)).sleeping, { timeout: 10_000 })
-      .toBe(true);
-    await expect.poll(async () => (await readOnline(guest)).remoteSeatUids).toEqual([]);
-    await shot(host, "09-host-shop.png");
-    await tapKey(host, "Escape");
-    await expect
-      .poll(async () => {
-        const snap = await readOnline(host);
-        return snap.mode === "walk" && snap.sleeping === false && snap.sceneActive === true;
-      }, { timeout: 10_000 })
-      .toBe(true);
-    await expect.poll(async () => (await readOnline(guest)).remoteSeatUids).toContain(hostOnline.youUid);
-    await shot(host, "10-host-shop-return.png");
+    expect((await readOnline(host)).sleeping).toBe(false);
+    expect((await readOnline(host)).sceneActive).toBe(true);
 
-    // Synced throw: active player throws; other sees throw / stroke update.
     const freshHost = await readOnline(host);
     const freshGuest = await readOnline(guest);
     const throwerIsHost = freshHost.activePlayerId === freshHost.youUid;

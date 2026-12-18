@@ -12,9 +12,12 @@ import {
   connectGoogle,
   hydrateCloudProfile,
   peekAccount,
+  rtdbClient,
   watchAccount,
   persistProfile,
 } from "@/cloud/firebase-client";
+import { LobbyDirectory, type Directory } from "@/cloud/lobby-directory";
+import { directoryPanel } from "./directoryHud";
 import { getLobbyBackend, lobbyNetworkLabel } from "@/cloud/lobby";
 import { promptDisplayName } from "@/cloud/name-form";
 import {
@@ -85,6 +88,9 @@ import { type Profile } from "@/profile/profile";
 export class LobbyScene extends Phaser.Scene {
   private profile!: Profile;
   private backend!: LobbyBackend;
+  private directory?: LobbyDirectory;
+  private listings: Directory | null = null;
+  private directoryPage = 0;
   private state!: LobbyState;
   private gfx!: Phaser.GameObjects.Graphics;
   private account: AccountSnapshot = peekAccount();
@@ -188,20 +194,29 @@ export class LobbyScene extends Phaser.Scene {
     ]);
     keyboard.on("keydown", this.onKey, this);
     this.input.on("pointerdown", this.onPointer, this);
+    const client = rtdbClient();
+    this.directory = client ? new LobbyDirectory(client, data => {
+      this.listings = data;
+      this.directoryPage = 0;
+      if (this.state.screen === "join" && this.sys.isActive()) this.draw();
+    }) : undefined;
     const stopAccountWatch = watchAccount(account => {
       this.account = account;
       if (this.sys.isActive()) this.draw();
     });
+    const onWake = () => {
+      this.account = peekAccount();
+      this.profile = this.registry.get("profile") as Profile;
+      this.draw();
+    };
+    this.events.on(Phaser.Scenes.Events.WAKE, onWake);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.WAKE, onWake);
+      this.input.off("pointerdown", this.onPointer, this);
+      this.directory?.close();
       stopAccountWatch();
       this.stopRoomWatch();
       keyboard.off("keydown", this.onKey, this);
-    });
-    this.events.on(Phaser.Scenes.Events.WAKE, () => {
-      this.account = peekAccount();
-      // Shop sleeps lobby — keep room watch + UI; refresh wallet after buys.
-      this.profile = this.registry.get("profile") as Profile;
-      this.draw();
     });
     (window as unknown as { __lobby?: LobbyScene }).__lobby = this;
     this.draw();
@@ -244,6 +259,7 @@ export class LobbyScene extends Phaser.Scene {
       seats: (room?.seats ?? []).map((seat) => ({
         uid: seat.uid,
         name: seat.name,
+        ready: seat.ready,
         empty: seat.empty,
         you: seat.you,
       })),
@@ -550,6 +566,7 @@ export class LobbyScene extends Phaser.Scene {
       return;
     }
     this.stopRoomWatch();
+    if (this.waitingRoom) void this.backend.leave?.(this.waitingRoom, this.state.playerUid).catch(() => undefined);
     this.state = leaveToHome(this.state);
     this.draw();
   }
@@ -617,6 +634,13 @@ export class LobbyScene extends Phaser.Scene {
         return;
       }
       this.draw();
+    }, () => {
+      if (this.waitingRoom?.code !== code) return;
+      this.stopRoomWatch();
+      this.state = { ...leaveToHome(this.state), joinError: "GRUPPEN STÄNGDES" };
+      this.scene.stop("shop");
+      this.scene.stop("clubhouse");
+      this.scene.wake();
     });
   }
 
@@ -649,7 +673,13 @@ export class LobbyScene extends Phaser.Scene {
     }
   }
 
-  async roomAction(action: "start" | "guest" | "back" | "name") {
+  setLocalReady(ready: boolean) {
+    const room = this.waitingRoom;
+    if (room?.network !== "local") return;
+    this.state = { ...this.state, room: { ...room, seats: room.seats.map(s => s.you ? { ...s, ready } : s) } };
+  }
+
+  async roomAction(action: "start" | "back" | "name") {
     if (!this.waitingRoom || this.roomBusy) return;
     if (action === "back") return this.back();
     if (action === "name") return this.runRename();
@@ -721,6 +751,16 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private click(id: string) {
+    if (id.startsWith("group:")) {
+      this.state = { ...this.state, joinCode: id.slice(6) };
+      void this.confirm();
+      return;
+    }
+    if (id.startsWith("directory:")) {
+      this.directoryPage += id === "directory:prev" ? -1 : 1;
+      this.draw();
+      return;
+    }
     if (id === "name") {
       void this.runRename();
       return;
@@ -805,7 +845,10 @@ export class LobbyScene extends Phaser.Scene {
       case "play":
         return lobbyPlayButtons(this.state);
       case "join":
-        return [...lobbyJoinSlots(this.state), ...lobbyJoinButtons()];
+        return [
+          ...[...lobbyJoinSlots(this.state), ...lobbyJoinButtons()].map(b => ({ ...b, x: b.x - 114 })),
+          ...directoryPanel(this.listings, this.directoryPage),
+        ];
       case "room":
         return [
           ...lobbyRoomButtons(this.state),
@@ -887,6 +930,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   private draw() {
+    this.directory?.sync(this.state);
     this.gfx.clear();
     // Solid 2 px outline around the whole word, including its diagonal corners.
     const logo = (pad: number, offset: number, color: number) => paintText({
@@ -904,7 +948,7 @@ export class LobbyScene extends Phaser.Scene {
     const name = this.state.playerName.toUpperCase();
     const status = this.hydrating ? "HÄMTAR KONTO" : accountStatusLine(this.account);
     const identity = name + "  /  " + status;
-    if (!this.skillsOpen) paintTextOutlined(this.gfx, "BARA VÄNNER", 223, 36, UI.cream, UI.navy);
+    if (!this.skillsOpen) paintTextOutlined(this.gfx, "DISCGOLF", 232, 36, UI.cream, UI.navy);
     paintTextOutlined(this.gfx, identity, Math.round((VIEW_W - textWidth(identity)) / 2),
       49, UI.paper, UI.ink);
 
@@ -929,10 +973,9 @@ export class LobbyScene extends Phaser.Scene {
           break;
         case "join":
           this.hideCoursePreview();
-          drawWindow(this.gfx, 120, 72, 272, 108);
-          paintText(this.gfx, "RUMSKOD  KLICKA ELLER SKRIV", 136, 84, UI.ink, 1);
+          directoryPanel(this.listings, this.directoryPage, this.gfx);
           if (this.state.joinError) {
-            paintText(this.gfx, this.state.joinError, 136, 186, UI.rust, 1);
+            paintText(this.gfx, this.state.joinError, 18, 171, UI.rust, 1);
           }
           break;
         case "room":

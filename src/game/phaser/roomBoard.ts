@@ -37,7 +37,7 @@ export function drawRoomHeader(g: PixelGfx, room: LobbyRoom, message: string | n
   const count = room.seats.filter(s => !s.empty).length;
   drawWindow(g, 6, 5, 500, 26);
   paintText(g, "RUM " + room.code, 16, 15, UI.rust);
-  paintText(g, count + "/" + room.seats.length + " SPELARE", 90, 15, UI.navy);
+  paintText(g, room.seats.filter(s => !s.empty && s.ready).length + "/" + count + " REDO", 90, 15, UI.navy);
   paintText(g, "BANA  " + COURSE_LABELS[room.courseId].replace("–", "-"), 188, 15, UI.ink);
-  paintText(g, message || (room.host ? "DU ÄR VÄRD" : "VÄNTAR PÅ VÄRDEN"), 343, 15, UI.rust);
+  paintText(g, message || (room.host ? "DU ÄR VÄRD" : "R  MARKERA REDO"), 343, 15, UI.rust);
 }
