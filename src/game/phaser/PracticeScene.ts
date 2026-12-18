@@ -1,4 +1,4 @@
-import { paintWornBag } from "./models";
+import { paintWornBag, paintGroundBag, bagOnGround } from "./models";
 import Phaser from "phaser";
 import { getIdToken, persistProfile } from "@/cloud/firebase-client";
 import { promptDisplayName } from "@/cloud/name-form";
@@ -35,7 +35,7 @@ import {
   captureThrowReplay,
   type ThrowReplay,
 } from "@/game/sim/throw-replay";
-import { type BagDisc } from "@/content/discs";
+import { bagDiscs, type BagDisc } from "@/content/discs";
 import { resolveFlightRest } from "@/game/sim/flight-resolve";
 import {
   classifyRemoteThrow,
@@ -69,7 +69,9 @@ import {
 import type { LaunchConfig } from "@/game/sim/lobby";
 import { lobbyResumeHome } from "@/game/sim/lobby-resume";
 import { resultsLaunchFromRound } from "@/game/sim/round-results";
-import { simulateThrow, type Flight } from "@/game/sim/flight";
+import { drawSkills, skillHit } from "./skillHud";
+import { readProgress, saveProgress, holeXp, upgrade, SKILLS, release, INITIAL, powerLimit, type Progress } from "../sim/skills";
+import { isPutt, puttPower, simulateThrow, type Flight } from "@/game/sim/flight";
 import { pushOutOfTrees, trunkRadiusCm } from "@/game/sim/trees";
 import { cos1024, sin1024 } from "@/game/sim/trig";
 import { type HoleState } from "@/game/sim/hole";
@@ -202,11 +204,14 @@ import type { Profile } from "@/profile/profile";
 const VIEW_W = 512;
 const VIEW_H = 288;
 const WALK_CM_PER_SEC = 1400;
+const DISC_KEYS = ["one", "two", "three", "four", "five", "six", "seven"] as const;
 
 type Mode = "walk" | "aim" | "power" | "fly" | "clothes" | "bag";
 type BagReturnMode = "walk" | "aim" | "power";
 
 type RemoteFlight = {
+  discId: BagDisc["id"];
+  hyzer: number;
   id: string;
   playerId: string;
   flight: Flight;
@@ -220,6 +225,8 @@ type RemoteFlight = {
 type RemoteFlightVisual = {
   disc: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
+  texture: Phaser.Textures.CanvasTexture;
+  paintedKey: string;
 };
 
 type RemoteSeatVisual = {
@@ -254,6 +261,10 @@ export class PracticeScene extends Phaser.Scene {
   private aim = 0;
   private hyzer = 0;
   private nose = 0;
+  private progress: Progress = INITIAL;
+  private skillsOpen = false;
+  private skillCursor = 0;
+  private roundXp = 0;
   private power = 0;
   private powerStartedAt = 0;
   private flight: Flight | null = null;
@@ -336,6 +347,10 @@ export class PracticeScene extends Phaser.Scene {
     one: Phaser.Input.Keyboard.Key;
     two: Phaser.Input.Keyboard.Key;
     three: Phaser.Input.Keyboard.Key;
+    four: Phaser.Input.Keyboard.Key;
+    five: Phaser.Input.Keyboard.Key;
+    six: Phaser.Input.Keyboard.Key;
+    seven: Phaser.Input.Keyboard.Key;
     b: Phaser.Input.Keyboard.Key;
     o: Phaser.Input.Keyboard.Key;
     h: Phaser.Input.Keyboard.Key;
@@ -348,6 +363,7 @@ export class PracticeScene extends Phaser.Scene {
     n: Phaser.Input.Keyboard.Key;
     f: Phaser.Input.Keyboard.Key;
     m: Phaser.Input.Keyboard.Key;
+    p: Phaser.Input.Keyboard.Key;
     r: Phaser.Input.Keyboard.Key;
   };
   private padArmed = false;
@@ -385,6 +401,9 @@ export class PracticeScene extends Phaser.Scene {
     this.lastThrowReplay = null;
     this.replaying = false;
     this.profile = this.registry.get("profile") as Profile;
+    this.progress = readProgress(window.localStorage, this.profile.profileId);
+    this.skillsOpen = false;
+    this.roundXp = 0;
     const launch = this.registry.get("launch") as LaunchConfig | undefined;
     this.course = resolveCourseDef(
       (this.registry.get("courseId") as string | undefined) ?? launch?.courseId,
@@ -451,8 +470,7 @@ export class PracticeScene extends Phaser.Scene {
       this.rosterNames = launch?.guest ? [playerName, "Gäst"] : [playerName];
       this.rosterIds = null;
     }
-    this.bag = starterBagState(this.profile.discSlot);
-    this.selectedDisc = selectedDisc(this.bag);
+    this.setBag(starterBagState(this.profile.discSlot, bagDiscs(this.profile.owned)));
     this.keys = keyboard.addKeys({
       up: Phaser.Input.Keyboard.KeyCodes.UP,
       down: Phaser.Input.Keyboard.KeyCodes.DOWN,
@@ -465,6 +483,10 @@ export class PracticeScene extends Phaser.Scene {
       one: Phaser.Input.Keyboard.KeyCodes.ONE,
       two: Phaser.Input.Keyboard.KeyCodes.TWO,
       three: Phaser.Input.Keyboard.KeyCodes.THREE,
+      four: Phaser.Input.Keyboard.KeyCodes.FOUR,
+      five: Phaser.Input.Keyboard.KeyCodes.FIVE,
+      six: Phaser.Input.Keyboard.KeyCodes.SIX,
+      seven: Phaser.Input.Keyboard.KeyCodes.SEVEN,
       b: Phaser.Input.Keyboard.KeyCodes.B,
       o: Phaser.Input.Keyboard.KeyCodes.O,
       h: Phaser.Input.Keyboard.KeyCodes.H,
@@ -477,6 +499,7 @@ export class PracticeScene extends Phaser.Scene {
       n: Phaser.Input.Keyboard.KeyCodes.N,
       f: Phaser.Input.Keyboard.KeyCodes.F,
       m: Phaser.Input.Keyboard.KeyCodes.M,
+      p: Phaser.Input.Keyboard.KeyCodes.P,
       r: Phaser.Input.Keyboard.KeyCodes.R,
     }) as PracticeScene["keys"];
     keyboard.addCapture([
@@ -491,6 +514,10 @@ export class PracticeScene extends Phaser.Scene {
       "ONE",
       "TWO",
       "THREE",
+      "FOUR",
+      "FIVE",
+      "SIX",
+      "SEVEN",
       "B",
       "O",
       "H",
@@ -538,6 +565,7 @@ export class PracticeScene extends Phaser.Scene {
     this.events.on(Phaser.Scenes.Events.WAKE, () => {
       // Shop sleeps practice — restore wallet/clothes after buys, republish course presence.
       this.profile = this.registry.get("profile") as Profile;
+      this.setBag({ ...this.bag, discs: bagDiscs(this.profile.owned) });
       this.paintCurrentPlayer();
       this.publishLocalPresence(true);
     });
@@ -627,9 +655,31 @@ export class PracticeScene extends Phaser.Scene {
     });
   }
 
+  private updateProgress(next: Progress) {
+    this.progress = next;
+    saveProgress(window.localStorage, this.profile.profileId, next);
+  }
+
+  private toggleSkills() {
+    this.skillsOpen = !this.skillsOpen;
+    this.padArmed = false;
+    this.input.keyboard?.resetKeys();
+  }
+
   update(time: number, delta: number) {
     const dt = delta / 1000;
     if (this.renaming) return;
+    if (Phaser.Input.Keyboard.JustDown(this.keys.p) && this.mode === "walk") this.toggleSkills();
+    if (this.skillsOpen) {
+      const down = Phaser.Input.Keyboard.JustDown;
+      if (down(this.keys.esc)) this.toggleSkills();
+      else if (down(this.keys.up)) this.skillCursor = (this.skillCursor + 2) % 3;
+      else if (down(this.keys.down)) this.skillCursor = (this.skillCursor + 1) % 3;
+      else if (down(this.keys.enter)) this.updateProgress(upgrade(this.progress, SKILLS[this.skillCursor]!));
+      this.advanceRemoteFlights(time);
+      this.drawHud(time);
+      return;
+    }
     if (Phaser.Input.Keyboard.JustDown(this.keys.esc)) this.onEsc();
     if (this.mode === "walk" && Phaser.Input.Keyboard.JustDown(this.keys.c)) {
       this.dispatchClothes({ type: "open" });
@@ -735,13 +785,12 @@ export class PracticeScene extends Phaser.Scene {
     const ctx = this.playerCanvas.getContext("2d");
     if (!ctx) return;
     const colors = resolveClothes(lookFromProfile(this.profile));
-    paintPlayer(ctx, this.pose, colors, this.playerFrame);
-    paintWornBag(ctx, this.pose, this.profile.bagSlots);
+    paintPlayer(ctx, this.pose, { ...colors, checkingBag: this.mode === "bag" }, this.playerFrame);
+    if (!bagOnGround(this.mode)) paintWornBag(ctx, this.pose, this.profile.bagSlots);
     this.playerTexture.refresh();
   }
 
-  private applyDiscView(view: DiscView) {
-    const mold = this.selectedDisc.id;
+  private applyDiscView(view: DiscView, mold = this.selectedDisc.id) {
     const key = `${mold}:${view.tilt}:${String(view.spin)}:${String(view.headingDeg)}`;
     if (key === this.paintedDiscKey) {
       resetDiscSpriteRotation(this.disc, this.heldDisc);
@@ -763,9 +812,10 @@ export class PracticeScene extends Phaser.Scene {
         return this.pose === "side" ? "windup" : "hold";
       case "fly":
         return this.pose === "side" ? "release" : "idle";
+      case "bag":
+        return "idle";
       case "walk":
       case "clothes":
-      case "bag":
         if (this.walkClock > 0) return walkFrameAt(this.walkClock);
         return this.bag.holding ? "hold" : "idle";
       default: {
@@ -785,9 +835,12 @@ export class PracticeScene extends Phaser.Scene {
         this.facingLeft = facing.facingLeft;
         return;
       }
+      case "bag":
+        this.pose = "side";
+        this.facingLeft = this.cmToPx(this.playerX) >= 18;
+        return;
       case "walk":
       case "clothes":
-      case "bag":
         this.pose = this.walkPose;
         this.facingLeft = this.walkFacingLeft;
         return;
@@ -802,7 +855,7 @@ export class PracticeScene extends Phaser.Scene {
     const frame = this.resolvePlayerFrame();
     const flip = this.facingLeft && this.pose === "side";
     const look = lookFromProfile(this.profile);
-    const key = `${this.pose}:${flip ? "L" : "R"}:${frame}:${look.hat}:${look.hair}:${look.shirt}:${look.pants}:${look.shoes}:${this.profile.bagSlots}`;
+    const key = `${this.mode}:${this.pose}:${flip ? "L" : "R"}:${frame}:${look.hat}:${look.hair}:${look.shirt}:${look.pants}:${look.shoes}:${this.profile.bagSlots}`;
     if (key === this.paintedKey) return;
     this.paintedKey = key;
     this.playerFrame = frame;
@@ -921,12 +974,10 @@ export class PracticeScene extends Phaser.Scene {
     this.previousLie = { ...runtime.previousLie };
     this.playerX = runtime.playerX;
     this.playerY = runtime.playerY;
-    this.bag = {
-      ...starterBagState(runtime.bagSlot),
+    this.setBag({
+      ...starterBagState(runtime.bagSlot, this.bag.discs),
       holding: runtime.holding,
-      open: false,
-    };
-    this.selectedDisc = selectedDisc(this.bag);
+    });
     this.syncHoleFromGroup();
     this.syncDiscRest();
   }
@@ -991,6 +1042,8 @@ export class PracticeScene extends Phaser.Scene {
       }
       if (!this.bag.holding) this.setBag(pickUpDisc(this.bag));
       this.mode = "aim";
+      this.hyzer = 0;
+      this.nose = 0;
       this.aimTowardBasket();
       this.disc.setVisible(true);
       this.discShadow.setVisible(true);
@@ -1055,8 +1108,7 @@ export class PracticeScene extends Phaser.Scene {
       teleport ? undefined : this.group,
       this.rosterIds ?? undefined,
     );
-    // Tee suggestion only — player may still open VÄSKA / press 1–3 anytime except fly.
-    const teeSlot = suggestDiscSlot(distanceCm(teeCm, basketCm));
+    const teeSlot = suggestDiscSlot(distanceCm(teeCm, basketCm), this.bag.discs);
     this.runtimes = freshRuntimesForGroup(this.group, teeCm, teeSlot);
     this.clearRemoteFlights();
     if (keepWalk) {
@@ -1066,11 +1118,13 @@ export class PracticeScene extends Phaser.Scene {
       }
     }
     this.roundDone = false;
-    if (index === 0) this.scorecard = emptyScorecard(this.course.id);
+    if (index === 0) {
+      this.scorecard = emptyScorecard(this.course.id);
+      this.roundXp = 0;
+    }
     this.hyzer = 0;
     this.nose = 0;
     this.mode = "walk";
-    this.setBag({ ...starterBagState(teeSlot), holding: true });
     this.basketSprite.setPosition(this.layout.basket.x, this.layout.basket.y).setDepth(this.layout.basket.y);
     this.spawnTrees();
     this.applyActiveRuntime();
@@ -1078,10 +1132,13 @@ export class PracticeScene extends Phaser.Scene {
     this.flushPendingThrows();
   }
 
-  private finishActivePlayerHole() {
+  private finishActivePlayerHole(basket: boolean) {
     const player = this.activePlayer();
     const trackScore = this.online ? player.id === this.youUid : player.id === "p0";
-    if (trackScore) {
+    if (trackScore && !this.scorecard.holes.some(h => h.hole === this.layout.number)) {
+      const xp = holeXp(this.layout.par, player.strokes, basket);
+      this.roundXp += xp;
+      this.updateProgress({ ...this.progress, xp: this.progress.xp + xp });
       this.scorecard = recordHole(
         this.scorecard,
         this.layout.number,
@@ -1092,17 +1149,22 @@ export class PracticeScene extends Phaser.Scene {
         achievementsFromHole({
           strokes: player.strokes,
           par: this.layout.par,
-          basket: true,
+          basket,
         }),
         this.time.now,
       );
     }
-    if (canStartNextHole(this.group) && !this.course.holes[this.holeIndex + 1]) {
+    this.finishRoundIfReady();
+  }
+
+  private finishRoundIfReady() {
+    if (!this.roundDone && canStartNextHole(this.group) && !this.course.holes[this.holeIndex + 1]
+      && this.scorecard.holes.length === this.course.holes.length) {
       const finishedAt = new Date().toISOString();
       this.scorecard = finishRound(this.scorecard, finishedAt);
       this.personalBest = saveBestIfBetter(window.localStorage, this.scorecard, finishedAt);
       // Optimistic local credit; Fas 4 server settle overwrites when Admin is up.
-      const earned = trackScore ? klirrForFinishedRound(this.scorecard) : 0;
+      const earned = klirrForFinishedRound(this.scorecard);
       this.profile = {
         ...withProfileBest(this.profile, this.personalBest),
         klirr: creditKlirr(this.profile.klirr, earned),
@@ -1111,10 +1173,8 @@ export class PracticeScene extends Phaser.Scene {
       persistProfile(window.localStorage, this.profile);
       this.registry.set("profile", this.profile);
       this.roundDone = true;
-      if (trackScore) {
-        this.grantAchievements(achievementsFromRound(this.scorecard.courseId), this.time.now);
-      }
-      if (trackScore && earned >= 0 && this.scorecard.courseId !== "practice") {
+      this.grantAchievements(achievementsFromRound(this.scorecard.courseId), this.time.now);
+      if (earned >= 0 && this.scorecard.courseId !== "practice") {
         void this.settleKlirrWithServer(finishedAt);
       }
       this.openResults(earned);
@@ -1129,6 +1189,7 @@ export class PracticeScene extends Phaser.Scene {
       resultsLaunchFromRound({
         scorecard: this.scorecard,
         klirrEarned,
+        xpEarned: this.roundXp,
         personalBest: this.personalBest,
         playerName: this.profile.name || this.activePlayer().name,
         launch,
@@ -1151,13 +1212,8 @@ export class PracticeScene extends Phaser.Scene {
   }
 
   private trySwapDisc() {
-    if (!canSwapDisc(this.mode)) return;
-    let slot: number | null = null;
-    if (Phaser.Input.Keyboard.JustDown(this.keys.one)) slot = 0;
-    else if (Phaser.Input.Keyboard.JustDown(this.keys.two)) slot = 1;
-    else if (Phaser.Input.Keyboard.JustDown(this.keys.three)) slot = 2;
-    if (slot === null) return;
-    this.applyBagSlot(slot);
+    const slot = DISC_KEYS.findIndex((key) => Phaser.Input.Keyboard.JustDown(this.keys[key]));
+    if (slot >= 0 && slot < this.bag.discs.length) this.applyBagSlot(slot);
   }
 
   private applyBagSlot(slot: number) {
@@ -1223,9 +1279,6 @@ export class PracticeScene extends Phaser.Scene {
     const right = Phaser.Input.Keyboard.JustDown(this.keys.right);
     if (up || left) this.setBag(moveBagCursor(this.bag, -1));
     if (down || right) this.setBag(moveBagCursor(this.bag, 1));
-    if (Phaser.Input.Keyboard.JustDown(this.keys.one)) this.setBag({ ...this.bag, cursor: 0 });
-    else if (Phaser.Input.Keyboard.JustDown(this.keys.two)) this.setBag({ ...this.bag, cursor: 1 });
-    else if (Phaser.Input.Keyboard.JustDown(this.keys.three)) this.setBag({ ...this.bag, cursor: 2 });
   }
 
   private confirmBag() {
@@ -1270,10 +1323,14 @@ export class PracticeScene extends Phaser.Scene {
       this.profile.pants === profile.pants &&
       this.profile.shoes === profile.shoes &&
       this.profile.discSlot === profile.discSlot &&
+      this.profile.owned.join() === profile.owned.join() &&
       this.profile.bagSlots === profile.bagSlots &&
       this.profile.name === profile.name
     ) {
       return;
+    }
+    if (profile.profileId !== this.profile.profileId) {
+      this.progress = readProgress(window.localStorage, profile.profileId);
     }
     this.profile = profile;
     this.registry.set("profile", profile);
@@ -1285,10 +1342,15 @@ export class PracticeScene extends Phaser.Scene {
     if (courseId && cloudBest && (!this.personalBest || cloudBest.total < this.personalBest.total)) {
       this.personalBest = { courseId, ...cloudBest };
     }
-    if (this.mode !== "bag" && this.mode !== "aim" && this.mode !== "power") {
-      this.bag = starterBagState(profile.discSlot);
-      this.selectedDisc = selectedDisc(this.bag);
-    }
+    const discs = bagDiscs(profile.owned);
+    const slot = this.mode === "walk" ? profile.discSlot : this.bag.slot;
+    const refreshed = starterBagState(slot, discs);
+    this.setBag({
+      ...refreshed,
+      holding: this.bag.holding,
+      open: this.bag.open,
+      cursor: this.bag.open ? Math.min(this.bag.cursor, discs.length - 1) : refreshed.slot,
+    });
     this.paintCurrentPlayer();
     this.syncPlayerSprite();
   }
@@ -1384,6 +1446,20 @@ export class PracticeScene extends Phaser.Scene {
       this.onHudPointer(pointer);
       return;
     }
+    if (this.mode === "walk") {
+      const hit = skillHit(at.x, at.y, this.skillsOpen);
+      if (hit === "toggle") {
+        this.toggleSkills();
+        return;
+      }
+      if (this.skillsOpen) {
+        if (hit) {
+          this.skillCursor = SKILLS.indexOf(hit);
+          this.updateProgress(upgrade(this.progress, hit));
+        }
+        return;
+      }
+    }
     const pad = this.padVisible() ? dpadHit(at.x, at.y) : null;
     if (pad) {
       this.padArmed = true;
@@ -1395,7 +1471,7 @@ export class PracticeScene extends Phaser.Scene {
       return;
     }
     if (bagMenuActive(this.mode)) {
-      const slot = hitBagSlot(at.x, at.y);
+      const slot = hitBagSlot(at.x, at.y, this.bag.discs.length);
       if (slot !== null) {
         this.applyBagSlot(slot);
         return;
@@ -1407,9 +1483,7 @@ export class PracticeScene extends Phaser.Scene {
         at.y,
         throwHudRows({
           mode: this.mode,
-          aimDegrees: this.aim,
-          hyzer: this.hyzer,
-          nose: this.nose,
+          ...this.shotSettings(),
           power: this.power,
         }),
       );
@@ -1560,12 +1634,12 @@ export class PracticeScene extends Phaser.Scene {
     const clientY = "clientY" in event ? event.clientY : touch?.clientY;
     if (clientX === undefined || clientY === undefined) return;
     const hud = pointerToHud(clientX, clientY, this.game.canvas.getBoundingClientRect());
-    const hit = hitClothes(hud.x, hud.y, this.mode === "clothes", this.clothesCursor);
+    const hit = hitClothes(hud.x, hud.y, this.mode === "clothes", this.clothesCursor, this.profile.owned);
     if (hit) this.dispatchClothes(hit);
   }
 
   private dispatchClothes(hit: ClothesHit) {
-    const next = applyClothesHit(lookFromProfile(this.profile), this.clothesCursor, hit);
+    const next = applyClothesHit(lookFromProfile(this.profile), this.clothesCursor, hit, this.profile.owned);
     this.clothesCursor = next.cursor;
     this.profile = { ...this.profile, ...next.look };
     this.paintCurrentPlayer();
@@ -1598,7 +1672,19 @@ export class PracticeScene extends Phaser.Scene {
     this.persistActiveRuntime();
   }
 
+  private shotSettings() {
+    const origin = throwOrigin(this.discCm, this.obMark);
+    const field = holeFieldCm(this.layout, this.pxPerMeter);
+    const putt = isPutt({ ...origin, field, disc: this.selectedDisc.stats });
+    const skills = this.online || this.activePlayer().id === "p0" ? this.progress : INITIAL;
+    return {
+      ...release(skills, putt, this.aim, this.power, this.hyzer, this.nose),
+      hint: putt && field.basket ? `PUTT CA ${puttPower(distanceCm(origin, field.basket))}%` : `MAX ${powerLimit(skills)}%`,
+    };
+  }
+
   private throwDisc(time: number) {
+    const { aimDegrees, power, hyzer, nose } = this.shotSettings();
     const playerId = this.group.activePlayerId;
     this.setBag(releaseAfterThrow(this.bag));
     const started = beginThrowFromOb(this.discCm, this.obMark);
@@ -1609,10 +1695,6 @@ export class PracticeScene extends Phaser.Scene {
     this.discInBasket = false;
     this.group = recordPlayerThrow(this.group, playerId);
     this.syncHoleFromGroup();
-    const aimDegrees = Math.round(this.aim);
-    const power = this.power;
-    const hyzer = this.hyzer;
-    const nose = this.nose;
     const wind = courseWind(this.course);
     const input = {
       x: Math.round(origin.x),
@@ -1626,7 +1708,7 @@ export class PracticeScene extends Phaser.Scene {
       field: holeFieldCm(this.layout, this.pxPerMeter),
     };
     this.flight = simulateThrow(input);
-    this.lastThrowReplay = captureThrowReplay(input, this.flight);
+    this.lastThrowReplay = captureThrowReplay(input, this.flight, this.selectedDisc.id);
     this.replaying = false;
     this.flightStartedAt = time;
     this.mode = "fly";
@@ -1721,6 +1803,8 @@ export class PracticeScene extends Phaser.Scene {
       this.runtimes.set(entry.uid, { ...runtime, holding: false });
     }
     this.remoteFlights.push({
+      discId: entry.discId,
+      hyzer: entry.hyzer,
       id: entry.id,
       playerId: entry.uid,
       flight,
@@ -1790,13 +1874,19 @@ export class PracticeScene extends Phaser.Scene {
       this.destroyRemoteFlightVisual(remote.id);
     }
     this.remoteFlights = airborne;
+    this.finishRoundIfReady();
   }
 
   private ensureRemoteFlightVisual(id: string): RemoteFlightVisual {
     const existing = this.remoteFlightVisuals.get(id);
     if (existing) return existing;
+    // Simultaneous throws must not share the local player's live disc texture.
+    const texture = this.textures.createCanvas(`flight-${id}`, DISC_SIZE, DISC_SIZE);
+    if (!texture) throw new Error("Discen fick ingen textur.");
     const visual: RemoteFlightVisual = {
-      disc: this.add.image(0, 0, "disc").setOrigin(0.5, 0.5).setVisible(false),
+      texture,
+      paintedKey: "",
+      disc: this.add.image(0, 0, texture.key).setOrigin(0.5, 0.5).setVisible(false),
       shadow: this.add.image(0, 0, "shadow").setOrigin(0.5, 0.5).setVisible(false),
     };
     this.remoteFlightVisuals.set(id, visual);
@@ -1808,6 +1898,7 @@ export class PracticeScene extends Phaser.Scene {
     if (!visual) return;
     visual.disc.destroy();
     visual.shadow.destroy();
+    this.textures.remove(visual.texture.key);
     this.remoteFlightVisuals.delete(id);
   }
 
@@ -1818,13 +1909,34 @@ export class PracticeScene extends Phaser.Scene {
     this.remoteFlights = [];
   }
 
+  // The basket sprite is taller than the map scale. Settle into its tray.
+  private discLift(flight: Flight, index: number, z: number) {
+    const lift = flight.putt ? Math.round(z * 0.1) : this.cmToPx(z);
+    if (flight.outcome !== "basket") return lift;
+    const blend = Math.min(1, Math.max(0, (index - flight.samples.length + 18) / 10));
+    return Math.round(lift + (12 + (z - 90) * 0.1 - lift) * blend);
+  }
+
   private showRemoteSample(remote: RemoteFlight, index: number) {
     const sample = remote.flight.samples[index];
     if (!sample) return;
     const visual = this.ensureRemoteFlightVisual(remote.id);
+    const samples = remote.flight.samples;
+    const view = discFlightPose({
+      headingDeg: headingFromSamples(samples, index, 0),
+      hyzer: remote.hyzer,
+      bendSign: bendSignFromSamples(samples, index),
+      tick: index,
+    });
+    const key = `${view.headingDeg}:${view.tilt}:${view.spin}`;
+    if (visual.paintedKey !== key) {
+      paintDisc(visual.texture.context, view, remote.discId);
+      visual.texture.refresh();
+      visual.paintedKey = key;
+    }
     const x = this.cmToPx(sample.x);
     const y = this.cmToPx(sample.y);
-    const lift = this.cmToPx(sample.z);
+    const lift = this.discLift(remote.flight, index, sample.z);
     visual.shadow.setPosition(x, y).setDepth(y).setVisible(true);
     visual.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
     resetDiscSpriteRotation(visual.disc, null);
@@ -2028,10 +2140,12 @@ export class PracticeScene extends Phaser.Scene {
     if (flight.outcome === "basket") {
       playBasket();
       if (this.hole.strokes < this.hole.par) playBirdie();
-      this.finishActivePlayerHole();
+      this.finishActivePlayerHole(true);
       this.korgUntil = time + 1600;
+    } else if (this.activePlayer().complete) {
+      this.finishActivePlayerHole(false);
     } else {
-      // Approach suggestion for the new lie — does not lock; V / 1–3 still override.
+      // The player can always override the suggestion with V or a number key.
       this.applySuggestedDiscForLie(rest.discCm, basketCm);
     }
     this.flight = null;
@@ -2086,11 +2200,11 @@ export class PracticeScene extends Phaser.Scene {
 
   /**
    * Pre-select a mold from remaining distance after a lie settles.
-   * Suggestion only — does not lock; player can still open VÄSKA / press 1–3
+   * Suggestion only — does not lock; player can still open VÄSKA / press 1–7
    * anytime except while flying (`canSwapDisc` / `canOpenBag` unchanged).
    */
   private applySuggestedDiscForLie(lie: Point, basket: Point) {
-    const slot = suggestDiscSlot(distanceCm(lie, basket));
+    const slot = suggestDiscSlot(distanceCm(lie, basket), this.bag.discs);
     this.setBag({ ...this.bag, slot, cursor: slot });
   }
 
@@ -2098,10 +2212,15 @@ export class PracticeScene extends Phaser.Scene {
     const x = this.cmToPx(this.discCm.x);
     const y = this.cmToPx(this.discCm.y);
     const lift = this.discInBasket ? 12 : 0;
-    const hideGround = this.bag.holding && !this.discInBasket;
+    const hideGround = this.bag.holding && !this.discInBasket && this.obRetrieved;
     this.discShadow.setPosition(x, y).setDepth(y).setVisible(!hideGround);
     this.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(!hideGround);
-    this.applyDiscView(discFlightPose({ headingDeg: this.discHeading, hyzer: 0, tick: 0 }));
+    // The automatic suggestion is for the next shot. Keep the thrown mold on the ground.
+    const landed = this.runtimes.get(this.group.activePlayerId)?.bagSlot;
+    this.applyDiscView(
+      discFlightPose({ headingDeg: this.discHeading, hyzer: 0, tick: 0 }),
+      hideGround || landed === undefined ? this.selectedDisc.id : this.bag.discs[landed]?.id,
+    );
   }
 
   private placeHeldDisc() {
@@ -2109,6 +2228,7 @@ export class PracticeScene extends Phaser.Scene {
       this.playerFrame === "hold" || this.playerFrame === "windup" || this.playerFrame === "release";
     if (
       bakedDisc ||
+      this.mode === "bag" ||
       this.mode === "aim" ||
       this.mode === "power" ||
       this.mode === "fly" ||
@@ -2133,7 +2253,7 @@ export class PracticeScene extends Phaser.Scene {
     if (!sample) return;
     const x = this.cmToPx(sample.x);
     const y = this.cmToPx(sample.y);
-    const lift = this.cmToPx(sample.z);
+    const lift = this.discLift(flight, index, sample.z);
     this.discShadow.setPosition(x, y).setDepth(y).setVisible(true);
     this.disc.setPosition(x, y - lift).setDepth(y + 1).setVisible(true);
     const heading = headingFromSamples(flight.samples, index, this.aim);
@@ -2141,10 +2261,11 @@ export class PracticeScene extends Phaser.Scene {
     this.applyDiscView(
       discFlightPose({
         headingDeg: heading,
-        hyzer: this.hyzer,
+        hyzer: this.lastThrowReplay?.input.hyzer ?? this.hyzer,
         bendSign: bendSignFromSamples(flight.samples, index),
         tick: index,
       }),
+      this.lastThrowReplay?.discId,
     );
     this.syncCameraFollow({ x: sample.x, y: sample.y });
   }
@@ -2229,22 +2350,29 @@ export class PracticeScene extends Phaser.Scene {
       this.worldGfx.setDepth(my);
       drawLieMarker(this.worldGfx, mx, my, { atLie });
     }
+    if (bagOnGround(this.mode)) {
+      const px = this.cmToPx(this.playerX);
+      const py = this.cmToPx(this.playerY);
+      const side = px < 18 ? 1 : -1;
+      paintGroundBag(this.worldGfx, px + side * 11, py, this.profile.bagSlots, this.mode === "bag");
+    }
     this.drawNameplates();
     if (this.mode !== "aim" && this.mode !== "power") return;
     const origin = throwOrigin(this.discCm, this.obMark);
     const x = this.cmToPx(origin.x);
     const y = this.cmToPx(origin.y) - 8;
-    const deg = Math.round(this.aim);
+    const settings = this.shotSettings();
+    const deg = settings.aimDegrees;
     const reach = 26;
     const x2 = x + Math.round((cos1024(deg) * reach) / 1024);
     const y2 = y + Math.round((sin1024(deg) * reach) / 1024);
     this.worldGfx.fillStyle(0xf4f1e4, 1);
     plotLine(this.worldGfx, x, y, x2, y2);
     this.discShadow.setPosition(x2, y2 + 8).setVisible(true).setDepth(y2);
-    const lift = Math.max(2, 6 + Math.round(this.nose * 5) + Math.round(Math.abs(this.hyzer) * 4));
+    const lift = Math.max(2, 6 + Math.round(settings.nose * 5) + Math.round(Math.abs(settings.hyzer) * 4));
     this.disc.setPosition(x2, y2 + 8 - lift).setVisible(true).setDepth(y2 + 1);
     this.discHeading = this.aim;
-    this.applyDiscView(discFlightPose({ headingDeg: this.aim, hyzer: this.hyzer, tick: 0 }));
+    this.applyDiscView(discFlightPose({ headingDeg: deg, hyzer: settings.hyzer, tick: 0 }));
   }
 
   private rosterNameFor(uid: string | null | undefined): string {
@@ -2282,9 +2410,7 @@ export class PracticeScene extends Phaser.Scene {
         this.hud,
         throwHudRows({
           mode: this.mode,
-          aimDegrees: this.aim,
-          hyzer: this.hyzer,
-          nose: this.nose,
+          ...this.shotSettings(),
           power: this.power,
         }),
       );
@@ -2326,6 +2452,7 @@ export class PracticeScene extends Phaser.Scene {
         lookFromProfile(this.profile),
         this.clothesCursor,
         this.profile.name || "Spelare",
+        this.profile.owned,
       );
     }
 
@@ -2343,6 +2470,7 @@ export class PracticeScene extends Phaser.Scene {
     if (time < this.achievementFlashUntil && this.achievementFlashLabel) {
       drawToast(this.hud, this.achievementFlashLabel, "PRESTATION");
     }
+    if (this.mode === "walk") drawSkills(this.hud, this.progress, this.skillsOpen, this.skillCursor);
   }
 
   private scoreHud(): ScoreHud {

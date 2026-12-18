@@ -2,14 +2,21 @@
 
 Granskning av lokalt utgångsläge `e109373` med grafikpasset nedan. Alla nio faser har körbar kod. Flera avprickade krav saknar däremot en fungerande kedja från spelarens handling till sparat resultat.
 
-## Högst prioritet
+## Uppföljning i samma PR
+
+- Slagtak, gäst sist och fjärrspelare sist går nu genom gemensam kontroll för rundslut. XP ges en gång per registrerat eget hål.
+- Alla fyra butiksdiscar kan väljas, kastas och spelas om. KURVA provades från köp till omspelning i en lokal webbläsare. Nya discplatser och köpta hattar kräver uppdaterade Firestore-regler för molnsparning.
+- Ett tidigare träd stoppar nu kastet före korgen. Puttar inom 20 meter med speed högst tre får en egen bana och en rekommenderad kraft.
+- Serveravräkning, rumsuppdateringar och övriga avvikelser i tabellen kvarstår om inget annat anges.
+
+## Ursprungliga fynd före uppföljningen
 
 1. **Rundslut kan utebli.** Vid par + 4 sätter gruppen spelaren som klar, men `advanceFlight` anropar `finishActivePlayerHole` bara för korg. När en fjärrspelare avslutar sist går `advanceRemoteFlights` aldrig vidare till resultattavlan. Om en lokal gäst avslutar sist styr gästens `trackScore` även huvudspelarens belöning. Se [PracticeScene](../src/game/phaser/PracticeScene.ts) och [gruppens hålstatus](../src/game/sim/group.ts).
 2. **Köpta discar går inte att spela med.** I lokal butik minskade saldot från 60 till 25 Klirr vid köp av Approach. Väskan visade fortfarande bara Putter, Mid och Fairway. Både [väskans urval](../src/game/sim/bag.ts) och [kast i rum](../src/cloud/room-throw.ts) utgår från startdiscarna.
 3. **Servern får hålsummor.** [Klienten](../src/cloud/wallet-api.ts) skickar slag per hål. [Servern](../src/server/wallet/score-log.ts) kontrollerar hål och använder banans par. Enskilda kast simuleras aldrig om. Lokal förskottsbetalning ligger kvar om serveravräkningen misslyckas. [Plånbok och kvitto](../src/server/wallet/settle-service.ts) respektive [plånbok och butikslager](../src/server/shop/buy-service.ts) skrivs separat. Avbrott kan ge olika tillstånd.
 4. **Rumsuppdatering kan skriva över data.** [Lobbyadaptern](../src/cloud/lobby-rtdb.ts) ersätter hela rumsnoden med [metadata och platser](../src/cloud/room-record.ts). Där finns också närvaro och kastlogg. Behåll dessa grenar vid ändringar. Kontrollera med två klienter och emulator innan skarp drift.
 
-## Fas för fas
+## Fas för fas vid första granskningen
 
 | Fas | Finns i koden | Återstår efter grafikpasset |
 | --- | --- | --- |
@@ -23,7 +30,7 @@ Granskning av lokalt utgångsläge `e109373` med grafikpasset nedan. Alla nio fa
 | 7 | Privata koder, gemensamma kast, parallella flykter, turmarkering och hålspärr | [Vanliga rum](../src/game/sim/lobby.ts) börjar med värden. Klubbhusets lottade ordning sparas inte gemensamt för anslutande spelare. Se rumsuppdatering och fjärrspelare sist ovan. |
 | 8 | Vind, skogsbana, prestationer, omspelning och hela slingan 10–27 | [Slingan](../src/content/courses/jarva-back18.ts) har provisorisk geometri. Resultattavlan visar nu båda niorna. |
 
-## Kontroller och avgränsning
+## Kontroller och avgränsning vid första granskningen
 
 - Simulering på övningsteen med Fairway, sikte 21°, hyzer +0,3, näsa 0 och hårdhet 90 gav korg vid steg 156 trots trädkontakt vid steg 96 på samma bana utan korg.
 - Scenmetoderna kördes med simulerade beroenden på sista hålet i Front9 efter åtta par. Eget ess gav nio hål och 65 Klirr. Miss vid slagtaket gav åtta hål utan resultattavla. Fjärrspelare sist gav nio hål utan tavla. Gäst sist gav nio hål och noll Klirr.
