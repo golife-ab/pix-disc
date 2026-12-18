@@ -124,7 +124,7 @@ describe("hinder i bestämd flykt", () => {
   });
 
   test("träd mellan glesa steg träffas (ingen tunnel)", () => {
-    // Authored tree sits on the +x line; canopy lift still overlaps a flat drive.
+    // A flat drive passes through the lower crown at this distance.
     const tree = { x: 2500, y: 120, r: 140 };
     const flight = simulateThrow(throwFrom({ power: 100, field: { trees: [tree] } }));
     expect(flight.outcome).toBe("tree");

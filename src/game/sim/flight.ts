@@ -2,7 +2,7 @@ import type { DiscStats } from "@/content/discs";
 import { overlapsBasket } from "@/game/sim/basket";
 import {
   findTreeHit,
-  flightCanopyTrees,
+  flightTreeVolumes,
   lieOutsideTree,
   pushOutOfTrees,
   segmentCircleEntry,
@@ -240,8 +240,8 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
   let outcome: FlightOutcome = obCrossing ? "ob" : "ground";
   let kept = samples;
 
-  const canopies = flightCanopyTrees(field?.trees ?? []);
-  const hit = findTreeHit(samples, canopies);
+  const volumes = flightTreeVolumes(field?.trees ?? []);
+  const hit = findTreeHit(samples, volumes);
   if (field?.basket) {
     const basket = field.basket;
     for (let i = 1; i <= (hit?.sampleIndex ?? samples.length - 1); i++) {
@@ -277,7 +277,7 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
       z: hitZ,
     };
     // Bounce-stop: short outward settle so the path reads as a hit, not a clip.
-    const lie = treeBounceLie(hit.point, hit.tree, canopies);
+    const lie = treeBounceLie(hit.point, hit.tree, volumes.filter(v => !v.minZ));
     const bounce: FlightSample = { x: lie.x, y: lie.y, z: 0 };
     kept = [...kept.slice(0, hit.sampleIndex), contact, bounce];
     outcome = "tree";
@@ -313,10 +313,10 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
 function treeBounceLie(
   hit: { x: number; y: number },
   tree: TreeCircle,
-  canopies: ReadonlyArray<TreeCircle>,
+  trunks: ReadonlyArray<TreeCircle>,
 ): { x: number; y: number } {
   const bounced = lieOutsideTree(hit, tree, 18);
-  const freed = pushOutOfTrees(bounced, canopies.map((c) => ({ ...c, r: c.r + 1 })));
+  const freed = pushOutOfTrees(bounced, trunks.map((c) => ({ ...c, r: c.r + 1 })));
   return { x: Math.round(freed.x), y: Math.round(freed.y) };
 }
 

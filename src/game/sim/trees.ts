@@ -1,28 +1,20 @@
 /** Circle obstacle in the play plane (centimeters). */
-export type TreeCircle = { x: number; y: number; r: number };
+export type TreeCircle = { x: number; y: number; r: number; minZ?: number; maxZ?: number };
 
 export type Point = { x: number; y: number };
 
-/**
- * Walk blocker uses the trunk only. Flight keeps a canopy larger than the
- * authored `rCm` so leafy pixels on foot-anchored sprites actually collide.
- */
+/** Walkers and low discs encounter the trunk. */
 export function trunkRadiusCm(canopyRCm: number): number {
   return Math.max(28, Math.min(55, Math.round(canopyRCm * 0.35)));
 }
 
-/**
- * Flight hit circle: lift into the crown (sprites are foot-anchored) and widen
- * so the visible canopy is not a free tunnel.
- */
-export function flightCanopyTree(tree: TreeCircle): TreeCircle {
-  const lift = Math.max(120, Math.round(tree.r * 0.9));
-  const radius = Math.max(tree.r + 40, Math.round(tree.r * 1.55));
-  return { x: tree.x, y: tree.y - lift, r: radius };
-}
-
-export function flightCanopyTrees(trees: ReadonlyArray<TreeCircle>): TreeCircle[] {
-  return trees.map(flightCanopyTree);
+// World coordinates are at the base. Sprite offsets only affect rendering.
+export function flightTreeVolumes(trees: readonly TreeCircle[]): TreeCircle[] {
+  return trees.flatMap(({ x, y, r }) => [
+    { x, y, r: trunkRadiusCm(r) + 10, maxZ: 210 },
+    { x, y, r, minZ: 210, maxZ: 520 },
+    { x, y, r: Math.round(r * 0.65), minZ: 520, maxZ: 680 },
+  ]);
 }
 
 export function insideTree(point: Point, tree: TreeCircle): boolean {
@@ -135,34 +127,37 @@ export type TreeHit = {
  * (non-sticky), so a lie under/against a trunk cannot soft-lock every rethrow.
  */
 export function findTreeHit(
-  samples: ReadonlyArray<Point>,
+  samples: ReadonlyArray<Point & { z?: number }>,
   trees: ReadonlyArray<TreeCircle>,
 ): TreeHit | null {
-  if (samples.length === 0 || trees.length === 0) return null;
-
-  const origin = samples[0]!;
-  const armed = trees.map((tree) => !insideTree(origin, tree));
-
-  for (let i = 0; i < samples.length; i += 1) {
-    const sample = samples[i]!;
-    for (let t = 0; t < trees.length; t += 1) {
-      const tree = trees[t]!;
-      if (!armed[t]) {
-        if (!insideTree(sample, tree)) armed[t] = true;
+  if (!samples.length || !trees.length) return null;
+  const contains = (p: Point & { z?: number }, tree: TreeCircle) =>
+    (p.z ?? 0) >= (tree.minZ ?? 0) && (p.z ?? 0) <= (tree.maxZ ?? Infinity) && insideTree(p, tree);
+  const armed = trees.map(tree => !contains(samples[0]!, tree));
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1]!, b = samples[i]!;
+    const z = a.z ?? 0, dz = (b.z ?? 0) - z;
+    let first: TreeHit | null = null;
+    for (let j = 0; j < trees.length; j++) {
+      const tree = trees[j]!;
+      if (!armed[j]) {
+        armed[j] = !contains(b, tree);
         continue;
       }
-      if (i === 0) {
-        if (insideTree(sample, tree)) {
-          return { sampleIndex: 0, tree, point: { x: sample.x, y: sample.y }, t: 0 };
-        }
-        continue;
-      }
-      const prev = samples[i - 1]!;
-      const entry = segmentCircleEntry(prev, sample, tree);
-      if (entry) {
-        return { sampleIndex: i, tree, point: entry.point, t: entry.t };
-      }
+      const low = tree.minZ ?? 0, high = tree.maxZ ?? Infinity;
+      if (Math.max(z, z + dz) < low || Math.min(z, z + dz) > high) continue;
+      if (Math.min(a.x, b.x) > tree.x + tree.r || Math.max(a.x, b.x) < tree.x - tree.r ||
+          Math.min(a.y, b.y) > tree.y + tree.r || Math.max(a.y, b.y) < tree.y - tree.r) continue;
+      // Clip to the vertical band before intersecting its horizontal circle.
+      const start = dz === 0 ? 0 : Math.max(0, ((dz > 0 ? low : high) - z) / dz);
+      const end = dz === 0 ? 1 : Math.min(1, ((dz > 0 ? high : low) - z) / dz);
+      const at = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      const entry = segmentCircleEntry(at(start), at(end), tree);
+      if (!entry) continue;
+      const t = start + (end - start) * entry.t;
+      if (!first || t < first.t) first = { sampleIndex: i, tree, point: entry.point, t };
     }
+    if (first) return first;
   }
   return null;
 }
