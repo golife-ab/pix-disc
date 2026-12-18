@@ -1,3 +1,4 @@
+import { paintModel } from "./models";
 import { paintText, textWidth } from "@/game/phaser/font";
 import { type HudButton } from "@/game/phaser/hudButtons";
 import { UI, VIEW_H, VIEW_W, drawWindow, type PixelGfx } from "@/game/phaser/pixelUi";
@@ -56,14 +57,23 @@ export function drawResultsBoard(g: PixelGfx, summary: ResultsSummary) {
   );
   paintText(g, summary.playerName.toUpperCase(), BOARD_X + 14, BOARD_Y + 26, UI.ink, 1);
 
-  paintText(g, "HÅL  SLAG  PAR", BOARD_X + 14, BOARD_Y + 46, UI.muted, 1);
-
-  const maxRows = 9;
-  summary.holes.slice(0, maxRows).forEach((row, index) => {
-    const y = BOARD_Y + 62 + index * 12;
-    const line = `${String(row.hole).padStart(2, " ")}   ${String(row.strokes).padStart(2, " ")}   ${row.toParLabel.padStart(3, " ")}`;
-    paintText(g, line, BOARD_X + 14, y, UI.ink, 1);
-  });
+  const rowsPerColumn = 9;
+  for (let i = 0; i < summary.holes.length; i += rowsPerColumn) {
+    const x = BOARD_X + 14 + (i / rowsPerColumn) * 145;
+    paintText(g, "HÅL  SLAG  PAR  +/-", x, BOARD_Y + 46, UI.navy);
+    summary.holes.slice(i, i + rowsPerColumn).forEach((row, index) => {
+      const y = BOARD_Y + 62 + index * 12;
+      if (index % 2 === 0) {
+        g.fillStyle(UI.paper, 1);
+        g.fillRect(x - 2, y - 2, 122, 11);
+      }
+      paintText(g, String(row.hole).padStart(2), x + 6, y, UI.ink);
+      paintText(g, String(row.strokes).padStart(2), x + 36, y, UI.ink);
+      paintText(g, String(row.par), x + 72, y, UI.muted);
+      paintText(g, row.toParLabel.padStart(3), x + 96, y, row.strokes > row.par ? UI.rust : UI.navy);
+    });
+  }
+  paintModel(g, "champion", BOARD_X + BOARD_W - 82, BOARD_Y + 67);
 
   const footY = BOARD_Y + BOARD_H - 48;
   paintText(g, `TOTAL  ${summary.totalLabel}`, BOARD_X + 14, footY, UI.rust, 1);

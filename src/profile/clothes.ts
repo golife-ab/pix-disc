@@ -1,3 +1,5 @@
+import { SHOP_CATALOG } from "@/content/shop";
+
 /** Palettbyte för mössa, hår, tröja, byxor och skor. Ingen Phaser. */
 
 export const GAME_VIEW = { w: 512, h: 288 } as const;
@@ -58,9 +60,17 @@ export const SHOE_COLORS = [
 ] as const;
 
 export const HAT_NONE = HAT_COLORS.length;
+export const HAT_GOLD = HAT_NONE + 1;
+export const HAT_SUN = HAT_NONE + 2;
+
+export function hatAvailable(index: number, owned: readonly string[]): boolean {
+  if (!Number.isInteger(index) || index < 0) return false;
+  if (index <= HAT_NONE) return true;
+  return SHOP_CATALOG.some(item => item.hat === index && owned.includes(item.id));
+}
 
 export const SHIRT_LABELS = ["SAND", "RÖD", "BLÅ", "GUL", "LILA", "ORANGE", "SVART", "VIT"] as const;
-export const HAT_LABELS = ["BRUN", "RÖD", "BLÅ", "GUL", "GRÖN", "LILA", "SVART", "VIT", "INGEN"] as const;
+export const HAT_LABELS = ["BRUN", "RÖD", "BLÅ", "GUL", "GRÖN", "LILA", "SVART", "VIT", "INGEN", "GULDMÖSSA", "SOLHATT"] as const;
 export const HAIR_LABELS = ["MÖRK", "BRUN", "BLOND", "SVART", "RÖD", "GUL", "GRÅ", "GRÖN"] as const;
 export const PANTS_LABELS = ["BLÅ", "SVART", "BRUN", "KORN", "LILA", "GRÖN", "KHAKI", "GRÅ"] as const;
 export const SHOE_LABELS = ["BRUN", "SVART", "VIT", "RÖD", "BLÅ", "LILA", "ORANGE", "LÄDER"] as const;
@@ -124,6 +134,7 @@ export type ResolvedClothes = {
   pants: string;
   shoes: string;
   hatOn: boolean;
+  hatIndex: number;
 };
 
 export function labelWidth(text: string): number {
@@ -138,7 +149,7 @@ export function wrapIndex(value: number, span: number): number {
 export function slotCount(slot: ClothesSlot): number {
   switch (slot) {
     case "hat":
-      return HAT_COLORS.length + 1;
+      return HAT_LABELS.length;
     case "hair":
       return HAIR_COLORS.length;
     case "shirt":
@@ -194,7 +205,11 @@ export function slotValueLabel(slot: ClothesSlot, index: number): string {
 }
 
 export function swatchHex(slot: ClothesSlot, index: number): string | null {
-  if (slot === "hat" && wrapIndex(index, slotCount(slot)) === HAT_NONE) return null;
+  if (slot === "hat") {
+    if (index === HAT_NONE) return null;
+    if (index === HAT_GOLD) return "#ffba20";
+    if (index === HAT_SUN) return "#28bdb3";
+  }
   return slotColors(slot)[wrapIndex(index, slotColors(slot).length)] ?? null;
 }
 
@@ -213,6 +228,7 @@ export function wrapLook(look: ClothesLook): ClothesLook {
 }
 
 export function lookFromProfile(profile: {
+  owned?: readonly string[];
   hat: number;
   shirt: number;
   hair?: number;
@@ -220,7 +236,7 @@ export function lookFromProfile(profile: {
   shoes?: number;
 }): ClothesLook {
   return wrapLook({
-    hat: profile.hat,
+    hat: hatAvailable(profile.hat, profile.owned ?? []) ? profile.hat : defaultLook().hat,
     hair: profile.hair ?? 0,
     shirt: profile.shirt,
     pants: profile.pants ?? 0,
@@ -230,11 +246,12 @@ export function lookFromProfile(profile: {
 
 export function resolveClothes(look: ClothesLook): ResolvedClothes {
   const wrapped = wrapLook(look);
-  const hatOn = wrapped.hat < HAT_COLORS.length;
+  const hatOn = wrapped.hat !== HAT_NONE;
   const hair = HAIR_COLORS[wrapped.hair] ?? HAIR_COLORS[0];
   return {
     shirt: SHIRT_COLORS[wrapped.shirt] ?? SHIRT_COLORS[0],
-    hat: hatOn ? (HAT_COLORS[wrapped.hat] ?? HAT_COLORS[0]) : hair,
+    hat: swatchHex("hat", wrapped.hat) ?? hair,
+    hatIndex: wrapped.hat,
     hair,
     pants: PANTS_COLORS[wrapped.pants] ?? PANTS_COLORS[0],
     shoes: SHOE_COLORS[wrapped.shoes] ?? SHOE_COLORS[0],
@@ -247,7 +264,7 @@ export function slotByDelta(slot: ClothesSlot, delta: number): ClothesSlot {
   return CLOTHES_SLOTS[wrapIndex(index + delta, CLOTHES_SLOTS.length)]!;
 }
 
-export function clothesLayout(): ClothesLayout {
+export function clothesLayout(owned: readonly string[] = []): ClothesLayout {
   const panel: UiRect = { x: 312, y: 8, w: 192, h: 252 };
   const rows: ClothesRowLayout[] = CLOTHES_SLOTS.map((slot, i) => {
     const y = panel.y + 22 + i * 16;
@@ -260,10 +277,12 @@ export function clothesLayout(): ClothesLayout {
   });
   const swatchY = panel.y + 106;
   const maxSwatches = slotCount("hat");
-  const swatches = Array.from({ length: maxSwatches }, (_, index) => ({
-    index,
-    rect: { x: panel.x + 8 + index * 12, y: swatchY, w: 10, h: 10 } satisfies UiRect,
-  }));
+  const swatches = Array.from({ length: maxSwatches }, (_, i) => i)
+    .filter((index) => hatAvailable(index, owned))
+    .map((index, i) => ({
+      index,
+      rect: { x: panel.x + 8 + i * 12, y: swatchY, w: 10, h: 10 } satisfies UiRect,
+    }));
   const saveBtn: UiRect = {
     x: panel.x + 8,
     y: panel.y + 124,
@@ -288,8 +307,9 @@ export function hitClothes(
   y: number,
   open: boolean,
   cursor: ClothesSlot = "hat",
+  owned: readonly string[] = [],
 ): ClothesHit | null {
-  const layout = clothesLayout();
+  const layout = clothesLayout(owned);
   // Open via bottom-strip KLÄDER / C — floating open chip removed to declutter course chrome.
   if (!open) return null;
   if (pointInRect(x, y, layout.saveBtn)) return { type: "save" };
@@ -342,6 +362,7 @@ export function applyClothesHit(
   look: ClothesLook,
   cursor: ClothesSlot,
   hit: ClothesHit,
+  owned: readonly string[] = [],
 ): { look: ClothesLook; cursor: ClothesSlot; command: ClothesCommand } {
   switch (hit.type) {
     case "open":
@@ -353,13 +374,19 @@ export function applyClothesHit(
     case "select":
       return { look, cursor: hit.slot, command: "stay" };
     case "set":
+      if (hit.slot === "hat" && !hatAvailable(wrapIndex(hit.index, slotCount("hat")), owned)) {
+        return { look, cursor, command: "stay" };
+      }
       return {
         look: wrapLook({ ...look, [hit.slot]: hit.index }),
         cursor: hit.slot,
         command: "stay",
       };
     case "cycle": {
-      const next = wrapIndex(look[hit.slot] + hit.delta, slotCount(hit.slot));
+      let next = wrapIndex(look[hit.slot] + hit.delta, slotCount(hit.slot));
+      while (hit.slot === "hat" && !hatAvailable(next, owned)) {
+        next = wrapIndex(next + hit.delta, slotCount(hit.slot));
+      }
       return { look: { ...look, [hit.slot]: next }, cursor: hit.slot, command: "stay" };
     }
     default: {

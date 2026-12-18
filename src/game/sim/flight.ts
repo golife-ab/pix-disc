@@ -5,6 +5,7 @@ import {
   flightCanopyTrees,
   lieOutsideTree,
   pushOutOfTrees,
+  segmentCircleEntry,
   type TreeCircle,
 } from "@/game/sim/trees";
 import { cos1024, sin1024 } from "@/game/sim/trig";
@@ -46,6 +47,7 @@ export type FlightSample = {
 export type FlightOutcome = "ground" | "tree" | "basket" | "ob" | "water";
 
 export type Flight = {
+  putt?: boolean;
   samples: FlightSample[];
   landing: { x: number; y: number };
   outcome: FlightOutcome;
@@ -100,10 +102,53 @@ function rhbhBendMilli(
   return bend;
 }
 
+/** Cirkel ett och två. Snabbare discar kan fortfarande kastas över hinder. */
+export function isPutt(input: Pick<ThrowInput, "disc" | "field" | "x" | "y">): boolean {
+  const basket = input.field?.basket;
+  return !!basket && input.disc.speed <= 3 && overlapsBasket(input, basket, 2000);
+}
+
+// Plan längd i cm vid kedjehöjd i stiltje. Samma kurva styr HUD och simulering.
+function puttRange(power: number): number {
+  return Math.round(power * (7 + 0.18 * power));
+}
+
+export function puttPower(distanceCm: number): number {
+  for (let p = 1; p < 100; p++) {
+    if (distanceCm <= (puttRange(p) + puttRange(p + 1)) / 2) return p;
+  }
+  return 100;
+}
+
+function simulatePutt(input: ThrowInput, power: number, hyzerMilli: number, noseMilli: number): Flight {
+  const range = puttRange(power);
+  const heading = mod(Math.round(input.aimDegrees), 360);
+  const cos = cos1024(heading);
+  const sin = sin1024(heading);
+  const wind = windFpDelta(input.wind);
+  const ticks = 25 + Math.round(0.66 * power);
+  const arc = 10 + Math.round(power * 0.6);
+  const samples: FlightSample[] = [];
+  for (let tick = 0; tick <= MAX_TICKS; tick++) {
+    const t = tick / ticks;
+    // Släpp från brösthöjd. Banan fortsätter nedåt efter kedjehöjd vid t=1.
+    const z = Math.max(0, Math.round(112 + 4 * arc * t * (1 - t) - 10 * t + noseMilli * 0.07 * t));
+    const forward = range * t;
+    const side = -forward * t * hyzerMilli / 10000;
+    const drift = tick * tick / (4 * ticks * FP);
+    const x = input.x + Math.round((forward * cos - side * sin) / 1024 + drift * wind.x);
+    const y = input.y + Math.round((forward * sin + side * cos) / 1024 + drift * wind.y);
+    samples.push({ x, y, z });
+    if (z === 0) break;
+  }
+  return { ...resolveField(input.field, samples), putt: true };
+}
+
 export function simulateThrow(input: ThrowInput): Flight {
   const power = clamp(Math.round(input.power), 0, 100);
   const hyzerMilli = clamp(Math.round(input.hyzer * 1000), -1000, 1000);
   const noseMilli = clamp(Math.round((input.nose ?? 0) * 1000), -1000, 1000);
+  if (isPutt(input)) return simulatePutt(input, power, hyzerMilli, noseMilli);
   const launch = Math.max(1, Math.round((input.disc.speed * 9 + input.disc.glide * 2) * power / 100) * FP);
 
   let x = input.x * FP;
@@ -164,11 +209,28 @@ export function simulateThrow(input: ThrowInput): Flight {
   return resolveField(input.field, samples);
 }
 
-/**
- * Läser flighten bakifrån och avgör vad som hände: korg med låg höjd,
- * träd i planet eller OB utöver linjen. Truncering sker vid träff så att
- * discen varken flyger igenom korgen eller vidare förbi trädet.
- */
+/** Klipp segmentet till kedjornas höjd före test i planet, även vid hög fart. */
+function basketContact(a: FlightSample, b: FlightSample, basket: NonNullable<ThrowField["basket"]>) {
+  // En disc som redan ligger intill korgen måste faktiskt släppas mot kedjorna.
+  const approach = (basket.x - a.x) * (b.x - a.x) + (basket.y - a.y) * (b.y - a.y);
+  if (a.z <= basket.maxZ && approach <= 0) {
+    const dropIn = a.x === basket.x && a.y === basket.y && (a.x !== b.x || a.y !== b.y);
+    if (!dropIn) return null;
+  }
+  const minZ = 70;
+  if (Math.max(a.z, b.z) < minZ || Math.min(a.z, b.z) > basket.maxZ) return null;
+  const dz = b.z - a.z;
+  const start = dz === 0 ? 0 : Math.max(0, ((dz > 0 ? minZ : basket.maxZ) - a.z) / dz);
+  const end = dz === 0 ? 1 : Math.min(1, ((dz > 0 ? basket.maxZ : minZ) - a.z) / dz);
+  const at = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  // Kursens gamla tvåmeterszon är större än kedjorna, även med discens radie.
+  const entry = segmentCircleEntry(at(start), at(end), { ...basket, r: Math.min(60, basket.r) });
+  if (!entry) return null;
+  const t = start + entry.t * (end - start);
+  const point = at(t);
+  return { t, sample: { x: Math.round(point.x), y: Math.round(point.y), z: Math.round(a.z + dz * t) } };
+}
+
 function resolveField(field: ThrowField | undefined, samples: FlightSample[]): Flight {
   let obCrossing: { x: number; y: number } | undefined;
   if (field?.obLineX !== undefined) {
@@ -178,44 +240,48 @@ function resolveField(field: ThrowField | undefined, samples: FlightSample[]): F
   let outcome: FlightOutcome = obCrossing ? "ob" : "ground";
   let kept = samples;
 
+  const canopies = flightCanopyTrees(field?.trees ?? []);
+  const hit = findTreeHit(samples, canopies);
   if (field?.basket) {
-    for (let i = 0; i < samples.length; i += 1) {
-      const sample = samples[i];
-      if (!sample) continue;
-      if (
-        sample.z <= field.basket.maxZ &&
-        overlapsBasket(sample, field.basket, field.basket.r)
-      ) {
-        kept = samples.slice(0, i + 1);
-        outcome = "basket";
-        break;
+    const basket = field.basket;
+    for (let i = 1; i <= (hit?.sampleIndex ?? samples.length - 1); i++) {
+      const contact = basketContact(samples[i - 1]!, samples[i]!, basket);
+      if (!contact || (hit && i === hit.sampleIndex && contact.t >= hit.t)) continue;
+      const { sample } = contact;
+      kept = [...samples.slice(0, i), sample];
+      // Kedjorna bromsar discen mot mitten, sedan sjunker den ned i korgen.
+      for (let tick = 1; tick <= 8; tick++) {
+        const remaining = ((8 - tick) / 8) ** 2;
+        kept.push({
+          x: basket.x + Math.round((sample.x - basket.x) * remaining),
+          y: basket.y + Math.round((sample.y - basket.y) * remaining),
+          z: Math.round(sample.z + (Math.min(90, sample.z) - sample.z) * tick / 8),
+        });
       }
+      outcome = "basket";
+      break;
     }
   }
 
   let treeLanding: { x: number; y: number } | undefined;
-  if (outcome !== "basket" && field?.trees) {
-    const canopies = flightCanopyTrees(field.trees);
-    const hit = findTreeHit(kept, canopies);
-    if (hit) {
-      const prev = kept[Math.max(0, hit.sampleIndex - 1)] ?? kept[0]!;
-      const curr = kept[hit.sampleIndex] ?? prev;
-      const hitZ = Math.max(
-        0,
-        Math.round(prev.z + (curr.z - prev.z) * hit.t),
-      );
-      const contact: FlightSample = {
-        x: hit.point.x,
-        y: hit.point.y,
-        z: hitZ,
-      };
-      // Bounce-stop: short outward settle so the path reads as a hit, not a clip.
-      const lie = treeBounceLie(hit.point, hit.tree, canopies);
-      const bounce: FlightSample = { x: lie.x, y: lie.y, z: 0 };
-      kept = [...kept.slice(0, hit.sampleIndex), contact, bounce];
-      outcome = "tree";
-      treeLanding = lie;
-    }
+  if (outcome !== "basket" && hit) {
+    const prev = kept[Math.max(0, hit.sampleIndex - 1)] ?? kept[0]!;
+    const curr = kept[hit.sampleIndex] ?? prev;
+    const hitZ = Math.max(
+      0,
+      Math.round(prev.z + (curr.z - prev.z) * hit.t),
+    );
+    const contact: FlightSample = {
+      x: hit.point.x,
+      y: hit.point.y,
+      z: hitZ,
+    };
+    // Bounce-stop: short outward settle so the path reads as a hit, not a clip.
+    const lie = treeBounceLie(hit.point, hit.tree, canopies);
+    const bounce: FlightSample = { x: lie.x, y: lie.y, z: 0 };
+    kept = [...kept.slice(0, hit.sampleIndex), contact, bounce];
+    outcome = "tree";
+    treeLanding = lie;
   }
 
   if (outcome !== "basket" && outcome !== "tree" && field?.water) {

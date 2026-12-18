@@ -6,6 +6,7 @@ import {
   getAuth,
   linkWithCredential,
   linkWithPopup,
+  onIdTokenChanged,
   signInAnonymously,
   signInWithCredential,
   signInWithEmailAndPassword,
@@ -121,8 +122,10 @@ function asAccountUser(user: User | null): AccountUser | null {
   };
 }
 
-function rememberUid(uid: string | null) {
-  uidReady = Promise.resolve(uid);
+export function watchAccount(listener: (account: AccountSnapshot) => void): () => void {
+  const sdk = firebaseHandles();
+  if (!sdk) return () => {};
+  return onIdTokenChanged(sdk.auth, user => listener(accountFromUser(asAccountUser(user))));
 }
 
 export function rtdbClient(): RtdbClient | null {
@@ -159,13 +162,15 @@ export function ensureAnonymousUid(): Promise<string | null> {
   uidReady ??= (async () => {
     const sdk = firebaseHandles();
     if (!sdk) return null;
+    // Let Firebase restore the existing account before creating a guest.
+    await sdk.auth.authStateReady();
     if (!sdk.auth.currentUser) {
       await signInAnonymously(sdk.auth);
     }
     return sdk.auth.currentUser?.uid ?? null;
-  })().catch(() => {
+  })().catch(() => null).finally(() => {
+    // Share only the pending sign-in. A later account change can replace the uid.
     uidReady = null;
-    return null;
   });
   return uidReady;
 }
@@ -282,7 +287,6 @@ async function connectDurable(
   if (!next) {
     return { profile: source, account: peekAccount(), message: "KONTO FEL" };
   }
-  rememberUid(next.uid);
   const named =
     source.name === "Spelare" && next.displayName
       ? { ...source, name: next.displayName.slice(0, 24) }

@@ -1,0 +1,13 @@
+# Gilt winner's cup on a stepped navy plinth.
+units("mm")
+foot = box(17,10,3,z0=0) | bevel(vertical,1) | mat("ink",color=(0.12,0.12,0.20))
+base = box(14,8,4,z0=3) | bevel(top_rim,1) | mat("navy",color=(0.16,0.27,0.50))
+plate = box(9,1,2,at=(0,-4,4.7)) | mat("plate",color=(1,0.78,0.19),metallic=0.5)
+stem = revolve([(5,7),(5,8),(2,9),(1.6,12),(3,13)],segs=12)
+  | mat("brass",color=(0.88,0.51,0.12),metallic=0.75)
+handles = [torus(3.6,1.1,segs=12,rings=6) | rot(90,0,0) | move(i,0,18) for i in [-6.4,6.4]]
+  | mat("handles",color=(1,0.65,0.12),metallic=0.65)
+cup = revolve([(2,12),(5,14),(6.5,17),(7,23),(6,23),(5.4,17),(4,15),(2,14),(2,12)],segs=16)
+  | mat("gold",color=(1,0.76,0.12),metallic=0.75)
+lip = torus(6.6,1,segs=16,rings=6,at=(0,0,23)) | mat("sun",color=(1,0.91,0.46))
+glint = box(1.7,1,5,at=(-3,-5.7,19)) | mat("shine",color=(1,0.98,0.75))

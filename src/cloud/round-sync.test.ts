@@ -3,9 +3,24 @@ import { createMemoryRtdb } from "@/cloud/memory-rtdb";
 import { createRtdbLobbyBackend } from "@/cloud/lobby-rtdb";
 import { roomMetaPath, roomRoundPath, roomThrowsPath } from "@/cloud/rtdb-paths";
 import { createRoundSync, newThrowsSince, parseRoomRound } from "@/cloud/round-sync";
-import { parseRoomThrow } from "@/cloud/room-throw";
+import { discFromId, parseRoomThrow, roomThrowRecord } from "@/cloud/room-throw";
+import { SHOP_DISCS } from "@/content/discs";
+import { simulateThrow } from "@/game/sim/flight";
+import { captureThrowReplay } from "@/game/sim/throw-replay";
 
 describe("round-sync", () => {
+  test.each(SHOP_DISCS)("köpt $id får samma flykt vid omspelning och hos gästen", (disc) => {
+    const input = { x: 200, y: 0, aimDegrees: 12, hyzer: 0.1, nose: -0.08, power: 86, wind: { x: 1, y: 2 } };
+    const local = { ...input, disc: disc.stats };
+    const replay = captureThrowReplay(local, simulateThrow(local), disc.id);
+    const record = roomThrowRecord({ ...input, uid: "u", holeIndex: 0, discId: disc.id }, "t");
+    const remote = parseRoomThrow("r", record)!;
+    expect(remote.discId).toBe(replay.discId);
+    const flight = simulateThrow({ ...remote, disc: discFromId(remote.discId).stats, wind: input.wind });
+    expect(flight).toEqual(replay.flight);
+    expect(parseRoomThrow("r", { ...record, discId: "hat-gold" })).toBeNull();
+  });
+
   test("host markPlaying flips meta status so joiner can enter", async () => {
     const client = createMemoryRtdb();
     const lobby = createRtdbLobbyBackend(client, () => "t0");

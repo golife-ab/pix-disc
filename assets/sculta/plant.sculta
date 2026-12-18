@@ -1,0 +1,10 @@
+# Club reception fern, individually angled leaves and a terracotta pot.
+units("mm")
+pot = cone(5.2,7.5,10,segs=10,z0=0) | mat("pot",color=(0.76,0.31,0.18))
+lip = cyl(8,3,segs=10,z0=8) | mat("lip",color=(0.96,0.55,0.28))
+soil = cyl(6.6,1,segs=10,z0=10.6) | mat("soil",color=(0.22,0.16,0.16))
+def leaf(x,y,z,length,angle) = icosphere(1,subdiv=1) | scale(3.5,2.5,length) | rot(0,angle,0) | move(x,y,z)
+deep = [leaf(-5,1,16,8,-51),leaf(6,1,16,8,44),leaf(0,2,19,10,-10)]
+  | mat("deep",color=(0.09,0.40,0.27))
+middle = [leaf(-4,0,22,10,-20),leaf(5,0,22,9,29)] | mat("fern",color=(0.22,0.67,0.31))
+tips = [leaf(-4,-2,17,8,-51),leaf(2,-2.5,20,10,14)] | mat("tips",color=(0.57,0.82,0.30))

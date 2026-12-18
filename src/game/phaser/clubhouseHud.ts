@@ -10,19 +10,11 @@ import {
   hexColor,
   type PixelGfx,
 } from "@/game/phaser/pixelUi";
+import { paintInterior, paintRunner } from "@/game/phaser/interiorArt";
+import { paintModel } from "@/game/phaser/models";
 import { WORLD } from "@/game/phaser/worldArt";
 import type { LeaderboardRow } from "@/game/sim/leaderboard";
 import type { CourseChoice } from "@/game/sim/lobby";
-
-const FLOOR_A = hexColor(WORLD.woodShade);
-const FLOOR_B = hexColor(WORLD.wood);
-const WALL = hexColor(WORLD.wall);
-const WALL_SHADE = hexColor(WORLD.wallShade);
-const WALL_EDGE = hexColor(WORLD.wallEdge);
-const PATH = hexColor(WORLD.path);
-const PATH_EDGE = hexColor(WORLD.pathEdge);
-const ROOF = hexColor(WORLD.roof);
-const MAT = hexColor(WORLD.awningB);
 
 export type ClubhouseLaunch = {
   roomCode: string | null;
@@ -82,27 +74,31 @@ export function clubhouseActionButtons(input: {
 }
 
 export function drawClubhouseChrome(g: PixelGfx, message: string | null, online: boolean) {
-  drawWindow(g, 8, 8, 200, 28);
-  paintText(g, "KLUBBHUS", 16, 16, UI.rust, 1);
-
+  drawWindow(g, 8, 8, 200, 24);
+  paintText(g, "KLUBBHUS", 16, 16, UI.rust);
+  paintText(g, "PILAR GÅ  SPACE VÄLJ", 78, 16, UI.navy);
   const net = online ? "ONLINE" : "BARA DENNA FLIK";
-  paintText(g, net, VIEW_W - 8 - textWidth(net), 12, online ? UI.gold : UI.cream, 1);
+  drawWindow(g, VIEW_W - 112, 8, 104, 20);
+  paintText(g, net, VIEW_W - 60 - textWidth(net) / 2, 14, UI.navy);
   if (message) {
-    paintText(g, message, Math.round((VIEW_W - textWidth(message)) / 2), 44, UI.rust, 1);
+    drawWindow(g, 212, 8, 184, 20);
+    paintText(g, message, 304 - textWidth(message) / 2, 14, UI.rust);
   }
 }
 
 export function drawBoardPanel(g: PixelGfx, rows: readonly LeaderboardRow[]) {
   drawWindow(g, 72, 56, 368, 176);
   paintText(g, "ANSLAGSTAVLA", 88, 66, UI.rust, 1);
-  paintText(g, "#  NAMN         RATING   BÄSTA", 88, 84, UI.muted, 1);
+  paintModel(g, "trophy", 404, 62);
+  paintText(g, "NR  NAMN        RATING   BÄSTA", 88, 84, UI.muted, 1);
   if (rows.length === 0) {
     paintText(g, "INGEN RUNDADATA ÄN", 88, 110, UI.ink, 1);
   } else {
     rows.forEach((row, i) => {
       const y = 100 + i * 14;
       const name = row.name.length > 10 ? `${row.name.slice(0, 9)}.` : row.name;
-      const line = `${String(row.rank).padStart(2, " ")}  ${name.padEnd(11, " ")} ${row.ratingLabel.padStart(7, " ")}  ${row.bestLabel}`;
+      const best = row.bestLabel === "—" ? "-" : row.bestLabel;
+      const line = `${String(row.rank).padStart(2, " ")}  ${name.padEnd(11, " ")} ${row.ratingLabel.padStart(7, " ")}  ${best}`;
       paintText(g, line, 88, y, UI.ink, 1);
     });
   }
@@ -128,9 +124,9 @@ export function drawPresenceTag(
   y: number,
   ready: boolean,
 ) {
-  const label = `${name.trim() || "SPELARE"} · ${bagSlots}${ready ? " ★" : ""}`;
+  const label = `${name.trim() || "SPELARE"} / ${bagSlots}${ready ? " REDO" : ""}`;
   const tw = textWidth(label);
-  const lx = Math.round(x - tw / 2);
+  const lx = Math.max(3, Math.min(VIEW_W - tw - 3, Math.round(x - tw / 2)));
   const ly = Math.round(y - 18);
   g.fillStyle(UI.ink, 0.85);
   g.fillRect(lx - 3, ly - 2, tw + 6, 11);
@@ -138,85 +134,56 @@ export function drawPresenceTag(
 }
 
 export function paintClubHotspot(g: PixelGfx, spot: ClubHotspot) {
+  const { x, y, w, h } = spot;
+  g.fillStyle(UI.shadow, 0.28);
+  g.fillRect(x + 2, y + h - 1, w - 2, 4);
   switch (spot.id) {
     case "board":
-      g.fillStyle(UI.shadow, 1);
-      g.fillRect(spot.x + 2, spot.y + spot.h, spot.w - 2, 3);
-      g.fillStyle(UI.ink, 1);
-      g.fillRect(spot.x, spot.y, spot.w, spot.h);
-      g.fillStyle(hexColor(WORLD.tee), 1);
-      g.fillRect(spot.x + 2, spot.y + 2, spot.w - 4, spot.h - 4);
-      g.fillStyle(UI.navy, 1);
-      g.fillRect(spot.x + 8, spot.y + 8, spot.w - 16, 6);
-      g.fillStyle(UI.rust, 1);
-      g.fillRect(spot.x + 8, spot.y + 18, spot.w - 16, 4);
-      g.fillStyle(UI.gold, 1);
-      g.fillRect(spot.x + 8, spot.y + 26, spot.w - 16, 4);
-      return;
+      paintModel(g, "bulletin", x, y);
+      break;
     case "shopDoor":
-      g.fillStyle(hexColor(WORLD.door), 1);
-      g.fillRect(spot.x, spot.y, spot.w, spot.h);
-      g.fillStyle(hexColor(WORLD.roofEdge), 1);
-      g.fillRect(spot.x, spot.y, spot.w, 4);
-      g.fillStyle(UI.gold, 1);
-      g.fillRect(spot.x + spot.w - 10, spot.y + spot.h / 2, 3, 3);
-      return;
+      paintModel(g, "shop-door", x, y);
+      break;
     case "ready":
-      g.fillStyle(PATH_EDGE, 1);
-      g.fillRect(spot.x, spot.y, spot.w, spot.h);
-      g.fillStyle(PATH, 1);
-      g.fillRect(spot.x + 2, spot.y + 2, spot.w - 4, spot.h - 4);
+      g.fillStyle(UI.ink, 1);
+      g.fillRect(x, y, w, h);
+      g.fillStyle(hexColor(WORLD.teeHi), 1);
+      g.fillRect(x + 1, y + 1, w - 2, h - 2);
+      g.fillStyle(0x23705b, 1);
+      g.fillRect(x + 3, y + 3, w - 6, h - 6);
       g.fillStyle(UI.meter, 1);
-      g.fillRect(spot.x + 8, spot.y + 12, spot.w - 16, 8);
-      return;
-    default: {
-      const _exhaustive: never = spot.id;
-      return _exhaustive;
-    }
+      g.fillRect(x + 6, y + 6, w - 12, h - 12);
+      paintText(g, ">>", x + 10, y + 16, UI.cream);
+      paintText(g, "<<", x + 51, y + 16, UI.cream);
+      g.fillStyle(UI.cream, 1);
+      g.fillRect(x + 35, y + 6, 2, h - 12);
+      break;
   }
+  const labelX = x + (w - textWidth(spot.label)) / 2;
+  const labelY = y - 11;
+  g.fillStyle(UI.navy, 1);
+  g.fillRect(labelX - 4, labelY - 2, textWidth(spot.label) + 8, 11);
+  paintText(g, spot.label, labelX, labelY, UI.cream);
 }
 
-/** Walkable klubbhus: wood floor, plaster wall, path to board + shop door. */
 export function paintClubhouseRoom(g: PixelGfx, w: number, h: number) {
-  g.fillStyle(FLOOR_A, 1);
-  g.fillRect(0, 0, w, h);
-  g.fillStyle(FLOOR_B, 1);
-  for (let y = 88; y < h; y += 16) {
-    for (let x = 0; x < w; x += 16) {
-      if (((x + y) / 16) % 2 === 0) g.fillRect(x, y, 16, 16);
-    }
-  }
-
-  // Path from spawn toward board and east door
-  g.fillStyle(PATH_EDGE, 1);
-  g.fillRect(236, 100, 40, h - 100);
-  g.fillStyle(PATH, 1);
-  g.fillRect(238, 102, 36, h - 102);
-  g.fillStyle(PATH_EDGE, 1);
-  g.fillRect(260, 160, 180, 28);
-  g.fillStyle(PATH, 1);
-  g.fillRect(262, 162, 176, 24);
-
-  // Exit mat south
-  g.fillStyle(MAT, 1);
-  g.fillRect(236, 248, 40, 12);
-  g.fillStyle(WALL_EDGE, 1);
-  g.fillRect(236, 248, 40, 1);
-
-  // Back wall
-  g.fillStyle(WALL_SHADE, 1);
-  g.fillRect(0, 0, w, 88);
-  g.fillStyle(WALL, 1);
-  g.fillRect(0, 0, w, 80);
-  g.fillStyle(ROOF, 1);
-  g.fillRect(0, 0, w, 10);
-  g.fillStyle(WALL_EDGE, 1);
-  g.fillRect(0, 80, w, 8);
-
-  for (const wx of [40, 360, 440]) {
-    g.fillStyle(hexColor(WORLD.window), 1);
-    g.fillRect(wx, 28, 28, 20);
-    g.fillStyle(hexColor(WORLD.roofHi), 1);
-    g.fillRect(wx + 2, 30, 10, 6);
+  paintInterior(g, w, h, [48, 427]);
+  paintRunner(g, 96, h, 0xaa473d);
+  // East branch of the carpet leads to the shop door.
+  g.fillStyle(hexColor(WORLD.wallEdge), 1);
+  g.fillRect(283, 160, 157, 36);
+  g.fillStyle(0xaa473d, 1);
+  g.fillRect(272, 161, 168, 34);
+  g.fillStyle(hexColor(WORLD.path), 1);
+  g.fillRect(276, 166, 164, 2);
+  g.fillRect(276, 188, 164, 2);
+  for (const x of [10, 153, 333, 476]) paintModel(g, "plant", x, 58);
+  for (const x of [94, 366]) {
+    g.fillStyle(hexColor(WORLD.wallEdge), 1);
+    g.fillRect(x, 78, 52, 4);
+    g.fillStyle(hexColor(WORLD.awningA), 1);
+    g.fillRect(x, 78, 52, 2);
+    paintModel(g, "trophy", x + 2, 50);
+    paintModel(g, "trophy", x + 26, 50, { gold: 0xbfcedd, handles: 0x8299b2, sun: 0xf0fbff });
   }
 }

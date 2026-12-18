@@ -1,0 +1,16 @@
+# Blue shop door with glazed lights and a scalloped striped awning.
+units("mm")
+frame = box(34,5,50,z0=0) | bevel(vertical,1) | mat("frame",color=(0.28,0.17,0.16))
+door = box(28,2,47,at=(0,-3,24)) | mat("door",color=(0.22,0.44,0.68))
+panels = box(9,1,13,at=[(-5.5,-4,11),(5.5,-4,11)]) | mat("inset",color=(0.14,0.29,0.48))
+border = box(23,1.4,22,at=(0,-4,33)) | mat("border",color=(0.11,0.21,0.38))
+glass = box(9,1,9,at=[(-5.5,-5,28),(-5.5,-5,39),(5.5,-5,28),(5.5,-5,39)])
+  | mat("glass",color=(0.54,0.82,0.93))
+glints = [box(2,0.5,8) | rot(0,35,0) | move(i,-5.5,38) for i in [-5.5,5.5]]
+  | mat("glint",color=(0.91,1,1))
+lock = box(5,2,7,at=(10,-5,20)) | mat("lock",color=(0.13,0.17,0.28))
+knob = icosphere(2.6,subdiv=1,at=(10,-7,20)) | mat("knob",color=(1,0.79,0.21))
+def stripe(x) = box(7.6,12,7) | bevel(all,1) | rot(18,0,0) | move(x,-7,49)
+red = [stripe(i) for i in [-15.2,0,15.2]] | mat("berry",color=(0.94,0.28,0.23))
+cream = [stripe(i) for i in [-7.6,7.6]] | mat("cream",color=(1,0.89,0.64))
+threshold = box(37,10,3,z0=0) | bevel(vertical,1) | mat("step",color=(0.71,0.49,0.29))

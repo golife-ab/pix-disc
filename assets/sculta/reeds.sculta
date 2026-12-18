@@ -1,0 +1,6 @@
+units("mm")
+stems = cyl(0.65,11,segs=6,at=[(x,0,5.5) for x in [-3,2]]) | mat("stem",color=(0.51,0.69,0.19))
+heads = cyl(1.1,4,segs=8,at=[(-3,0,11),(2,0,9)]) | mat("cattail",color=(0.91,0.51,0.19))
+def blade(i) = cone(1.6,0.2,8,segs=6) | rot(0,28*i,0) | move(3*i,-1,4)
+a = blade(1) | mat("grass",color=(0.38,0.74,0.2))
+b = blade(-1) | mat("grass",color=(0.38,0.74,0.2))

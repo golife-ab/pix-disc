@@ -1,0 +1,4 @@
+units("mm")
+pole = cyl(0.9,30,segs=8,z0=0) | mat("post",color=(0.95,0.87,0.69))
+flag = extrude2d([(0,0),(14,5),(0,10)],z0=-0.7,z1=0.7) | rot(90,0,0) | move(0,0,19) | mat("red",color=(1,0.28,0.17))
+ball = icosphere(1.5,subdiv=1) | move(0,0,30) | mat("brass",color=(1,0.81,0.2))

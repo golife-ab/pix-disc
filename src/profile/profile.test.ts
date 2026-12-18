@@ -97,12 +97,14 @@ test("klirr och owned sparas i profilen", () => {
     ...created,
     klirr: 25,
     owned: ["approach"],
+    discSlot: 3,
     bagSlots: 10,
     updatedAt: "2026-12-17T01:00:00.000Z",
   });
   const loaded = loadProfile(store, "2026-12-17T02:00:00.000Z", () => "annat-id");
   expect(loaded.klirr).toBe(25);
   expect(loaded.owned).toEqual(["approach"]);
+  expect(loaded.discSlot).toBe(3);
   expect(loaded.bagSlots).toBe(10);
 });
 

@@ -1,6 +1,9 @@
-import { STARTER_BAG, discBySlot, type BagDisc } from "@/content/discs";
+import { STARTER_BAG, discBySlot, wrapDiscSlot, type BagDisc } from "@/content/discs";
+
+export { wrapDiscSlot as wrapSlot };
 
 export type BagState = {
+  discs: readonly BagDisc[];
   slot: number;
   cursor: number;
   holding: boolean;
@@ -15,15 +18,10 @@ export type BagMenuRow = {
   label: string;
 };
 
-export function wrapSlot(slot: number): number {
-  const span = STARTER_BAG.length;
-  return ((slot % span) + span) % span;
-}
-
 /** Tee start: disc in hand, bag closed. */
-export function starterBagState(slot = 2): BagState {
-  const next = wrapSlot(slot);
-  return { slot: next, cursor: next, holding: true, open: false };
+export function starterBagState(slot = 2, discs: readonly BagDisc[] = STARTER_BAG): BagState {
+  const next = wrapDiscSlot(slot, discs);
+  return { discs, slot: next, cursor: next, holding: true, open: false };
 }
 
 export function openBag(bag: BagState): BagState {
@@ -36,7 +34,7 @@ export function closeBag(bag: BagState): BagState {
 
 export function moveBagCursor(bag: BagState, delta: number): BagState {
   if (!bag.open) return bag;
-  return { ...bag, cursor: wrapSlot(bag.cursor + delta) };
+  return { ...bag, cursor: wrapDiscSlot(bag.cursor + delta, bag.discs) };
 }
 
 /**
@@ -45,12 +43,12 @@ export function moveBagCursor(bag: BagState, delta: number): BagState {
  */
 export function selectFromBag(bag: BagState): BagState {
   const slot = bag.open ? bag.cursor : bag.slot;
-  return { slot, cursor: slot, holding: true, open: false };
+  return pickSlot(bag, slot);
 }
 
-/** Direct slot pick (keys 1–3). Also a swap if already holding. */
+/** Direct slot pick. Also a swap if already holding. */
 export function pickSlot(bag: BagState, slot: number): BagState {
-  const next = wrapSlot(slot);
+  const next = wrapDiscSlot(slot, bag.discs);
   return { ...bag, slot: next, cursor: next, holding: true, open: false };
 }
 
@@ -64,7 +62,7 @@ export function pickUpDisc(bag: BagState): BagState {
 }
 
 export function selectedDisc(bag: BagState): BagDisc {
-  return discBySlot(bag.slot);
+  return discBySlot(bag.slot, bag.discs);
 }
 
 export function flightLabel(disc: BagDisc): string {
@@ -73,7 +71,7 @@ export function flightLabel(disc: BagDisc): string {
 }
 
 export function bagMenuRows(bag: BagState): BagMenuRow[] {
-  return STARTER_BAG.map((disc, slot) => ({
+  return bag.discs.map((disc, slot) => ({
     slot,
     disc,
     selected: slot === bag.slot,

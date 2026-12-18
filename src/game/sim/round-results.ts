@@ -14,6 +14,7 @@ import {
 export type ResultsLaunch = {
   scorecard: RoundScorecard;
   klirrEarned: number;
+  xpEarned?: number;
   personalBest: PersonalBest | null;
   playerName: string;
   roomCode: string | null;
@@ -45,6 +46,7 @@ export type ResultsAction = "room" | "leave" | "again";
 export function resultsLaunchFromRound(input: {
   scorecard: RoundScorecard;
   klirrEarned: number;
+  xpEarned?: number;
   personalBest: PersonalBest | null;
   playerName: string;
   launch: LaunchConfig | undefined;
@@ -53,6 +55,7 @@ export function resultsLaunchFromRound(input: {
   return {
     scorecard: input.scorecard,
     klirrEarned: input.klirrEarned,
+    xpEarned: input.xpEarned,
     personalBest: input.personalBest,
     playerName: input.playerName,
     roomCode: input.launch?.roomCode ?? null,

@@ -1,0 +1,13 @@
+# Galvanized chains funnel towards the pole above a red catch tray.
+units("mm")
+base = cyl(4,1.5,segs=12,z0=0) | mat("base",color=(0.21,0.23,0.28))
+pole = cyl(1.2,21,segs=12,z0=0) | mat("post",color=(0.35,0.28,0.25))
+tray = cone(4.6,6.6,3,segs=16) | align_z0(6) | mat("tray",color=(0.72,0.80,0.81))
+lip = cyl(6.7,1.4,segs=16,z0=8) | mat("band",color=(0.831,0.157,0.157))
+def chain(i) = tube([(i*0.52,-2,9),(i,-2,18)],r=0.62)
+a = chain(-5) | mat("chain",color=(0.28,0.31,0.37))
+b = chain(5) | mat("chain",color=(0.28,0.31,0.37))
+c = chain(-2.5) | mat("steel",color=(0.92,0.95,0.97))
+d = chain(2.5) | mat("steel",color=(0.92,0.95,0.97))
+cap = cyl(6.9,3.8,segs=16,z0=17) | mat("band",color=(0.831,0.157,0.157))
+rim = cyl(7,1.2,segs=16,z0=20.8) | mat("rim",color=(1,0.84,0.36))
