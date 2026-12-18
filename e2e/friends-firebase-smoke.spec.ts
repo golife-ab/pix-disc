@@ -372,7 +372,7 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
     expect((await readOnline(thrower)).turnPlayerId).toBe((await readOnline(watcher)).turnPlayerId);
     // Place both lies ten metres out to isolate scoring and the next-tee gate.
     // The game still resolves each putt and publishes it through Firebase.
-    await Promise.all([host, guest].map(async page => {
+    async function putt(page: Page) {
       await page.evaluate(() => {
         const s = (window as unknown as GameWindow).__pix!;
         const { x, y } = s.layout.basket;
@@ -389,21 +389,31 @@ test.describe("Friends Firebase smoke (two browsers)", () => {
         s.power = 58;
         s.throwDisc(s.time.now);
       });
-      await page.waitForFunction(() => (window as unknown as GameWindow).__pix!.group.players.every(p => p.complete),
-        null, { timeout: 12000 });
-    }));
-    await shot(guest, "13-both-putts.png");
-    for (const page of [host, guest]) {
+      await expect.poll(async () => (await readOnline(page)).mode).toBe("walk");
+    }
+
+    async function walkOntoTee(page: Page) {
       await page.evaluate(() => {
         const s = (window as unknown as GameWindow).__pix!;
         const { x, y } = s.course.holes[1]!.tee;
-        s.playerX = Math.round(x * 100 / s.pxPerMeter);
+        s.playerX = Math.round(x * 100 / s.pxPerMeter) - 500;
         s.playerY = Math.round(y * 100 / s.pxPerMeter);
       });
-      await tapKey(page, "Space");
-      await expect.poll(async () => (await readOnline(page)).holeIndex).toBe(1);
-      if (page === host) await throwOnce(host);
+      await tapKey(page, "ArrowRight", 700);
     }
+
+    await putt(host);
+    await walkOntoTee(host);
+    await tapKey(host, "Space");
+    expect(await readOnline(host)).toMatchObject({ holeIndex: 0, mode: "walk" });
+    await shot(host, "13-waiting-at-tee.png");
+    await putt(guest);
+    await expect.poll(async () => (await readOnline(host)).holeIndex, { timeout: 12000 }).toBe(1);
+    expect((await readOnline(guest)).holeIndex).toBe(0);
+    await shot(guest, "13-both-putts.png");
+    await throwOnce(host);
+    await walkOntoTee(guest);
+    await expect.poll(async () => (await readOnline(guest)).holeIndex).toBe(1);
     await expect.poll(async () => (await readOnline(guest)).strokesByUid[hostOnline.youUid!]).toBe(1);
     await shot(guest, "14-next-tee.png");
 
