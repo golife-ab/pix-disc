@@ -1,3 +1,4 @@
+import { dressCourse } from "@/content/courses/dress";
 import { holeLengthM, pointAtBearing } from "@/content/courses/geometry";
 import type { CourseDef, HoleDef, HoleTree, WorldPoint } from "@/content/courses/types";
 
@@ -212,7 +213,7 @@ const minY = Math.min(
   ...holes.flatMap((h) => [h.tee.y, h.basket.y, ...h.fairway.map((p) => p.y)]),
 );
 
-export const JARVA_FRONT9: CourseDef = {
+export const JARVA_FRONT9: CourseDef = dressCourse({
   id: "jarva-front9",
   name: "Järva DiscgolfPark · Front9",
   source:
@@ -223,6 +224,7 @@ export const JARVA_FRONT9: CourseDef = {
     h: Math.max(720, maxY - Math.min(0, minY) + 160),
   },
   holes,
+  wind: { x: 3, y: -1 },
   scenery: {
     buildings: [
       { x: T1.x - 48, y: T1.y - 28, kind: "clubhouse" },
@@ -264,7 +266,7 @@ export const JARVA_FRONT9: CourseDef = {
       { ax: T9.x + 12, ay: T9.y + 16, bx: T9.x + 36, by: T9.y - 28 },
     ],
   },
-};
+}, { flankM: 14, extra: 6, rCm: 135 });
 
 export function jarvaParTotal(): number {
   return JARVA_FRONT9.holes.reduce((sum, holeDef) => sum + holeDef.par, 0);

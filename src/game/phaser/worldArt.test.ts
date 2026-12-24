@@ -209,6 +209,26 @@ describe("fält-tiles", () => {
     expect(colors.has(WORLD.obEdge)).toBe(true);
   });
 
+  test("rak fairway har klippkant och first cut", () => {
+    const hole = {
+      number: 1,
+      name: "TEST",
+      par: 3,
+      lengthM: 50,
+      tee: { x: 40, y: 80 },
+      basket: { x: 200, y: 80 },
+      fairway: [],
+      trees: [],
+      obX: null,
+      water: [],
+      pathToNext: [],
+      notes: "",
+    };
+    const pixels = capture(240, 160, (ctx) => paintCourseTerrain(ctx, [hole], 240, 160));
+    expect([WORLD.fairwayA, WORLD.fairwayB]).toContain(pixels.get("120,80"));
+    expect([WORLD.firstCutA, WORLD.firstCutB]).toContain(pixels.get("120,106"));
+  });
+
   test("övningshålet ritar fairway, damm, OB, path, staket och hus", () => {
     const course = practiceCourse();
     const { w, h } = PRACTICE.world;
@@ -310,8 +330,9 @@ describe("fält-tiles", () => {
       notes: "",
     };
     const pixels = capture(240, 180, (ctx) => paintCourseTerrain(ctx, [hole], 240, 180));
-    expect(pixels.get("120,140")).toBe(WORLD.fairwayA);
+    expect([WORLD.fairwayA, WORLD.fairwayB]).toContain(pixels.get("120,140"));
     expect(pixels.get("120,40")).not.toBe(WORLD.fairwayA);
+    expect(pixels.get("120,40")).not.toBe(WORLD.fairwayB);
   });
 });
 

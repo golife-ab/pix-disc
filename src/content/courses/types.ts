@@ -57,7 +57,7 @@ export type CourseScenery = {
   paths?: ReadonlyArray<SceneryPath>;
 };
 
-/** Banvind i samma enheter som `ThrowInput.wind` (−20…20). Saknas = stiltje. */
+/** Banvind i samma enheter som `ThrowInput.wind` (−20…20). Saknas räknas som stiltje. */
 export type CourseWind = { x: number; y: number };
 
 export type CourseDef = {

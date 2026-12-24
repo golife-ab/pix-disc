@@ -27,3 +27,61 @@ export function windFpDelta(wind: WindVec): WindVec {
     y: clamped.y * WIND_FP_PER_UNIT,
   };
 }
+
+/** Åtta väderstreck. Skärm: +x öster, +y söder. */
+export type WindCompass =
+  | "STILLA"
+  | "NORR"
+  | "NORDÖST"
+  | "ÖSTER"
+  | "SYDÖST"
+  | "SÖDER"
+  | "SYDVÄST"
+  | "VÄSTER"
+  | "NORDVÄST";
+
+const COMPASS: readonly Exclude<WindCompass, "STILLA">[] = [
+  "NORR",
+  "NORDÖST",
+  "ÖSTER",
+  "SYDÖST",
+  "SÖDER",
+  "SYDVÄST",
+  "VÄSTER",
+  "NORDVÄST",
+];
+
+export function windStrength(wind: WindVec): number {
+  const clamped = clampWind(wind);
+  return Math.round(Math.hypot(clamped.x, clamped.y));
+}
+
+/** Vart discen trycks. STILLA när vektorn är noll. */
+export function windToward(wind: WindVec): WindCompass {
+  const clamped = clampWind(wind);
+  if (clamped.x === 0 && clamped.y === 0) return "STILLA";
+  const deg = ((Math.atan2(clamped.x, -clamped.y) * 180) / Math.PI + 360) % 360;
+  return COMPASS[Math.round(deg / 45) % 8]!;
+}
+
+/** Svensk HUD-rad: styrka och riktning discen driver. */
+export function windHudLabel(wind: WindVec): string {
+  const toward = windToward(wind);
+  switch (toward) {
+    case "STILLA":
+      return "VIND STILLA";
+    case "NORR":
+    case "NORDÖST":
+    case "ÖSTER":
+    case "SYDÖST":
+    case "SÖDER":
+    case "SYDVÄST":
+    case "VÄSTER":
+    case "NORDVÄST":
+      return `VIND ${windStrength(wind)} MOT ${toward}`;
+    default: {
+      const _exhaustive: never = toward;
+      throw new Error(`Okänt väderstreck: ${_exhaustive}`);
+    }
+  }
+}
