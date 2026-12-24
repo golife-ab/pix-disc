@@ -41,6 +41,22 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+### Develop with the Firebase emulators
+
+To develop without touching the live Firebase project, run the local Firebase emulators:
+
+```sh
+# in .env.local
+NEXT_PUBLIC_FIREBASE_USE_EMULATORS=1
+```
+
+```sh
+npx firebase-tools emulators:start --project demo-pixdisc-golife   # terminal 1
+npm run dev                                                        # terminal 2
+```
+
+The Emulator UI is at [http://127.0.0.1:4000](http://127.0.0.1:4000). See [docs/local-development.md](docs/local-development.md) for prerequisites, ports, server side features and tests.
+
 `.env.example` contains the public Firebase web configuration for the PixDisc project, so online rooms work out of the box. Without Firebase configuration the game still runs locally in a single browser tab. The server side wallet and shop features optionally use `FIREBASE_ADMIN_*` credentials, see the comments in `.env.example`. Without them the game falls back to local stubs.
 
 ### Scripts
@@ -63,7 +79,7 @@ src/cloud      Firebase clients for profiles, rooms and presence
 src/server     Server side wallet, shop and bulletin logic
 src/content    Courses, shop catalog and game content
 assets/sculta  3D model sources used as reference for the pixel art
-docs           Design and operations notes (in Swedish)
+docs           Design and operations notes (in Swedish), plus the local development guide
 PLAN.md        Game design and roadmap (in Swedish)
 ```
 
