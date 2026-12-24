@@ -152,6 +152,8 @@ export type ScoreHud = {
   turn: string | null;
   round: string | null;
   disc: string | null;
+  /** Vindrad, t.ex. "VIND 3 MOT NORDÖST". */
+  wind?: string | null;
 };
 
 export const SCORE_PLATE_ORIGIN = { x: 4, y: 4 } as const;
@@ -179,6 +181,7 @@ export function scorePlateRows(score: ScoreHud): ScorePlateRow[] {
   const rows: ScorePlateRow[] = [{ text: score.hole, color: UI.ink }];
   const strokeLine = score.disc ? `${score.strokes}  ${score.disc}` : score.strokes;
   rows.push({ text: strokeLine, color: UI.ink });
+  if (score.wind) rows.push({ text: score.wind, color: UI.navy });
 
   const turnLabel = score.turn?.trim() || null;
   if (turnLabel) {

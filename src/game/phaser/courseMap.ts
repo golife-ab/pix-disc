@@ -1,9 +1,12 @@
 import { roundBoard } from "../sim/round-board";
 import type Phaser from "phaser";
 import type { CourseDef, WorldPoint } from "@/content/courses/types";
+import { courseWind } from "@/content/courses/catalog";
+import { windToward } from "@/game/sim/wind";
 import { paintCourseOverview } from "./coursePreview";
 import { paintText, paintTextOutlined } from "./font";
 import { drawWindow, UI, type PixelGfx } from "./pixelUi";
+import { courseWindLabel, drawWindArrow } from "./windHud";
 
 export const MAP_BUTTON = { x: 426, y: 60, w: 82, h: 18 };
 
@@ -46,6 +49,9 @@ export function createCourseMap(scene: Phaser.Scene, course: CourseDef) {
       paintText(g, "DU", 47, 259, UI.navy);
       paintText(g, "MEDSPELARE", 105, 259, UI.navy);
       paintText(g, finished ? "ANSLAGSTAVLA" : next ? "NÄSTA TEE" : "AKTUELL KORG", 214, 259, UI.navy);
+      const wind = courseWind(course);
+      drawWindArrow(g, 348, 262, windToward(wind));
+      paintText(g, courseWindLabel(course), 360, 259, UI.navy);
       for (const [px, color] of [[35, UI.sky], [93, UI.rust], [202, UI.gold]] as const) {
         g.fillStyle(color);
         g.fillRect(px, 259, 7, 7);

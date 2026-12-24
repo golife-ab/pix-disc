@@ -19,6 +19,7 @@ import {
 } from "@/cloud/room-presence";
 import { discFromId, type RoomThrowDraft, type RoomThrow } from "@/cloud/room-throw";
 import { courseWind, resolveCourseDef } from "@/content/courses/catalog";
+import { courseWindLabel } from "@/game/phaser/windHud";
 import { holeFieldCm } from "@/content/courses/field";
 import { aimDegreesToward } from "@/content/courses/geometry";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
@@ -592,6 +593,8 @@ export class PracticeScene extends Phaser.Scene {
     return {
       online: this.online,
       courseId: this.course.id,
+      wind: courseWind(this.course),
+      windLabel: courseWindLabel(this.course),
       mode: this.mode,
       bagOpen: this.bag.open,
       bagHolding: this.bag.holding,
@@ -2729,6 +2732,7 @@ export class PracticeScene extends Phaser.Scene {
           : this.bag.holding
             ? this.selectedDisc.name
             : `TOM ${this.selectedDisc.name}`,
+      wind: courseWindLabel(this.course),
     };
   }
 
