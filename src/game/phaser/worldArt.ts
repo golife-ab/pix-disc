@@ -15,6 +15,8 @@ export const WORLD = {
   fairwayA: "#8edc72",
   fairwayB: "#86d66c",
   fairwayEdge: "#4fa84a",
+  firstCutA: "#7dcc64",
+  firstCutB: "#76c65e",
   greenA: "#9ae878",
   greenB: "#8adc6e",
   greenEdge: "#4fa84a",
@@ -237,6 +239,14 @@ export function paintGrass(ctx: CanvasRenderingContext2D, width: number, height:
   }
 }
 
+function alongSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return 0;
+  return Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) * Math.sqrt(len2);
+}
+
 function paintFairwayCorridor(
   ctx: CanvasRenderingContext2D,
   ax: number,
@@ -245,21 +255,28 @@ function paintFairwayCorridor(
   by: number,
   halfW: number,
 ) {
-  const minX = Math.floor(Math.min(ax, bx) - halfW - 1);
-  const maxX = Math.ceil(Math.max(ax, bx) + halfW + 1);
-  const minY = Math.floor(Math.min(ay, by) - halfW - 1);
-  const maxY = Math.ceil(Math.max(ay, by) + halfW + 1);
+  const roughW = halfW + 8;
+  const minX = Math.floor(Math.min(ax, bx) - roughW - 1);
+  const maxX = Math.ceil(Math.max(ax, bx) + roughW + 1);
+  const minY = Math.floor(Math.min(ay, by) - roughW - 1);
+  const maxY = Math.ceil(Math.max(ay, by) + roughW + 1);
   const inside = (x: number, y: number) => distToSegment(x + 0.5, y + 0.5, ax, ay, bx, by) < halfW - 1.15;
   for (let y = minY; y <= maxY; y += 1) {
     for (let x = minX; x <= maxX; x += 1) {
       const d = distToSegment(x + 0.5, y + 0.5, ax, ay, bx, by);
-      if (d >= halfW) continue;
+      if (d >= roughW) continue;
+      if (d >= halfW) {
+        ctx.fillStyle = ((x >> 3) + (y >> 3)) & 1 ? WORLD.firstCutB : WORLD.firstCutA;
+        ctx.fillRect(x, y, 1, 1);
+        continue;
+      }
       if (d >= halfW - 1.15) {
         ctx.fillStyle = WORLD.fairwayEdge;
         ctx.fillRect(x, y, 1, 1);
         continue;
       }
-      ctx.fillStyle = ((x >> 3) + (y >> 3)) & 1 ? WORLD.fairwayB : WORLD.fairwayA;
+      const stripe = Math.floor(alongSegment(x + 0.5, y + 0.5, ax, ay, bx, by) / 10) & 1;
+      ctx.fillStyle = stripe ? WORLD.fairwayB : WORLD.fairwayA;
       ctx.fillRect(x, y, 1, 1);
     }
   }
@@ -723,7 +740,7 @@ export function paintCourseTerrain(
     for (let i = 0; i < path.length - 1; i += 1) {
       const a = path[i]!;
       const b = path[i + 1]!;
-      paintFairwayCorridor(ctx, a.x, a.y, b.x, b.y, 20);
+      paintFairwayCorridor(ctx, a.x, a.y, b.x, b.y, 22);
     }
     for (let i = 0; i < hole.pathToNext.length - 1; i += 1) {
       const a = hole.pathToNext[i];

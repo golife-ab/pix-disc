@@ -1,3 +1,4 @@
+import { dressCourse } from "@/content/courses/dress";
 import { holeFieldCm } from "@/content/courses/field";
 import type { CourseDef } from "@/content/courses/types";
 import type { ThrowField } from "@/game/sim/flight";
@@ -39,12 +40,13 @@ export function practiceCourse(): CourseDef {
   const tee = PRACTICE.tee;
   const basket = PRACTICE.basket;
   const water = PRACTICE.water;
-  return {
+  return dressCourse({
     id: "practice",
     name: "Övning",
     source: "Fas 0 övningsyta",
     pxPerMeter: PRACTICE.pxPerMeter,
     world: PRACTICE.world,
+    wind: { x: 2, y: 1 },
     holes: [
       {
         number: 1,
@@ -103,7 +105,7 @@ export function practiceCourse(): CourseDef {
         { ax: tee.x - 70, ay: tee.y + 40, bx: tee.x - 40, by: tee.y + 20 },
       ],
     },
-  };
+  }, { flankM: 13, extra: 4, rCm: 125 }, true);
 }
 
 export function practiceFieldCm(course: PracticeCourse = PRACTICE): ThrowField {

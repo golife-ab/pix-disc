@@ -88,7 +88,7 @@ Indata:
 - nosvinkel −1…1 (positivt är näsa upp, negativt är näsa ner; saknas räknas som 0)
 - hårdhet 0…100
 - disc: speed, glide, turn, fade
-- vind: `x`, `y` (0 i fas 0–1)
+- vind: `x`, `y` (banvind på varje hål; HUD och karta visar riktning och styrka)
 
 Simulering i fast steg, 60 steg per sekund, max några sekunder flygtid. Position, höjd och hastighet i heltal med fast skala så att webbläsare inte glider isär.
 
@@ -312,8 +312,8 @@ Träd, OB-markering och hämtning är redan fas 0, på övningsytan.
 - Stoppa spelaren vid hus, trädstammar, häckar, staket och butiksinredning, håll kastlägen nåbara och låt spelare simma långsammare i dammar. Behåll vattenplikt för discen.
 
 - Grafikpass för hela spelet. Bygg originalmodeller i Sculta för torg, banor, utrustning, butik, klubbhus och resultat. Baka till palettbegränsade 2D-sprites i förväg. Behåll 512×288, kollisionsytor, läsbar HUD och befintliga kontroller. Kontrollera flödet från lobbyn och tillbaka.
-- [x] Vind i kastsimuleringen (banvind på skog / 10–27).
-- [x] Skogsbana (9 hål, täta träd, vind).
+- [x] Vind i kastsimuleringen på varje hål (övning, Front9, skog och 10–27). HUD och karta (Q / KARTA) visar riktning och styrka.
+- [x] Skogsbana (9 hål, täta träd, vind). Banorna kläs med fler träd och tydligare fairway så de känns som skogsbanor.
 - [x] Achievements (ess, birdie, klarad bana, trädstopp, vindkast).
 - [x] Omkast med plikt. R eller OMKAST +1 och sedan bekräftelse. Första kastet står kvar, plikten ger ett slag och nästa kast från det förra läget räknas normalt.
 - [x] Järva hål 10–27 som egen slinga, samma gång och samma turregler.

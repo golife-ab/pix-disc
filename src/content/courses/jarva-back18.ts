@@ -7,6 +7,7 @@ import {
   treeTunnel,
 } from "@/content/courses/build";
 import { pointAtBearing } from "@/content/courses/geometry";
+import { dressCourse } from "@/content/courses/dress";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
 
 const PX = 4;
@@ -91,7 +92,7 @@ for (let i = 0; i < SPECS.length; i += 1) {
 
 linkHolePaths(holes);
 
-export const JARVA_BACK18: CourseDef = {
+export const JARVA_BACK18: CourseDef = dressCourse({
   id: "jarva-back18",
   name: "Järva DiscgolfPark · 10–27",
   source:
@@ -108,7 +109,7 @@ export const JARVA_BACK18: CourseDef = {
     fences: [{ x: T10.x - 64, y: T10.y + 16, length: 72, axis: "x", kind: "hedge" }],
     paths: [{ ax: T10.x - 36, ay: T10.y, bx: T10.x - 4, by: T10.y + 16 }],
   },
-};
+}, { flankM: 15, extra: 5, rCm: 132 });
 
 export function jarvaBackParTotal(): number {
   return JARVA_BACK18.holes.reduce((sum, hole) => sum + hole.par, 0);

@@ -90,6 +90,16 @@ describe("pixel-UI", () => {
       disc: null,
     });
     expect(rows.map((row) => row.text)).toEqual(["H1  PAR3  70M", "SLAG 0"]);
+    const withWind = scorePlateRows({
+      hole: "H1  PAR3  70M",
+      strokes: "SLAG 0",
+      active: "SPELARE",
+      turn: null,
+      round: null,
+      disc: null,
+      wind: "VIND 3 MOT NORDÖST",
+    });
+    expect(withWind.map((row) => row.text)).toEqual(["H1  PAR3  70M", "SLAG 0", "VIND 3 MOT NORDÖST"]);
     expect(rows.some((row) => row.text.includes("SPELARE") || row.text.startsWith("TUR "))).toBe(
       false,
     );

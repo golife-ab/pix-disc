@@ -7,6 +7,7 @@ import {
   treeTunnel,
 } from "@/content/courses/build";
 import { pointAtBearing } from "@/content/courses/geometry";
+import { dressCourse } from "@/content/courses/dress";
 import type { CourseDef, HoleDef } from "@/content/courses/types";
 
 const PX = 4;
@@ -59,7 +60,7 @@ for (let i = 0; i < specs.length; i += 1) {
 
 linkHolePaths(holes);
 
-export const SKOGSBANA: CourseDef = {
+export const SKOGSBANA: CourseDef = dressCourse({
   id: "skogsbana",
   name: "Skogsbana",
   source: "Original skogsslinga; vind + täta träd (Fas 8)",
@@ -75,7 +76,7 @@ export const SKOGSBANA: CourseDef = {
     fences: [{ x: T1.x - 72, y: T1.y + 20, length: 64, axis: "x", kind: "rail" }],
     paths: [{ ax: T1.x - 40, ay: T1.y - 4, bx: T1.x - 8, by: T1.y + 12 }],
   },
-};
+}, { flankM: 16, extra: 4, rCm: 130 });
 
 export function skogParTotal(): number {
   return SKOGSBANA.holes.reduce((sum, hole) => sum + hole.par, 0);

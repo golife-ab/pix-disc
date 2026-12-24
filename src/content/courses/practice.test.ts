@@ -10,7 +10,7 @@ describe("övningsbana", () => {
 
   test("field i cm speglar banan", () => {
     const field = practiceFieldCm();
-    expect(field.trees?.length).toBe(11);
+    expect(field.trees?.length).toBeGreaterThan(11);
     expect(field.obLineX).toBeGreaterThan(0);
     expect(field.water?.length).toBe(2);
     expect(field.basket?.r).toBe(PRACTICE.basketRadiusCm);
