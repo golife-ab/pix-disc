@@ -14,7 +14,7 @@ Gäst (anonym Auth) räcker på **en** enhet. För att behålla datan: **KONTO**
 | Auth | Firebase Auth: **anonym** + **Google** + **e-post/lösen** | `uid` är dokument-id och sits-id. Länka gäst → Google/e-post så uid består. |
 | Cache | `localStorage` `pixdisc.profile` och `pixdisc.best.{bana}` | Startar spelet offline, fylls i från Firestore |
 
-Projektet är Spark (gratis) och dedikerat till PixDisc. Återanvänd inte capfor, staff, LokkedIn eller zendy.
+Projektet är Spark (gratis) och dedikerat till PixDisc. Det delas inte med andra appar.
 
 CLI: inloggad som **anton@golife.se**, `firebase use pixdisc-golife`.
 

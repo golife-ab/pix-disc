@@ -11,4 +11,4 @@ Crisp FireRed/GBA-adjacent chrome. Integer pixels, no blur.
 Runtime HUD is drawn with the same palette in `src/game/phaser/pixelUi.ts` (integer `fillRect`).
 Regenerate: `node scripts/export-ui-pixels.mjs`
 
-Sculta (https://github.com/wrong-nebula/sculta) is the 3D tool on mini (`assets/sculta/`). These PNG sheets are 2D HUD chrome exported by `scripts/export-ui-pixels.mjs`, matching `pixelUi.ts`.
+Sculta (https://github.com/wrong-nebula/sculta) is the 3D tool used for the models in `assets/sculta/`. These PNG sheets are 2D HUD chrome exported by `scripts/export-ui-pixels.mjs`, matching `pixelUi.ts`.

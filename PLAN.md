@@ -4,7 +4,7 @@ Pixeldiscgolf i Game Boy Color-stil. Top-down, egna sprites, inte Nintendo-figur
 
 Fas 0–8 finns i spelet i varierande grad. Se [genomgången av roadmap och gränssnitt](docs/plan-audit.md) för kvarvarande arbete. Varje fas ska gå att spela lokalt med `npm run dev` innan nästa fas börjar.
 
-Committa och deploya inte förrän Anton ber om det. Håll appen körbar lokalt hela tiden.
+Håll appen körbar lokalt hela tiden.
 
 Planen styr vad som byggs. Kommer det planering under tiden skrivs den in här, i den fas den hör hemma, innan den byggs.
 

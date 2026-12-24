@@ -151,7 +151,7 @@ Crisp FireRed/GBA-adjacent chrome. Integer pixels, no blur.
 Runtime HUD is drawn with the same palette in \`src/game/phaser/pixelUi.ts\` (integer \`fillRect\`).
 Regenerate: \`node scripts/export-ui-pixels.mjs\`
 
-Blender 5.2.1 is on the mini; Sculta (https://github.com/wrong-nebula/sculta) is the 3D sculpt tool if needed. This pass is 2D UI chrome, so neither was used to author these sheets.
+Sculta (https://github.com/wrong-nebula/sculta) is the 3D sculpt tool used for the models in assets/sculta/. This pass is 2D UI chrome, so neither was used to author these sheets.
 `;
 writeFileSync(join(outDir, "README.md"), readme);
 console.log(`exported ${Object.keys(assets).length} pngs → ${outDir}`);

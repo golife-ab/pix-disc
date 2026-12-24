@@ -1,17 +1,17 @@
 # Sculta-källor för PixDisc
 
-3D-modeller i [Sculta-Pipe](https://github.com/wrong-nebula/sculta). Primärt verktyg på mini är native `sculta` 0.4.7, inte Aseprite och inte Blender.
+3D-modeller i [Sculta-Pipe](https://github.com/wrong-nebula/sculta). Modellerna är byggda med native `sculta` 0.4.7, inte Aseprite och inte Blender.
 
 Studio-PNG är referens (SSAO, vy-etikett). In-game HUD är `paintPixelPanel` / `pixelUi` — krispa pixlar, FireRed-pergament (cream fill, ink/navy/sky-ram), ingen uppskalad 3D-render.
 
 ## Verktyg
 
 ```
-/Users/anton/.local/bin/sculta
-/Users/anton/.local/bin/sculta-mcp
+sculta
+sculta-mcp
 ```
 
-Källklon: `/Users/anton/Git/sculta`. Sätt `PATH` med `~/.local/bin` om `sculta` saknas i skalet.
+Installera `sculta` enligt instruktionerna i [Sculta-repot](https://github.com/wrong-nebula/sculta). Om binären hamnar i `~/.local/bin`, lägg den katalogen i `PATH`.
 
 ## Bygg om renders
 
