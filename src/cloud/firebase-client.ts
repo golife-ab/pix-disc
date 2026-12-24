@@ -2,6 +2,7 @@ import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import {
   EmailAuthProvider,
   GoogleAuthProvider,
+  connectAuthEmulator,
   getAuth,
   linkWithCredential,
   linkWithPopup,
@@ -15,6 +16,7 @@ import {
   type User,
 } from "firebase/auth";
 import {
+  connectDatabaseEmulator,
   getDatabase,
   runTransaction,
   ref,
@@ -25,7 +27,14 @@ import {
   onDisconnect,
   type Database,
 } from "firebase/database";
-import { doc, getDoc, getFirestore, setDoc, type Firestore } from "firebase/firestore";
+import {
+  connectFirestoreEmulator,
+  doc,
+  getDoc,
+  getFirestore,
+  setDoc,
+  type Firestore,
+} from "firebase/firestore";
 import {
   accountFromUser,
   authCode,
@@ -41,6 +50,12 @@ import {
   isFirebaseProfileConfigured,
   readFirebaseProfileConfig,
 } from "@/cloud/config";
+import {
+  EMULATOR_HOST,
+  EMULATOR_PORTS,
+  emulatorProjectId,
+  emulatorsEnabled,
+} from "@/cloud/emulators";
 import { PROFILE_COLLECTION } from "@/cloud/firestore-paths";
 import type { RtdbClient } from "@/cloud/lobby-rtdb";
 import {
@@ -79,14 +94,22 @@ function firebaseHandles(): FirebaseHandles | null {
   const config = readFirebaseProfileConfig();
   if (!config) return null;
   if (handles) return handles;
+  const useEmulators = emulatorsEnabled();
+  const projectId = useEmulators ? emulatorProjectId(config.projectId) : config.projectId;
   const app =
     getApps()[0] ??
     initializeApp({
       apiKey: config.apiKey,
       authDomain: config.authDomain,
-      projectId: config.projectId,
+      projectId,
       appId: config.appId,
-      ...(config.databaseURL ? { databaseURL: config.databaseURL } : {}),
+      ...(config.databaseURL
+        ? {
+            databaseURL: useEmulators
+              ? `http://${EMULATOR_HOST}:${EMULATOR_PORTS.database}?ns=${projectId}`
+              : config.databaseURL,
+          }
+        : {}),
     });
   handles = {
     app,
@@ -94,6 +117,15 @@ function firebaseHandles(): FirebaseHandles | null {
     firestore: getFirestore(app),
     database: config.databaseURL ? getDatabase(app) : null,
   };
+  if (useEmulators) {
+    connectAuthEmulator(handles.auth, `http://${EMULATOR_HOST}:${EMULATOR_PORTS.auth}`, {
+      disableWarnings: true,
+    });
+    connectFirestoreEmulator(handles.firestore, EMULATOR_HOST, EMULATOR_PORTS.firestore);
+    if (handles.database) {
+      connectDatabaseEmulator(handles.database, EMULATOR_HOST, EMULATOR_PORTS.database);
+    }
+  }
   return handles;
 }
 
